@@ -1,0 +1,12 @@
+[package]
+name = "texture-words"
+version.workspace = true
+edition.workspace = true
+description = "The closed set of words a game's texture is named by in a description, role or input, for every game"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

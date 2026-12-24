@@ -1,0 +1,14 @@
+[package]
+name = "contained"
+version.workspace = true
+edition.workspace = true
+description = "A path an untrusted source names, kept a file inside the folder it is written into on every OS, or on the drive of the folder it is read from"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Names told apart only by Unicode's composed and decomposed spellings, folded to one, as a Mac's disk folds them.
+unicode-normalization.workspace = true
+
+[lints]
+workspace = true

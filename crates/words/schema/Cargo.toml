@@ -1,0 +1,22 @@
+[package]
+name = "stave-schema"
+version.workspace = true
+edition.workspace = true
+description = "What a description may state, declared once: every shape, who owns each key, and the faults of one that strays"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The dialect it reads a description's headers in.
+stave-doc.workspace = true
+# The closed set of words a sheet is keyed by.
+texture-words.workspace = true
+
+[dev-dependencies]
+# The languages a wording's table offers a key for.
+stave-locale.workspace = true
+# The JSON Schema an editor is handed, read back to hold it to the table.
+serde_json.workspace = true
+
+[lints]
+workspace = true

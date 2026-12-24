@@ -1,0 +1,21 @@
+[package]
+name = "stave-doc"
+version.workspace = true
+edition.workspace = true
+description = "The dialect of TOML an Overtone mod's files are written in: read without loss, read for what it means, and edited in place"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# No TOML crate: one parses every value eagerly and keeps no comment or spacing to write back.
+
+# The one rule a file's stated version is judged by, which the dialect's reading of the version calls.
+file-version.workspace = true
+fx-hash.workspace = true
+
+[dev-dependencies]
+# The oracle, in tests alone: a second opinion nobody here wrote.
+toml.workspace = true
+
+[lints]
+workspace = true

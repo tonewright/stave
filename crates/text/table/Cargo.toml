@@ -1,0 +1,18 @@
+[package]
+name = "stave-table"
+version.workspace = true
+edition.workspace = true
+description = "A table read into typed rows and spelled back: the keys tables share, one error rule by source, a cache by revision"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The one judgement of a stated version, which a table's `version` is judged by.
+file-version.workspace = true
+# The dialect every table is written in, read through its tree.
+stave-doc.workspace = true
+# The digest of a table's canonical reading, which a memo keyed by the table takes.
+blake3-digest.workspace = true
+
+[lints]
+workspace = true

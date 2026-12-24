@@ -1,0 +1,18 @@
+[package]
+name = "stave-intent"
+version.workspace = true
+edition.workspace = true
+description = "`overtone.mod.toml` read by what its TOML means, into the facts a person states"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The dialect, and the tree that reads a document for what its TOML means.
+stave-doc.workspace = true
+# Which keys are texture words: the closed set every game's words are one of.
+texture-words.workspace = true
+# The keys a description's switches, looks and sliders take, listed once.
+stave-schema.workspace = true
+
+[lints]
+workspace = true

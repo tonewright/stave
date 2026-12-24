@@ -1,0 +1,2347 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "overtone.mod.toml",
+  "description": "An Overtone mod description in names, beside its export.",
+  "$ref": "#/definitions/twentytwo",
+  "definitions": {
+    "names": {
+      "description": "A part or piece by name, or a list of them.",
+      "anyOf": [
+        { "type": "string" },
+        { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+      ]
+    },
+    "blendWord": {
+      "description": "A blend's word, or where none names it a pair of factors: the colour drawn scaled by the first, what the target holds by the second, the two added; alpha by the same pair, where `add` and `multiply` keep the target's.",
+      "oneOf": [
+        { "enum": ["alpha", "add", "multiply", "premultiplied"] },
+        {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "enum": [
+              "zero",
+              "one",
+              "source colour",
+              "one minus source colour",
+              "source alpha",
+              "one minus source alpha",
+              "target colour",
+              "one minus target colour",
+              "target alpha",
+              "one minus target alpha"
+            ]
+          }
+        }
+      ]
+    },
+    "channels": {
+      "type": "string",
+      "pattern": "^r?g?b?a?$"
+    },
+    "key": {
+      "description": "A key and the modifiers held with it, as a keyboard prints it -- \"Ctrl+Up\", \"Alt+5\", \"9\" -- or as an ini spells it, e.g. \"CTRL 9\". A key fires only with exactly its modifiers held.",
+      "type": "string"
+    },
+    "keys": {
+      "description": "One key, or a list of keys, the first the one a screen shows.",
+      "oneOf": [
+        { "$ref": "#/definitions/key" },
+        { "type": "array", "items": { "$ref": "#/definitions/key" }, "minItems": 1 }
+      ]
+    },
+    "drive": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shapekey": {
+          "description": "The name of the mod's shape key, as Blender shows it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "mesh_scale": {
+          "description": "Drives the mesh scale instead of a shape key.",
+          "const": true
+        },
+        "pull": {
+          "description": "Rolls a piece along the arm or leg it is worn on as the slider goes from 0 to 1: the piece, or every piece of one garment.",
+          "anyOf": [
+            { "type": "string", "minLength": 1 },
+            { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1 }
+          ]
+        },
+        "side": {
+          "description": "With pull: which of a pair that is one piece is rolled.",
+          "enum": ["left", "right"]
+        },
+        "from": {
+          "description": "With pull: rolls the piece from its other edge, as a sleeve from its cuff.",
+          "const": "end"
+        },
+        "weights": {
+          "description": "On a switch: the weight sent at each position of `values`, in order.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "does": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "geometry",
+          "textures",
+          "drives",
+          "hides"
+        ]
+      }
+    },
+    "look22": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "description": "The keys that wear it.",
+          "$ref": "#/definitions/keys"
+        },
+        "back": {
+          "description": "The keys that step it back.",
+          "$ref": "#/definitions/keys"
+        },
+        "wrap": {
+          "description": "false where a press stops at the last step instead of going back to the first.",
+          "type": "boolean"
+        },
+        "smart": {
+          "description": "false where a press steps from its own count instead of first finding the step the choices stand at.",
+          "type": "boolean"
+        },
+        "drawn": {
+          "description": "The meshes its key is open for while one of them is drawn, by their keys.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "when": {
+          "description": "While false a press does nothing.",
+          "$ref": "#/definitions/condition22"
+        },
+        "picture": {
+          "description": "A picture of the look: a .png, .jpg or .dds of the mod's folder. Written by a person, never derived.",
+          "type": "string"
+        },
+        "hint": {
+          "description": "A line shown under the look. Written by a person, never derived.",
+          "$ref": "#/definitions/wording"
+        },
+        "steps": {
+          "description": "The choices put on one step a press, in turn: a table of choices, with a when of its own, or a list whose first table whose when holds is worn.",
+          "type": "array"
+        }
+      },
+      "additionalProperties": {
+        "description": "The choice it wears of an option, keyed by the option: a choice's name or number, or true and false for an option of on and off.",
+        "type": ["string", "integer", "boolean"]
+      }
+    },
+    "card": {
+      "description": "How the mod's controls are laid out in game and in a mod manager. Written by a person, never derived.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "picture": {
+          "description": "The picture at the top of the card: a .png, .jpg or .dds of the mod's folder.",
+          "type": "string"
+        },
+        "colour": {
+          "description": "The colour behind the card's picture and title, as #rrggbb.",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "section": {
+          "description": "Groups of controls, in the order they are shown; those in none come last.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "description": "The heading over it.",
+                "$ref": "#/definitions/wording"
+              },
+              "controls": {
+                "description": "Switches, sliders and looks by their tables' keys, in order.",
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "as": {
+                "description": "How its switches and looks are drawn: a row each, a chip a choice, or a tile a choice.",
+                "enum": ["list", "chips", "pictures"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "slider": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "range": {
+          "description": "The mod's clamps, [low, high].",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "default": {
+          "type": "number"
+        },
+        "stops": {
+          "description": "Values a press of `key` steps through, wrapping; `back` goes in reverse.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "drives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/drive"
+          }
+        },
+        "key": {
+          "$ref": "#/definitions/key"
+        },
+        "back": {
+          "$ref": "#/definitions/key"
+        },
+        "rate": {
+          "description": "Units a second while a key is held.",
+          "type": "number"
+        },
+        "name": {
+          "description": "Display name for the slider. Written by a person, never derived.",
+          "$ref": "#/definitions/wording"
+        },
+        "hint": {
+          "description": "A line shown under the slider. Written by a person, never derived.",
+          "$ref": "#/definitions/wording"
+        }
+      }
+    },
+    "expression": {
+      "description": "An expression of the game's own shape keys of a face, offered to the mod's character while the mod is drawn.",
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        { "required": ["keys"] },
+        { "required": ["steps"] }
+      ],
+      "properties": {
+        "keys": {
+          "description": "A weight from 0 up for each key of the character's face it names, by the game's name for the key, 1 the game's own shape; under every step of a sequence.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "takes": {
+          "description": "The seconds it eases in over; a fifth of a second where absent.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "varies": {
+          "description": "The expressions it drifts to and back while worn, which make it a mood.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "to",
+              "every"
+            ],
+            "properties": {
+              "to": { "description": "The expression it drifts to, by name; never a mood.", "type": "string" },
+              "every": {
+                "description": "The shortest and the longest seconds between two drifts.",
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "hold": { "description": "The seconds it holds what it drifted to; 0.3 where absent.", "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "steps": {
+          "description": "The steps it plays through in time, which make it a sequence; never beside `varies`.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "oneOf": [
+              { "required": ["to"] },
+              { "required": ["keys"] }
+            ],
+            "properties": {
+              "to": { "description": "The expression it reaches, by name; never a mood or a sequence.", "type": "string" },
+              "keys": {
+                "description": "The keys it reaches, each with a weight from 0 up, over the expression's own.",
+                "type": "object",
+                "minProperties": 1,
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "takes": { "description": "The seconds from the step before; a fifth of a second where absent.", "type": "number", "exclusiveMinimum": 0 },
+              "hold": { "description": "The seconds it rests there; none where absent.", "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "ends": {
+          "description": "What it does after its last step: rests there, goes round to its first or plays back and forth.",
+          "enum": ["stop", "loop", "turn"]
+        }
+      }
+    },
+    "finish": {
+      "description": "How a surface catches light, laid over parts; `like` or `shine` at least.",
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        { "required": ["like"] },
+        { "required": ["shine"] }
+      ],
+      "properties": {
+        "like": {
+          "description": "A finish Overtone ships, which every other key changes.",
+          "enum": ["oil", "wet", "sweat", "chrome", "pearl", "satin", "latex", "glitter", "gem", "glass"]
+        },
+        "shine": {
+          "description": "The light the surface reflects: a matcap or cube picture of the mod, or words Overtone draws one from.",
+          "anyOf": [
+            { "type": "string" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["gloss"],
+              "properties": {
+                "gloss": { "description": "0 a broad sheen, 1 a mirror.", "type": "number", "minimum": 0, "maximum": 1 },
+                "metal": { "description": "How much of its colour the highlight takes, as a metal's: 0 to 1.", "type": "number", "minimum": 0, "maximum": 1 },
+                "colour": { "description": "The colour of what it reflects, `#rrggbb`.", "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                "coat": {
+                  "description": "A clear coat over it, as on a pearl or a gem.",
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["gloss"],
+                  "properties": {
+                    "gloss": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "colour": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "colour": {
+          "description": "Multiplies the whole finish, `#rrggbb`; white where absent.",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "strength": {
+          "description": "How strongly it is laid: a number of at least 0, or the name of a slider the mod declares; 1 where absent.",
+          "anyOf": [
+            { "type": "number", "minimum": 0 },
+            { "type": "string" }
+          ]
+        },
+        "blend": {
+          "description": "How the shine meets the part's colour; `add` where absent.",
+          "enum": ["add", "screen", "multiply", "over"]
+        },
+        "where": {
+          "description": "Where on a part it lies, by the game's own material; `clothes` is neither skin nor hair; `everywhere` where absent.",
+          "enum": ["skin", "clothes", "metal", "everywhere"]
+        },
+        "crisp": {
+          "description": "How hard the edge of its highlight of the game's light is, 0 soft to 1 crisp; 1 where absent.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fresnel": {
+          "description": "The share of its shine reflected head on, 0 to 1, rising to all of it at a grazing angle: water 0.02, oil 0.035; 1, alike at every angle, where absent.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rim": {
+          "description": "Light where the surface turns away from the view.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "colour": { "description": "`#rrggbb`; white where absent.", "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "width": { "description": "How far in from the outline it reaches, above 0; 0.3 where absent.", "type": "number", "exclusiveMinimum": 0 }
+          }
+        },
+        "sparkle": {
+          "description": "Glints fixed on the surface that catch the light as the view moves.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "colour": { "description": "`#rrggbb`; white where absent.", "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "size": { "description": "A glint's cell, in metres on the body or sheets on the sheet, above 0; 0.004 where absent.", "type": "number", "exclusiveMinimum": 0 },
+            "density": { "description": "The share of the surface's cells holding a glint, 0 to 1; 0.3 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+            "points": { "description": "The points of each glint's star, drawn on the screen: 0 (where absent) a round glint, 4, 6 or 8.", "enum": [0, 4, 6, 8] },
+            "length": { "description": "How far a star's points reach, in pixels, at least 1, never past 0.3 of its cell; 8 where absent.", "type": "number", "minimum": 1 },
+            "mask": { "description": "The channel of the finish's `mask` whose paint says where it glints; needs the finish's `mask`, else the finish is not drawn; where absent, it glints wherever the finish lies.", "enum": ["red", "green", "blue", "alpha"] }
+          }
+        },
+        "normalmap": {
+          "description": "A normal map of the mod tiled over the sheet that the finish alone sees: its file, or the file and how many times it repeats.",
+          "anyOf": [
+            { "type": "string" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["file"],
+              "properties": {
+                "file": { "type": "string" },
+                "tile": { "description": "How many times it repeats across the sheet, above 0; 1 where absent.", "type": "number", "exclusiveMinimum": 0 }
+              }
+            }
+          ]
+        },
+        "drops": {
+          "description": "Beads of water on the surface, streaking and running along their way down.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "size": { "description": "A bead's cell, across, in metres on the body or sheets on the sheet, above 0; 0.02 where absent.", "type": "number", "exclusiveMinimum": 0 },
+            "density": { "description": "The share of cells holding a bead, 0 to 1; 0.3 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+            "streak": { "description": "How many times longer a bead is along its run than across, at least 1; 1, round, where absent.", "type": "number", "minimum": 1 },
+            "speed": { "description": "How fast they run, in metres a second on the body or sheets on the sheet, at least 0; the finish's `flow` where absent.", "type": "number", "minimum": 0 },
+            "direction": {
+              "description": "Their way: `down` (where absent), `up`, or degrees their run turns from down toward your right as you look at it.",
+              "anyOf": [
+                { "enum": ["down", "up"] },
+                { "type": "number", "minimum": -180, "maximum": 180 }
+              ]
+            },
+            "vary": { "description": "How unlike each other they are, 0 (where absent) every lane at `speed`, to 1, some clinging while others slide.", "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "rivulets": {
+          "description": "Thin streams running the drops' way, now and then fed by a bead sliding down them.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "width": { "description": "A stream's width, in metres on the body or sheets on the sheet, above 0; 0.004 where absent.", "type": "number", "exclusiveMinimum": 0 },
+            "density": { "description": "The share of the lanes they could run in that hold one, 0 to 1; 0.3 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+            "speed": { "description": "How fast the beads feeding them slide, in metres a second on the body or sheets on the sheet, at least 0; the drops' speed where absent, the finish's `flow` without drops.", "type": "number", "minimum": 0 }
+          }
+        },
+        "bloom": {
+          "description": "How brightly its highlight and glints glow in the game's bloom, at least 0; 0 where absent.",
+          "type": "number",
+          "minimum": 0
+        },
+        "mirror": {
+          "description": "How much of what lies around the part on screen it mirrors: a number from 0 to 1, or the name of a slider the mod declares; its `like`'s, else 0, where absent.",
+          "anyOf": [
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            { "type": "string" }
+          ]
+        },
+        "glare": {
+          "description": "How far its highlight hides what is behind a see-through piece it lies on, 0 to 1: `glass` 1; its `like`'s, else 0, where absent.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "patches": {
+          "description": "Noise that breaks the finish into patches, as a drying film.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "size": { "description": "A patch's size, in metres on the body or sheets on the sheet, above 0; 0.1 where absent.", "type": "number", "exclusiveMinimum": 0 },
+            "cover": { "description": "The share of the surface they cover, 0 to 1; 0.5 where absent.", "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "flow": {
+          "description": "How fast the normal map runs down the sheet, in sheets a second, and patches and drops stating no `speed`, in metres a second on the body or sheets on the sheet; 0 where absent.",
+          "type": "number"
+        },
+        "darken": {
+          "description": "How much the part's own colour darkens and saturates under it, 0 to 1, skin half as much; 0 where absent.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "on": {
+          "description": "The parts or pieces it lies on (`*`, `<part>/*`, `<part>/<piece>` or a piece); every part the mod draws where absent.",
+          "allOf": [{ "$ref": "#/definitions/names" }]
+        },
+        "mask": {
+          "description": "A sheet of the mod whose red says how much of it lies where, or a table of them by the diffuse a part wears, `false` where it lies on none of those parts; a diffuse the table leaves out is unmasked.",
+          "anyOf": [
+            { "type": "string" },
+            { "type": "object", "additionalProperties": { "anyOf": [{ "type": "string" }, { "const": false }] } }
+          ]
+        },
+        "when": {
+          "$ref": "#/definitions/condition22"
+        }
+      }
+    },
+    "tear": {
+      "description": "A hole or snag in a sheer piece and the ladders it runs along the cloth.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["on"],
+      "properties": {
+        "on": {
+          "description": "The pieces it may open, joined where they meet.",
+          "allOf": [{ "$ref": "#/definitions/names" }]
+        },
+        "at": {
+          "description": "Where the knit broke: a point of the model at rest, in metres as Blender shows it, taken to the nearest point of the pieces; scattered round the pieces where absent.",
+          "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3
+        },
+        "count": { "description": "Without `at`: how many tears alike to scatter.", "type": "integer", "minimum": 1, "maximum": 64 },
+        "seed": { "description": "Which draw of its shape, and of where it scatters without `at`. Its name counts too, its place among the others never.", "type": "integer", "minimum": 0 },
+        "hole": { "description": "The hole's width round the body, in millimetres; none for a snag.", "type": "number", "minimum": 0, "maximum": 200 },
+        "up": { "description": "How far its longest ladders run up the cloth from the hole, in millimetres.", "type": "number", "minimum": 0, "maximum": 2000 },
+        "down": { "description": "How far its longest ladders run down the cloth from the hole, in millimetres.", "type": "number", "minimum": 0, "maximum": 2000 },
+        "width": { "description": "How wide its ladders are together where they start, in millimetres; the hole's width where absent, 6 for a snag.", "type": "number", "minimum": 0.1, "maximum": 200 },
+        "rungs": { "description": "The millimetres between the threads crossing a ladder, 0 for none; 1.6 where absent.", "type": "number", "minimum": 0, "maximum": 20 },
+        "when": {
+          "$ref": "#/definitions/condition22"
+        }
+      }
+    },
+    "bones": {
+      "description": "Bones of the character the mod moves itself, and how they swing.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bones", "like"],
+      "properties": {
+        "bones": {
+          "description": "Which, by their names in Blender: `chest`, `hips`, `upper glute`, `lower glute` and `thigh` swing the flesh on them, any other bone, as `cloth 8.1`, itself; one side as `thigh.L`.",
+          "type": "array", "items": { "type": "string", "pattern": "^~?[^.~\\s]" }, "minItems": 1
+        },
+        "like": { "description": "How they move: `soft` swings wide and slow, `firm` short and quick.", "enum": ["soft", "firm"] },
+        "swing_solver": { "description": "Directional resists lengthwise motion and softens hard stops.", "enum": ["classic", "directional"], "default": "classic" },
+        "swing": { "description": "The seconds one swing takes, over what `like` says.", "type": "number", "minimum": 0.05, "maximum": 2 },
+        "settle": { "description": "The seconds until a twentieth of the swing is left, over what `like` says.", "type": "number", "minimum": 0.05, "maximum": 10 },
+        "limit": { "description": "The furthest they turn from where the game puts them, in degrees, over what `like` says.", "type": "number", "minimum": 1, "maximum": 45 },
+        "when": {
+          "description": "The condition they swing under, as `Physics`; always, where it is left out.",
+          "$ref": "#/definitions/condition22"
+        }
+      }
+    },
+    "role": {
+      "description": "A texture file, relative to the mesh's folder, or from the mod's with a leading `/`; `game`, the game's own texture; `neutral`, the game's typical value for the role; or a colour, `#rrggbb` or `#rrggbbaa`.",
+      "type": "string"
+    },
+    "piece": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "when": {
+          "description": "Drawn only while this holds, whatever the options show.",
+          "$ref": "#/definitions/condition22"
+        },
+        "cut": {
+          "description": "Cut by the component's FX mask: true wherever it is drawn, or only while this holds.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/definitions/condition22"
+            }
+          ]
+        },
+        "material": {
+          "description": "The material every run of the piece wears, in whichever component it is drawn.",
+          "type": "string"
+        },
+        "outline": {
+          "description": "The scale of the game's outline its runs are drawn with: 0 none, 1 the game's; any other is drawn at the game's width for now.",
+          "type": "number",
+          "minimum": 0
+        },
+        "shadow": {
+          "description": "false: the game's shadow leaves its runs out, so they cast no shadow.",
+          "type": "boolean"
+        },
+        "opacity": {
+          "description": "How see-through its runs are: 1 solid, 0 gone; said in place of its export's. A table is sheer.",
+          "anyOf": [
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            {
+              "type": "object",
+              "description": "Sheer: what is behind shows through its gaps.",
+              "properties": {
+                "density": { "description": "Opacity where the mask is opaque; the whole piece without one.", "type": "number", "minimum": 0, "maximum": 1 },
+                "edge": { "description": "How much denser it is where it turns from the camera: 0 alike at every angle, 1 as woven cloth.", "type": "number", "minimum": 0, "maximum": 1 },
+                "mask": { "description": "Read each pixel's opacity from the alpha of its part's fx sheet.", "type": "boolean" },
+                "top": { "description": "What shows at the top of the fade, down the body at rest, times `density`; 1 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+                "bottom": { "description": "What shows at its bottom, times `density`; 1 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+                "from": { "description": "Where the change from `top` to `bottom` starts, 0 the pieces' highest point and 1 their lowest; 0 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+                "to": { "description": "Where the change ends, above `from`; 1 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+                "wet": { "description": "How much of its opacity is left once the value `by` names stands at 1; needs `by`.", "type": "number", "minimum": 0.1, "maximum": 1 },
+                "by": { "description": "The slider whose value from 0 to 1 soaks it to `wet`.", "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "name": {
+          "description": "What a person calls the piece where it is shown, in game and in a mod manager; its key stays what conditions name.",
+          "$ref": "#/definitions/wording"
+        }
+      },
+      "description": "A piece by its name; `\"*\"` is every piece and `\"<component>/*\"` every piece of one component."
+    },
+    "remove": {
+      "description": "The game's components taken away.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mesh": {
+          "type": "string"
+        },
+        "replaces": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "underlayer": {
+          "type": "string",
+          "description": "A mesh of the game's own worn under an outfit, by the name the object table gives it, in place of `mesh` and `replaces`."
+        }
+      }
+    },
+    "paramValue22": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "description": "A switch, by its option's name.",
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "time"
+          ],
+          "properties": {
+            "time": {
+              "description": "Seconds of the game's clock, by this scale.",
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "screen"
+          ],
+          "properties": {
+            "screen": {
+              "description": "The width or height in pixels of the picture the draw renders into.",
+              "enum": [
+                "width",
+                "height"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "param22": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/paramValue22"
+        },
+        {
+          "description": "Rows of conditions, the first that holds giving the value; a lane none holds is 0.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "when",
+              "value"
+            ],
+            "properties": {
+              "when": {
+                "$ref": "#/definitions/condition22"
+              },
+              "value": {
+                "$ref": "#/definitions/paramValue22"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "condition22": {
+      "description": "A condition: `hair is Zankou`, `hair is not 1`, `hair in [0, 2]`, `hat` (a toggle that is on), `not (...)`, `and`, `or`, `never`, a name from [when], and `<`, `<=`, `>`, `>=`.",
+      "type": "string"
+    },
+    "wear": {
+      "description": "Roles a choice puts on its target while it is chosen, over a named material where `over` says.",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!(?:about|again|also|as|at|author|back|blend|bloom|bones|choices|clear|colour|controls|count|crisp|cut|darken|default|depth|does|down|drape|drawn|draws|drives|drops|ends|every|file|flow|folder|folders|follows|format|fresnel|game|glare|hint|hlsl|hold|hole|id|inputs|instances|into|key|keys|kind|like|limit|link|mask|material|mesh|mirror|model|name|names|object|on|opacity|outfit|outline|over|params|patches|picture|range|rate|replaces|rim|rivulets|rows|rungs|runs|scale|seed|settle|shadow|shapekeys|shine|show|size|smart|srgb|steps|still|stops|strength|swing|takes|threads|title|to|topology|underlayer|unknown|up|varies|version|vertices|when|where|width|wrap|write)$)(?!t[0-9]*$)[a-z][a-z0-9]*$": {
+          "description": "A texture word this version does not know: kept, and drawn by a version that knows it.",
+          "$ref": "#/definitions/role"
+        }
+      },
+      "properties": {
+        "over": {
+          "type": "string"
+        },
+        "diffuse": {
+          "$ref": "#/definitions/role"
+        },
+        "lightmap": {
+          "$ref": "#/definitions/role"
+        },
+        "normalmap": {
+          "$ref": "#/definitions/role"
+        },
+        "materialmap": {
+          "$ref": "#/definitions/role"
+        },
+        "cutoutmap": {
+          "$ref": "#/definitions/role"
+        },
+        "specialmap": {
+          "$ref": "#/definitions/role"
+        },
+        "glow": {
+          "$ref": "#/definitions/role"
+        },
+        "fx": {
+          "$ref": "#/definitions/role"
+        },
+        "glowgradient": {
+          "description": "The colours a glow runs through (ZZZ).",
+          "$ref": "#/definitions/role"
+        },
+        "wenginefx": {
+          "description": "A W-Engine's effect map (ZZZ).",
+          "$ref": "#/definitions/role"
+        },
+        "highlight": {
+          "description": "Hair highlight map (_HM).",
+          "$ref": "#/definitions/role"
+        },
+        "glowmask": {
+          "description": "The body's glow layer mask (R_Noise_A_Mask): a blank turns the layer off.",
+          "$ref": "#/definitions/role"
+        },
+        "matcap": {
+          "description": "The game's reflection picture (MatCapTex), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "ramp": {
+          "description": "The game's shadow colour ramp (Ramp), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "sparkle": {
+          "description": "The game's sparkle field (CommonNoiseMap), replaced on this part only; a blank turns it off.",
+          "$ref": "#/definitions/role"
+        },
+        "wetnoise": {
+          "description": "The game's wet-skin noise (WaterWet_TransitionTex), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "pattern": {
+          "description": "The glow layer's pattern (Second_RGB), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "star": {
+          "description": "The resonance star on the face (D with UseXingHen), replaced on this part only; a blank turns it off.",
+          "$ref": "#/definitions/role"
+        },
+        "faceshadow": {
+          "description": "The face's shadow map (MaskTex on a face), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hairuv": {
+          "description": "The hair highlight's band map (HairUVMap), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hairramp": {
+          "description": "The hair's colour ramp (HairRamp), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hairnoise": {
+          "description": "The hair's noise (HairNoise), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "eyeglow": {
+          "description": "The eye's glow (EM), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "eyehighlight": {
+          "description": "The eye's highlight shape (HeightLightMap), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "noise": {
+          "description": "A tiled noise an effect breaks up or animates the surface by, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "fur": {
+          "description": "The strands of a furry surface, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "effectmask": {
+          "description": "Where a passing effect of the game lands on this part, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        }
+      }
+    },
+    "option22": {
+      "description": "An option a key or menu moves. Its choices' content sits in it as dotted keys (`0.show`, `on.wear.skirt`) or under it as [option.<name>.<choice>]. A toggle has `on` and `off` content and no `choices`.",
+      "type": "object",
+      "properties": {
+        "choices": {
+          "description": "The choices in the order a key press steps; the first is the default.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "default": {
+          "description": "The choice the mod ships at, where it is not the first; `\"off\"` for a toggle that starts off.",
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "kind": {
+          "description": "What moves it, where `key` does not say: the mod's own menu, a key that steps (cycle), or what the game draws (detected).",
+          "enum": [
+            "cycle",
+            "menu",
+            "detected"
+          ]
+        },
+        "when": {
+          "description": "While false, a key press does nothing. What its choices show is drawn either way.",
+          "$ref": "#/definitions/condition22"
+        },
+        "follows": {
+          "description": "Folders of other mods that declare this switch; its default is theirs.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "does": {
+          "description": "What the switch decides that no condition or sheet in this file carries.",
+          "$ref": "#/definitions/does"
+        },
+        "key": {
+          "description": "The keys that move the switch forward.",
+          "$ref": "#/definitions/keys"
+        },
+        "back": {
+          "description": "The keys that move it backward.",
+          "$ref": "#/definitions/keys"
+        },
+        "wrap": {
+          "description": "false where a press stops at either end instead of going round.",
+          "type": "boolean"
+        },
+        "smart": {
+          "description": "false where a press steps from its own count instead of first finding the position the values are.",
+          "type": "boolean"
+        },
+        "drawn": {
+          "description": "The meshes its key is open for while one of them is drawn, by their keys.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "also": {
+          "description": "Other variables the same key press moves, to the value at the same position.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "variable",
+              "values",
+              "default"
+            ],
+            "properties": {
+              "variable": {
+                "type": "string"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "default": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "name": {
+          "description": "Display name for the switch. Written by a person, never derived.",
+          "$ref": "#/definitions/wording"
+        },
+        "names": {
+          "description": "What each choice is shown as, by the choice: { 0 = \"Short hair\", 1 = { en = \"Long hair\", zh = \"长发\" } }.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/wording"
+          }
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/definitions/choice22"
+      }
+    },
+    "wording": {
+      "description": "A text shown to everyone, or a text a language, by its tag: { en = \"Hat\", zh = \"帽子\" }. A reader whose language is not there is shown English, else another that is.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "en": { "description": "English", "type": "string" },
+            "zh": { "description": "Chinese", "type": "string" },
+            "ko": { "description": "Korean", "type": "string" },
+            "ja": { "description": "Japanese", "type": "string" },
+            "de": { "description": "German", "type": "string" },
+            "fr": { "description": "French", "type": "string" },
+            "es": { "description": "Spanish", "type": "string" },
+            "uk": { "description": "Ukrainian", "type": "string" }
+          },
+          "additionalProperties": { "type": "string" }
+        }
+      ]
+    },
+    "still": {
+      "description": "Shape keys of the character's face, by name, held at 0.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "choice22": {
+      "description": "What one choice changes.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "picture": {
+          "description": "A picture of the choice, shown on its tile: a .png, .jpg or .dds of the mod's folder. Written by a person, never derived.",
+          "type": "string"
+        },
+        "hint": {
+          "description": "A line shown under the switch while this is chosen. Written by a person, never derived.",
+          "$ref": "#/definitions/wording"
+        },
+        "still": {
+          "description": "Keys of the character's face held at 0 while this is chosen, over its acting, an expression and a tongue out. Written by a person, never derived.",
+          "$ref": "#/definitions/still"
+        },
+        "show": {
+          "description": "Pieces drawn while this choice is chosen: `Name` for every piece of that name, `component/Name` for one.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "wear": {
+          "description": "What a choice dresses while it is chosen: wear.<component, piece or material> = \"<material>\" or { roles }.",
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/definitions/wear"
+              }
+            ]
+          }
+        },
+        "shapekeys": {
+          "description": "The weight of each shape key the option drives while this is chosen, by the key's name; one the choice leaves out is left to what else weighs it.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "scale": {
+          "description": "The mesh's scale while this is chosen, where the option drives it; 1 where a choice leaves it out.",
+          "type": "number"
+        },
+        "outline": {
+          "description": "The scale of the game's outline the pieces it shows are drawn with while this is chosen: 0 none, 1 the game's; any other is drawn at the game's width for now.",
+          "type": "number",
+          "minimum": 0
+        },
+        "shadow": {
+          "description": "false: the pieces it shows cast no shadow while this is chosen.",
+          "type": "boolean"
+        },
+        "opacity": {
+          "description": "How see-through the pieces it shows are while this is chosen: 1 solid, 0 gone. A table is sheer.",
+          "anyOf": [
+            { "type": "number", "minimum": 0, "maximum": 1 },
+            {
+              "type": "object",
+              "description": "Sheer: what is behind shows through its gaps.",
+              "properties": {
+                "density": { "description": "Opacity where the mask is opaque; the whole piece without one.", "type": "number", "minimum": 0, "maximum": 1 },
+                "edge": { "description": "How much denser it is where it turns from the camera: 0 alike at every angle, 1 as woven cloth.", "type": "number", "minimum": 0, "maximum": 1 },
+                "mask": { "description": "Read each pixel's opacity from the alpha of its part's fx sheet.", "type": "boolean" },
+                "top": { "description": "What shows at the top of the fade, down the body at rest, times `density`; 1 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+                "bottom": { "description": "What shows at its bottom, times `density`; 1 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+                "from": { "description": "Where the change from `top` to `bottom` starts, 0 the pieces' highest point and 1 their lowest; 0 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+                "to": { "description": "Where the change ends, above `from`; 1 where absent.", "type": "number", "minimum": 0, "maximum": 1 },
+                "wet": { "description": "How much of its opacity is left once the value `by` names stands at 1; needs `by`.", "type": "number", "minimum": 0.1, "maximum": 1 },
+                "by": { "description": "The slider whose value from 0 to 1 soaks it to `wet`.", "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      }
+    },
+    "mesh22": {
+      "description": "A mesh's own settings, by the key its export gives it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "when": {
+          "description": "The mesh stands in for the game's object only while this holds.",
+          "$ref": "#/definitions/condition22"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "scale": {
+          "type": "number"
+        },
+        "model": {
+          "description": "The .glb this mesh is built from; a save in Blender rebuilds its buffers.",
+          "type": "string"
+        }
+      }
+    },
+    "component22": {
+      "description": "One of the game's components: by its number, or by the author's name with `replaces` beside it.",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!(?:about|again|also|as|at|author|back|blend|bloom|bones|choices|clear|colour|controls|count|crisp|cut|darken|default|depth|does|down|drape|drawn|draws|drives|drops|ends|every|file|flow|folder|folders|follows|format|fresnel|game|glare|hint|hlsl|hold|hole|id|inputs|instances|into|key|keys|kind|like|limit|link|mask|material|mesh|mirror|model|name|names|object|on|opacity|outfit|outline|over|params|patches|picture|range|rate|replaces|rim|rivulets|rows|rungs|runs|scale|seed|settle|shadow|shapekeys|shine|show|size|smart|srgb|steps|still|stops|strength|swing|takes|threads|title|to|topology|underlayer|unknown|up|varies|version|vertices|when|where|width|wrap|write)$)(?!t[0-9]*$)[a-z][a-z0-9]*$": {
+          "description": "A texture word this version does not know: kept, and drawn by a version that knows it.",
+          "$ref": "#/definitions/role"
+        }
+      },
+      "properties": {
+        "mesh": {
+          "description": "The mesh the component is of, where the mod has more than one.",
+          "type": "string"
+        },
+        "replaces": {
+          "description": "The component of the mesh's base this one stands in for.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "material": {
+          "description": "The material its runs wear where nothing stronger dresses them; `game` keeps the game's look.",
+          "type": "string"
+        },
+        "outline": {
+          "description": "The scale of the game's outline its runs are drawn with: 0 none, 1 the game's; any other is drawn at the game's width for now.",
+          "type": "number",
+          "minimum": 0
+        },
+        "shadow": {
+          "description": "false: the game's shadow leaves its runs out, so they cast no shadow.",
+          "type": "boolean"
+        },
+        "draws": {
+          "description": "Who draws it: `game` leaves the game's own part drawn as it is without the mod.",
+          "enum": ["game"]
+        },
+        "diffuse": {
+          "$ref": "#/definitions/role"
+        },
+        "lightmap": {
+          "$ref": "#/definitions/role"
+        },
+        "normalmap": {
+          "$ref": "#/definitions/role"
+        },
+        "materialmap": {
+          "$ref": "#/definitions/role"
+        },
+        "cutoutmap": {
+          "$ref": "#/definitions/role"
+        },
+        "specialmap": {
+          "$ref": "#/definitions/role"
+        },
+        "glow": {
+          "$ref": "#/definitions/role"
+        },
+        "fx": {
+          "$ref": "#/definitions/role"
+        },
+        "glowgradient": {
+          "description": "The colours a glow runs through (ZZZ).",
+          "$ref": "#/definitions/role"
+        },
+        "wenginefx": {
+          "description": "A W-Engine's effect map (ZZZ).",
+          "$ref": "#/definitions/role"
+        },
+        "highlight": {
+          "description": "Hair highlight map (_HM).",
+          "$ref": "#/definitions/role"
+        },
+        "glowmask": {
+          "description": "The body's glow layer mask (R_Noise_A_Mask): a blank turns the layer off.",
+          "$ref": "#/definitions/role"
+        },
+        "matcap": {
+          "description": "The game's reflection picture (MatCapTex), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "ramp": {
+          "description": "The game's shadow colour ramp (Ramp), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "sparkle": {
+          "description": "The game's sparkle field (CommonNoiseMap), replaced on this part only; a blank turns it off.",
+          "$ref": "#/definitions/role"
+        },
+        "wetnoise": {
+          "description": "The game's wet-skin noise (WaterWet_TransitionTex), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "pattern": {
+          "description": "The glow layer's pattern (Second_RGB), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "star": {
+          "description": "The resonance star on the face (D with UseXingHen), replaced on this part only; a blank turns it off.",
+          "$ref": "#/definitions/role"
+        },
+        "faceshadow": {
+          "description": "The face's shadow map (MaskTex on a face), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hairuv": {
+          "description": "The hair highlight's band map (HairUVMap), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hairramp": {
+          "description": "The hair's colour ramp (HairRamp), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hairnoise": {
+          "description": "The hair's noise (HairNoise), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "eyeglow": {
+          "description": "The eye's glow (EM), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "eyehighlight": {
+          "description": "The eye's highlight shape (HeightLightMap), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "noise": {
+          "description": "A tiled noise an effect breaks up or animates the surface by, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "fur": {
+          "description": "The strands of a furry surface, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "effectmask": {
+          "description": "Where a passing effect of the game lands on this part, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        }
+      }
+    },
+    "adjust": {
+      "description": "The game's own components drawn as the game draws them, carrying properties.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mesh": {
+          "type": "string"
+        },
+        "replaces": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "outline": {
+          "description": "The game's outline width for these components, scaled by this; 0 draws none.",
+          "type": "number",
+          "minimum": 0
+        },
+        "material": {
+          "description": "A material the components wear.",
+          "type": "string"
+        }
+      }
+    },
+    "twentytwo": {
+      "description": "The version of this file, and what it says in names. The numbers they resolve to are in .overtone/export.toml, and what the game showed of the mod in .overtone/observed.toml.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format"
+      ],
+      "properties": {
+        "format": {
+          "const": 98
+        },
+        "id": {
+          "description": "Minted once when the mod is first described. A profile selects the mod by it, so renaming the folder keeps the choice.",
+          "type": "string"
+        },
+        "name": {
+          "description": "What a person calls the mod, shown in logs and in a mod manager. Yours to change.",
+          "type": "string"
+        },
+        "game": {
+          "description": "The id of the game the mod is for. Absent, the game Overtone is running in; an import writes it only for another.",
+          "type": "string"
+        },
+        "object": {
+          "description": "The game object the mod dresses, a name from the game's object list: `carlotta`, `rover`. Written once, when the mod is imported or made; yours to change.",
+          "type": "string"
+        },
+        "author": {
+          "description": "Who made the mod. Filled from the ini's [ResourceModAuthor] once; yours to change.",
+          "type": "string"
+        },
+        "link": {
+          "description": "Where the mod came from. Filled from the ini's [ResourceModLink] once; yours to change.",
+          "type": "string"
+        },
+        "about": {
+          "description": "What the mod is, in the author's words. Filled from the ini's [ResourceModDescription] once; yours to change.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version this copy is, as the author or the site calls it: semver. Absent where nobody says one.",
+          "type": "string"
+        },
+        "drape": {
+          "description": "false lets a long skirt from another model swing without lying over the character's legs. Absent, it lies over them.",
+          "type": "boolean",
+          "default": true
+        },
+        "folders": {
+          "description": "Folders of this mod, relative to it. A folder that disappears stops being drawn.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outfit": {
+          "description": "An outfit's mods: the folders, relative to it, of the mods it holds, in the order they draw. An outfit states its preamble alone and has no export.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "when": {
+          "description": "Names for conditions.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/condition22"
+          }
+        },
+        "option": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/option22"
+          }
+        },
+        "color_space": {
+          "description": "The colour space a file is read in whatever it states: a file relative to the mod's folder, to `srgb` or `linear`, as a WWMI resource's `color_space` says. Written by an import where the two differ.",
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "srgb",
+              "linear"
+            ]
+          }
+        },
+        "mask": {
+          "description": "A mask of the game's effects the mod replaces, by the game's name for it, drawn wherever a pass binds that mask.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "file"
+            ],
+            "properties": {
+              "name": { "description": "The mask's owner's id and its number among the owner's masks, as the game's masks table lists it.", "type": "string" },
+              "file": { "description": "The file drawn in its place, from the mod's folder.", "type": "string" },
+              "when": {
+                "$ref": "#/definitions/condition22"
+              }
+            }
+          }
+        },
+        "rule": {
+          "description": "A condition no single choice spells, and the roles or material it puts on components and pieces while it holds; the narrowest rule that holds answers.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "when"
+            ],
+            "properties": {
+              "when": {
+                "$ref": "#/definitions/condition22"
+              },
+              "wear": {
+                "$ref": "#/definitions/wear"
+              },
+              "still": {
+                "description": "Keys of the character's face held at 0 while `when` holds. Written by a person, never derived.",
+                "$ref": "#/definitions/still"
+              }
+            }
+          }
+        },
+        "look": {
+          "description": "Looks: sets of choices worn together by one press, keyed by name. Written by a person, never derived.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/look22"
+          }
+        },
+        "card": {
+          "$ref": "#/definitions/card"
+        },
+        "slider": {
+          "description": "Values the mod moves by arithmetic rather than through positions, keyed by variable.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/slider"
+          }
+        },
+        "expression": {
+          "description": "Expressions the mod states for its character, keyed by name. Written by a person, never derived.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/expression"
+          }
+        },
+        "finish": {
+          "description": "Finishes: how a surface catches light (oil, wet, chrome, any matcap), laid over the mod's parts, keyed by name. Read and not drawn yet.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/finish"
+          }
+        },
+        "bones": {
+          "description": "Bones the mod moves itself, keyed by name.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/bones"
+          }
+        },
+        "tear": {
+          "description": "Tears: holes and ladders in sheer pieces, keyed by name.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/tear"
+          }
+        },
+        "mesh": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/mesh22"
+          }
+        },
+        "part": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/component22"
+          }
+        },
+        "piece": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/piece"
+          }
+        },
+        "material": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/material22"
+          }
+        },
+        "layer": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/layer22"
+          }
+        },
+        "render": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/render22"
+          }
+        },
+        "pass": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/pass22"
+          }
+        },
+        "texture": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/texture22"
+          }
+        },
+        "buffer": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/buffer22"
+          }
+        },
+        "remove": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/remove"
+          }
+        },
+        "adjust": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/adjust"
+          }
+        }
+      }
+    },
+    "material22": {
+      "description": "A named set of roles, worn by components, pieces and choices.",
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(?!(?:about|again|also|as|at|author|back|blend|bloom|bones|choices|clear|colour|controls|count|crisp|cut|darken|default|depth|does|down|drape|drawn|draws|drives|drops|ends|every|file|flow|folder|folders|follows|format|fresnel|game|glare|hint|hlsl|hold|hole|id|inputs|instances|into|key|keys|kind|like|limit|link|mask|material|mesh|mirror|model|name|names|object|on|opacity|outfit|outline|over|params|patches|picture|range|rate|replaces|rim|rivulets|rows|rungs|runs|scale|seed|settle|shadow|shapekeys|shine|show|size|smart|srgb|steps|still|stops|strength|swing|takes|threads|title|to|topology|underlayer|unknown|up|varies|version|vertices|when|where|width|wrap|write)$)(?!t[0-9]*$)[a-z][a-z0-9]*$": {
+          "description": "A texture word this version does not know: kept, and drawn by a version that knows it.",
+          "$ref": "#/definitions/role"
+        }
+      },
+      "properties": {
+        "over": {
+          "description": "The material whose roles this one's missing roles come from, `game` or `neutral`, or `own`: the roles of what wears it.",
+          "type": "string"
+        },
+        "like": {
+          "description": "The material this one draws like in every key of how it draws it does not state, a register or a parameter at a time; its roles stay its own.",
+          "type": "string"
+        },
+        "diffuse": {
+          "$ref": "#/definitions/role"
+        },
+        "lightmap": {
+          "$ref": "#/definitions/role"
+        },
+        "normalmap": {
+          "$ref": "#/definitions/role"
+        },
+        "materialmap": {
+          "$ref": "#/definitions/role"
+        },
+        "cutoutmap": {
+          "$ref": "#/definitions/role"
+        },
+        "specialmap": {
+          "$ref": "#/definitions/role"
+        },
+        "glow": {
+          "$ref": "#/definitions/role"
+        },
+        "fx": {
+          "$ref": "#/definitions/role"
+        },
+        "glowgradient": {
+          "description": "The colours a glow runs through (ZZZ).",
+          "$ref": "#/definitions/role"
+        },
+        "wenginefx": {
+          "description": "A W-Engine's effect map (ZZZ).",
+          "$ref": "#/definitions/role"
+        },
+        "highlight": {
+          "description": "Hair highlight map (_HM).",
+          "$ref": "#/definitions/role"
+        },
+        "glowmask": {
+          "description": "The body's glow layer mask (R_Noise_A_Mask): a blank turns the layer off.",
+          "$ref": "#/definitions/role"
+        },
+        "matcap": {
+          "description": "The game's reflection picture (MatCapTex), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "ramp": {
+          "description": "The game's shadow colour ramp (Ramp), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "sparkle": {
+          "description": "The game's sparkle field (CommonNoiseMap), replaced on this part only; a blank turns it off.",
+          "$ref": "#/definitions/role"
+        },
+        "wetnoise": {
+          "description": "The game's wet-skin noise (WaterWet_TransitionTex), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "pattern": {
+          "description": "The glow layer's pattern (Second_RGB), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "star": {
+          "description": "The resonance star on the face (D with UseXingHen), replaced on this part only; a blank turns it off.",
+          "$ref": "#/definitions/role"
+        },
+        "faceshadow": {
+          "description": "The face's shadow map (MaskTex on a face), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hairuv": {
+          "description": "The hair highlight's band map (HairUVMap), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hairramp": {
+          "description": "The hair's colour ramp (HairRamp), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hairnoise": {
+          "description": "The hair's noise (HairNoise), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "eyeglow": {
+          "description": "The eye's glow (EM), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "eyehighlight": {
+          "description": "The eye's highlight shape (HeightLightMap), replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "noise": {
+          "description": "A tiled noise an effect breaks up or animates the surface by, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "fur": {
+          "description": "The strands of a furry surface, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "effectmask": {
+          "description": "Where a passing effect of the game lands on this part, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "hlsl": {
+          "description": "The shader the mod ships that draws what wears the material, a file a stage from the mod's folder; a stage it leaves out draws as the part does.",
+          "anyOf": [
+            {
+              "description": "One file of the mod both stages compile from.",
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "vertex": {
+                  "description": "A file of the mod, from its folder.",
+                  "type": "string"
+                },
+                "geometry": {
+                  "description": "A file of the mod, from its folder, run on the part's triangles between its vertex and pixel stages.",
+                  "type": "string"
+                },
+                "pixel": {
+                  "description": "A file of the mod, from its folder.",
+                  "type": "string"
+                },
+                "only": {
+                  "description": "What wears the material is drawn by this shader or not at all: left out wherever the shader does not draw it.",
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        },
+        "inputs": {
+          "description": "What each register its shader reads holds, by the register as the ini names it: a file of the mod, `false` for nothing, `{ game = \"<register>\" }` at a constant buffer for what the game's own draw bound there, `{ game = \"<word>\", part = \"<part>\" }` at a texture for the game's texture by its word, on another part of the mod where `part` names one, `{ file = \"<file>\", format = \"<format>\" }` at a texture for a typed buffer of that format, or `{ worn = \"<role>\" }` at a texture for the material's sheet in that role, or rows of them.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^(vs|gs|ps)-(t|cb)[0-9]+$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "description": "A file of the mod, from its folder.",
+                    "type": "string"
+                  },
+                  {
+                    "const": false
+                  },
+                  {
+                    "description": "What the game's own draw bound at this constant buffer register.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "game"
+                    ],
+                    "properties": {
+                      "game": {
+                        "type": "string",
+                        "pattern": "^(vs|ps)-cb[0-9]+$"
+                      }
+                    }
+                  },
+                  {
+                    "description": "The game's texture by its word (matcap, ramp, sparkle, wetnoise, pattern or a role), on the part `part` keys, the run's own where left out.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "game"
+                    ],
+                    "properties": {
+                      "game": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "part": {
+                        "description": "A part of the mod, as its `[part.<key>]` table keys it.",
+                        "type": [
+                          "string",
+                          "integer"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "description": "A file of the mod read as a typed buffer of elements of a format, the ini's word for it (`R32G32B32A32_FLOAT`).",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "file",
+                      "format"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string"
+                      },
+                      "format": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  {
+                    "description": "The material's sheet in a role, by the role's word (diffuse, lightmap, normalmap), at a pixel texture register below ps-t64 other than the role's own.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "worn"
+                    ],
+                    "properties": {
+                      "worn": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "description": "Rows of conditions, the first that holds giving the input; none holding leaves it unstated.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "when",
+                    "value"
+                  ],
+                  "properties": {
+                    "when": {
+                      "$ref": "#/definitions/condition22"
+                    },
+                    "value": {
+                          "anyOf": [
+                            {
+                              "description": "A file of the mod, from its folder.",
+                              "type": "string"
+                            },
+                            {
+                              "const": false
+                            },
+                            {
+                              "description": "What the game's own draw bound at this constant buffer register.",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "game"
+                              ],
+                              "properties": {
+                                "game": {
+                                  "type": "string",
+                                  "pattern": "^(vs|ps)-cb[0-9]+$"
+                                }
+                              }
+                            },
+                            {
+                              "description": "The game's texture by its word (matcap, ramp, sparkle, wetnoise, pattern or a role), on the part `part` keys, the run's own where left out.",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "game"
+                              ],
+                              "properties": {
+                                "game": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "part": {
+                                  "description": "A part of the mod, as its `[part.<key>]` table keys it.",
+                                  "type": [
+                                    "string",
+                                    "integer"
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "description": "A file of the mod read as a typed buffer of elements of a format, the ini's word for it (`R32G32B32A32_FLOAT`).",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "file",
+                                "format"
+                              ],
+                              "properties": {
+                                "file": {
+                                  "type": "string"
+                                },
+                                "format": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              }
+                            },
+                            {
+                              "description": "The material's sheet in a role, by the role's word (diffuse, lightmap, normalmap), at a pixel texture register below ps-t64 other than the role's own.",
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "worn"
+                              ],
+                              "properties": {
+                                "worn": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              }
+                            }
+                          ]
+                        }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "params": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[xyzw][0-9]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/param22"
+          },
+          "description": "The loader's ini parameters its shader reads, by name: a number, a switch by its option's name, `{ time = <scale> }` or `{ screen = \"width\" }`, or rows of them."
+        },
+        "blend": {
+          "description": "How its colour lands on what each render target holds: a word or a pair of factors for every target, or a table by target number, the rest unblended.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/blendWord"
+            },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[0-7]$"
+              },
+              "additionalProperties": {
+                "$ref": "#/definitions/blendWord"
+              }
+            }
+          ]
+        },
+        "depth_write": {
+          "description": "Whether it writes depth; a layer's default is false.",
+          "type": "boolean"
+        },
+        "depth": {
+          "description": "Its depth test: `off`, or the loader's `depth_func` word.",
+          "enum": [
+            "off",
+            "never",
+            "less",
+            "equal",
+            "less_equal",
+            "greater",
+            "not_equal",
+            "greater_equal",
+            "always"
+          ]
+        },
+        "write": {
+          "description": "The channels it writes, of `rgba` in that order: a word for the first render target, or a table by target number, nothing of the rest.",
+          "oneOf": [
+            {
+              "$ref": "#/definitions/channels"
+            },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[0-7]$"
+              },
+              "additionalProperties": {
+                "$ref": "#/definitions/channels"
+              }
+            }
+          ]
+        },
+        "two_sided": {
+          "description": "Both sides drawn: the ini's `cull = none`.",
+          "type": "boolean"
+        },
+        "unknown": {
+          "description": "The registers and parameters its ini sets that its import could not state: a compiled stage reading one is not drawn.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^((vs|gs|ps)-(t|cb)[0-9]+|[xyzw][0-9]+)$"
+          }
+        },
+        "game_shader": {
+          "description": "A part of the game whose own shader draws it, as its object's table keys the part, and the files of that shader the mod ships.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "object",
+            "part"
+          ],
+          "dependencies": {
+            "vertex": ["pixel", "words"],
+            "pixel": ["vertex", "words"],
+            "words": ["vertex", "pixel"]
+          },
+          "properties": {
+            "object": {
+              "type": "string"
+            },
+            "part": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "vertex": {
+              "description": "The character's pipeline's vertex shader container as the game made it, a file of the mod.",
+              "type": "string"
+            },
+            "pixel": {
+              "description": "The character's pipeline's pixel shader container, a file of the mod.",
+              "type": "string"
+            },
+            "words": {
+              "description": "The character's material constants as its draw bound them, a file of the mod.",
+              "type": "string"
+            },
+            "textures": {
+              "description": "The files of the draw's extra inputs, each the game's texture its own bytes give.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "layer22": {
+      "description": "Runs drawn again over a part or piece, after its own and in its pass alone.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "on",
+        "material"
+      ],
+      "properties": {
+        "on": {
+          "description": "The part or piece it is drawn over, or a list of them, each drawn as a layer of its own.",
+          "allOf": [{ "$ref": "#/definitions/names" }]
+        },
+        "material": {
+          "description": "The material it wears.",
+          "type": "string"
+        },
+        "when": {
+          "$ref": "#/definitions/condition22"
+        },
+        "opacity": {
+          "description": "How strongly it is drawn where its material states no blend: 1 solid, 0 gone.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "vertices": {
+          "description": "The vertices its own vertex shader places, drawn once a body a frame beside its part in place of lying over its runs.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "topology": {
+          "description": "How it draws them; `strip` where left out.",
+          "enum": [
+            "list",
+            "strip"
+          ]
+        },
+        "instances": {
+          "description": "How many times it draws them, each told by its instance id; 1 where left out.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "pass22": {
+      "description": "A compute shader of the mod's own, run before a piece's draw and writing the mod's textures.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hlsl",
+        "runs",
+        "threads",
+        "into"
+      ],
+      "properties": {
+        "hlsl": {
+          "description": "A file of the mod, from its folder: its compute stage.",
+          "type": "string"
+        },
+        "runs": {
+          "description": "`before <piece>`: it runs at that piece's draw, before the piece draws.",
+          "type": "string",
+          "pattern": "^before .+$"
+        },
+        "when": {
+          "description": "Run only while this holds; `Draw has <name>` among it, only at the game's draws binding that texture.",
+          "$ref": "#/definitions/condition22"
+        },
+        "again": {
+          "description": "When it runs again; at every draw where left out.",
+          "enum": [
+            "every draw",
+            "once per model",
+            "on change"
+          ]
+        },
+        "threads": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "groups"
+          ],
+          "properties": {
+            "groups": {
+              "description": "The thread groups it dispatches, across, down and deep.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          }
+        },
+        "into": {
+          "description": "The mod's textures it writes, by name, at its `u` registers in their order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "inputs": {
+          "description": "What each `cs-tN` it reads holds, as a material's inputs say it.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^cs-t[0-9]+$"
+          }
+        },
+        "params": {
+          "description": "The ini parameters it reads, by name, as a material's.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[xyzw][0-9]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/param22"
+          }
+        },
+        "unknown": {
+          "description": "The registers and parameters its ini sets that its import could not state: a compiled shader reading one is not run.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(cs-[tu][0-9]+|[xyzw][0-9]+)$"
+          }
+        }
+      }
+    },
+    "texture22": {
+      "description": "A texture of the mod's own that a `[pass]` writes and a material reads by its name, kept from frame to frame.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "size"
+      ],
+      "properties": {
+        "size": {
+          "description": "`[width, height]` in texels.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "format": {
+          "description": "Its format, as DXGI names it without `DXGI_FORMAT_`; `R8G8B8A8_UNORM` where left out.",
+          "type": "string"
+        }
+      }
+    },
+    "buffer22": {
+      "description": "Rows of the mod's own that a `[pass]` writes and a material reads by its name at a constant buffer, where they stand in at the game's.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rows"
+      ],
+      "properties": {
+        "rows": {
+          "description": "How many rows it holds.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "format": {
+          "description": "Its rows' format, as DXGI names it without `DXGI_FORMAT_`; `R32G32B32A32_FLOAT` where left out.",
+          "type": "string"
+        }
+      }
+    },
+    "render22": {
+      "description": "A texture the mod draws from its own files with its own shader, worn in place of the file it replaces, textures of its own it composes, which a part wears and a shader reads by name, or a picture of the game's size its pieces are drawn into, which a material reads by its name.",
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "replaces",
+            "hlsl"
+          ]
+        },
+        {
+          "required": [
+            "into",
+            "hlsl"
+          ]
+        },
+        {
+          "required": [
+            "draws",
+            "size",
+            "clear"
+          ]
+        }
+      ],
+      "properties": {
+        "replaces": {
+          "description": "The file of the mod it is worn in place of.",
+          "type": "string"
+        },
+        "into": {
+          "description": "The mod's textures it composes, by name, at its render targets in their order; each a `[texture]`, which states its size and format.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "when": {
+          "$ref": "#/definitions/condition22"
+        },
+        "hlsl": {
+          "description": "Its two stages, each a file of the mod.",
+          "anyOf": [
+            {
+              "description": "One file of the mod both stages compile from.",
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "vertex",
+                "pixel"
+              ],
+              "properties": {
+                "vertex": {
+                  "description": "A file of the mod, from its folder.",
+                  "type": "string"
+                },
+                "pixel": {
+                  "description": "A file of the mod, from its folder.",
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "inputs": {
+          "description": "What each register its stages read holds, by the register as the ini names it: a file of the mod or `false`, for a render with `into` also `{ file = \"<file>\", format = \"<format>\" }` at a texture for a typed buffer, or rows of them.",
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^(vs|ps)-(t|cb)[0-9]+$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "description": "A file of the mod, from its folder; for a render with `into`, also a texture another composes, by its name.",
+                    "type": "string"
+                  },
+                  {
+                    "description": "For a render with `into`: a file of the mod read as a typed buffer of elements of a format, the ini's word for it (`R32_UINT`).",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "file",
+                      "format"
+                    ],
+                    "properties": {
+                      "file": {
+                        "type": "string"
+                      },
+                      "format": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    }
+                  },
+                  {
+                    "const": false
+                  }
+                ]
+              },
+              {
+                "description": "Rows of conditions, the first that holds giving the value; none holding leaves it unstated.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "when",
+                    "value"
+                  ],
+                  "properties": {
+                    "when": {
+                      "$ref": "#/definitions/condition22"
+                    },
+                    "value": {
+                      "anyOf": [
+                        {
+                          "description": "A file of the mod, from its folder.",
+                          "type": "string"
+                        },
+                        {
+                          "description": "For a render with `into`: a file of the mod read as a typed buffer of elements of a format, the ini's word for it (`R32_UINT`).",
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "file",
+                            "format"
+                          ],
+                          "properties": {
+                            "file": {
+                              "type": "string"
+                            },
+                            "format": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        },
+                        {
+                          "const": false
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "params": {
+          "description": "The ini parameters its stages read, by name: a number, a switch by its option's name, `{ time = <scale> }` or `{ screen = \"width\" }`, or rows of them.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[xyzw][0-9]*$"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/param22"
+          }
+        },
+        "size": {
+          "anyOf": [
+            {
+              "description": "`[width, height]` of the texture; the replaced file's where left out.",
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "description": "The size of the game's picture where its pieces are drawn, for a render that `draws` them.",
+              "const": "game"
+            }
+          ]
+        },
+        "srgb": {
+          "description": "Whether the texture stores sRGB; as the replaced file does where left out.",
+          "type": "boolean"
+        },
+        "vertices": {
+          "description": "The vertices its one draw draws; 4 where left out.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "topology": {
+          "description": "How it draws them; `strip` where left out.",
+          "enum": [
+            "list",
+            "strip"
+          ]
+        },
+        "draws": {
+          "description": "The pieces drawn into it, each in its own material, before their part's other pieces at each of its draws; such a render takes `size = \"game\"` and `clear`, and no shader of its own.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "clear": {
+          "description": "What it holds before its pieces are drawn, at each use: `\"transparent\"` or `[red, green, blue, alpha]`, each 0 to 1.",
+          "anyOf": [
+            {
+              "const": "transparent"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 4,
+              "maxItems": 4
+            }
+          ]
+        },
+        "unknown": {
+          "description": "The registers and parameters the ini sets when it draws that its import could not state: never drawn from a default.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^((vs|ps)-(t|cb)[0-9]+|[xyzw][0-9]+)$"
+          }
+        }
+      }
+    }
+  }
+}

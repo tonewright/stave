@@ -1,0 +1,16 @@
+[package]
+name = "stave-locale"
+version.workspace = true
+edition.workspace = true
+description = "The languages a name may be shown in and the one reading of a locale tag: each language's plural rule and how it reads Han, with no strings"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+# The cases of plurals.json, which a host in another language can hold its own rules to.
+serde_json.workspace = true
+
+[lints]
+workspace = true

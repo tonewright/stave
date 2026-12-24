@@ -1,0 +1,16 @@
+[package]
+name = "stave-wording"
+version.workspace = true
+edition.workspace = true
+description = "A name a description states for a reader: one text or a text a language, which of them a reader is shown, how it is read, spelled and renamed, and the same of a switch's choices"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The tree a description's value is read from, and how TOML spells one.
+stave-doc.workspace = true
+# What language a tag names.
+stave-locale.workspace = true
+
+[lints]
+workspace = true

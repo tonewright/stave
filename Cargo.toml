@@ -1,0 +1,43 @@
+[workspace]
+resolver = "2"
+members = ["crates/*/*", "tools/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+private_intra_doc_links = "deny"
+
+[workspace.dependencies]
+blake3 = { version = "1", features = ["pure"] }
+serde_json = "1"
+toml = "1"
+unicode-normalization = "0.1"
+
+blake3-digest = { path = "crates/base/blake3-digest" }
+contained = { path = "crates/base/contained" }
+file-version = { path = "crates/base/file-version" }
+fx-hash = { path = "crates/base/fx-hash" }
+stave-doc = { path = "crates/text/doc" }
+stave-intent = { path = "crates/files/intent" }
+stave-locale = { path = "crates/words/locale" }
+stave-piece-names = { path = "crates/words/piece-names" }
+stave-schema = { path = "crates/words/schema" }
+stave-table = { path = "crates/text/table" }
+stave-wording = { path = "crates/words/wording" }
+texture-words = { path = "crates/base/texture-words" }
+
+[profile.dev.package."*"]
+opt-level = 1
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
