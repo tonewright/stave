@@ -21,6 +21,9 @@ let named = edit::preamble(text, "name", Some("\"Summer\""));
 assert_eq!(named, text.replace("format = 98\n", "format = 98\nname   = \"Summer\"\n"));
 ```
 
+Over it, `stave-controls` reads what a player changes (switches, sliders and looks, their keys and choices) and
+`stave-condition` the conditions they hold, each with what is wrong and where.
+
 `intent.unread` is every key of a block that nothing reads, and `intent.ahead` every texture word newer than this build.
 Keys inside a value (`rim = { width = 1 }`) are not checked yet. It opens no file: a caller hands it text and writes
 what it gives back.
@@ -30,7 +33,8 @@ An editor can check a description as it is typed, with the JSON schema
 
 ## Build and try it
 
-rustup installs the pinned toolchain. Nothing else is needed.
+rustup installs the pinned toolchain. Two sister projects it is built on are private for now, so Git needs access to them
+(see [CONTRIBUTING](CONTRIBUTING.md#clef-and-tacet)).
 
 ```
 cargo test --locked --workspace

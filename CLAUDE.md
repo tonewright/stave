@@ -21,10 +21,10 @@ dev-dependency may reach down, since a test is not what ships.
 
 | Layer | Holds |
 | :--- | :--- |
-| `base` | what depends on nothing: hashers, a file's version, a path kept inside its folder, the words of a texture |
+| `base` | what depends on nothing: a digest, a file's version, a path kept inside its folder |
 | `text` | the files' dialect of TOML, read, spelled and edited; tables of typed rows in it |
-| `words` | what a statement is made of: the keys of every block, names by language, how pieces are named |
-| `files` | each file of a mod, read as what it states and changed where it states it |
+| `words` | what a statement is made of: the keys of every block, names by language, how pieces are named, conditions |
+| `files` | each file of a mod, read as what it states and changed where it states it, and the controls it states |
 
 New code goes to the layer whose question it answers. A rule belongs to the highest layer that can hold it.
 

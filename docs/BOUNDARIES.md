@@ -1,6 +1,6 @@
 # What is Stave's
 
-**Status:** built, 2026-12-24. What belongs in Stave and what in its host or in Clef, where a change is made until Overtone uses Stave, and where its rules differ from its sister projects'.
+**Status:** built, 2026-12-24. What belongs in Stave and what in its host, in Clef or in Tacet, where a change is made until Overtone uses Stave, and where its rules differ from its sister projects'.
 
 ## Where a change belongs
 
@@ -13,7 +13,11 @@ game or a screen is its host's.
 | How a file's text is parsed, spelled and edited | Stave, `text` |
 | A fact read out of a file, or changed in it | Stave, `files` |
 | What an ini of an XXMI mod does | Clef |
-| A condition over a mod's switches and its algebra | Clef, whose crate Stave will use |
+| What a condition is once read, and its algebra | Tacet, whose crates Stave uses |
+| A key of a keyboard, and the words a texture is called by | Clef, whose crates Stave uses |
+| How a description writes a condition, and in which words | Stave, `words` |
+| Which choices, keys and ends a control has | Stave, `files` |
+| What a press does to a running mod, and what a choice draws | Overtone |
 | Which objects, layouts, forms and expressions a game has | the game's own repository, read by the host and handed to Stave |
 | Turning a description into draws, a mod's inis into a description, merging a new import | Overtone |
 | Finding a mod's files, locking and landing them, decoding a texture or a mesh | the host |
@@ -37,7 +41,9 @@ Until Overtone uses Stave, these crates live in both, and a change is made in on
 | Here | In Overtone |
 | :--- | :--- |
 | `stave-doc`, `stave-table` | `crates/formats/doc`, `crates/formats/table` |
-| `blake3-digest`, `contained`, `file-version`, `fx-hash`, `texture-words` | `crates/formats/<name>` |
+| `blake3-digest`, `contained`, `file-version` | `crates/formats/<name>` |
+| `stave-condition` | `overtone-condition`, with `draw_test` and `space` of `overtone-mods` |
+| `stave-controls` | `overtone-slider-table`, and of `overtone-format` the reading of options and looks |
 | `stave-schema`, `stave-wording`, `stave-locale`, `stave-piece-names`, `stave-intent` | `overtone-<name>`, among the runtime's core crates |
 
 What to bring is Overtone's own diff of those folders from the commit in `SOURCE` to its main. What differs here by
@@ -72,11 +78,19 @@ refusal for no change, and are to say it.
 At the switch Overtone takes these crates from here and deletes its copies. It can keep its own names for them, as a
 manifest may import `stave-doc` as `overtone-doc`, so no source of it changes. From then on a change is made here.
 
-## The crates Clef has too
+## What Stave takes from Tacet and Clef
 
-`fx-hash` and `texture-words` are Clef's as well. They are copied here only while Clef has no address to pin. Once it
-has, Stave takes both from Clef with its condition crate, and the copies are deleted before Overtone uses either
-repository, as two of `texture-words` would be two types for one word.
+From Tacet `tacet` (a condition and its algebra) and `fx-hash`, from Clef `xxmi-key` (a key as a keyboard prints it) and
+`texture-words`, each project at one commit pinned in the root manifest. Their types are in Stave's interface, so whoever
+uses Stave with Clef or Tacet takes them at the same commits, or one condition is two types that do not meet; the
+projects move to a new one together. Nothing here copies them, and a change of theirs is made there.
+
+At the switch Overtone's callers of a condition meet two differences. One read here is held by its meaning, so its
+clauses are those of its cover, it names no variable where it always holds, and its variables are named in lowercase.
+What compares such a name letter for letter folds it first, or warns of a switch that is used and moves a pinned read: in
+`overtone-check` the lints of what a switch changes, in `overtone-format` the homes of a rule, in `overtone-renders` a
+render's keys, in `overtone-mods` the gates and the menu. And a control's reader leaves out what does not read and tells
+it, where Overtone refuses the whole description.
 
 ## Beside its sister projects
 

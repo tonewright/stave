@@ -1,12 +1,13 @@
 # Stave
 
-**Status:** partly built, 2026-12-24. Step 1 of [the steps](#steps) is built. What Stave is, the five files it holds, the facts a caller supplies, and how it gets there.
+**Status:** partly built, 2026-12-24. Steps 1 and 3 of [the steps](#steps) are built. What Stave is, the five files it holds, the facts a caller supplies, and how it gets there.
 
 ## Today
 
 The crates here are Overtone's own, standing alone: the dialect every file is written in, the table codec, the keys a
-description may state, and `stave-intent`, which reads `overtone.mod.toml` and edits it in place. The other four files,
-conditions and most edits and checks are still Overtone's.
+description may state, and `stave-intent`, which reads `overtone.mod.toml` and edits it in place. Over those stand the
+language of its [conditions](CONDITIONS.md) and its [controls](CONTROLS.md), on Tacet's algebra. The other four files and
+most edits and checks are still Overtone's.
 
 ## What Stave is
 
@@ -38,6 +39,7 @@ conditions and most edits and checks are still Overtone's.
 | :--- | :--- |
 | Texts made at random, rendered back | a byte lost |
 | The `toml` crate as a second opinion, in tests alone | a meaning read otherwise than TOML's |
+| Conditions made at random in every spelling, against a plain walk of what each says | a condition read or spelled as another |
 | Edits made at random in every spelling, against the same changes to a plain table | an edit lost, doubled or misplaced, or that works in one spelling only |
 | The JSON schema held to the table of keys | an editor told otherwise than the reader reads |
 | Allocations counted | a read that got dearer |
@@ -49,14 +51,14 @@ conditions and most edits and checks are still Overtone's.
 | :--- | :--- | :--- |
 | 1 | The dialect, the tables, the words and the description's reader standing alone | their own tests, on nothing of Overtone's |
 | 2 | Overtone over to these crates, its copies deleted | every description the same, and every caller of an edit ready for one that is refused |
-| 3 | Conditions, switches, keys and sliders, over Clef's condition crate | the same conditions read and spelled |
+| 3 | Conditions, switches, keys and sliders, over Tacet's algebra | every condition and control of a library the same |
 | 4 | State, import record and profile, their text apart from their files | the same bytes written |
 | 5 | The export as plain data, read and written | the same bytes written |
 | 6 | What a name stands for, then the edits and checks that ask it | the same edits, the same findings |
 | 7 | The versions of the five files and the reference of every key, moved here | one home for each number |
 
-Step 2 needs an address Overtone can pin, and Clef's before it (see [BOUNDARIES](BOUNDARIES.md)). Steps 3 to 5 may
-change places. A step lands here and in Overtone together.
+Step 2 needs an address Overtone can pin (see [BOUNDARIES](BOUNDARIES.md)); step 3 came before it, as the algebra
+was ready. Steps 4 and 5 may change places. A step lands here and in Overtone together.
 
 ## Why not
 
@@ -65,6 +67,8 @@ change places. A step lands here and in Overtone together.
 - **Overtone's `overtone-format`, whole.** Most of it is the lowering, which only what draws needs.
 - **The standard TOML crates.** They read every value whether asked or not, and an edit through them loses more than it
   changes. They are the tests' second opinion.
+- **A condition kept as the clauses it was written in**, as Overtone reads one. Lists joined by `and` multiply: a
+  condition of 1,400 characters took 26 ms that way and takes 0.14 as the diagram of where it holds.
 - **Files opened and locked here.** A tool in a browser, a game's process and a desktop app each land a file their own
   way.
 - **A looser licence.** A tool that ships with this code shares its own under the GPL, as its owner chose.

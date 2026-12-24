@@ -25,6 +25,17 @@ cargo doc --locked --workspace --no-deps
 
 [The workflow](.github/workflows/check.yml) runs them all on Windows and Linux.
 
+## Clef and Tacet
+
+Conditions are [Tacet](https://github.com/tonewright/tacet)'s, keys and texture words
+[Clef](https://github.com/tonewright/clef)'s, each pinned by commit in the root manifest. Both are private: Git needs
+access to them. A change of theirs is tried here through a `[patch]`, committed there, and its commit pinned here, in Clef
+and in Overtone alike.
+
+CI reads them through the Tonewright Dependencies GitHub App: the app needs read access to both, and this repository the
+Actions variable `DEPENDENCIES_APP_CLIENT_ID` and the secret `DEPENDENCIES_APP_PRIVATE_KEY`.
+[The step](.github/actions/sisters/action.yml) gives Git a token that reads those two alone, for that step only.
+
 ## Commits
 
 One commit holds one whole change with its tests and docs. Its subject is a Conventional Commit of at most 72

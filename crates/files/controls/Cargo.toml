@@ -1,0 +1,24 @@
+[package]
+name = "stave-controls"
+version.workspace = true
+edition.workspace = true
+description = "What a player changes in a mod: its switches, sliders and looks as a description states them, with their keys, choices and conditions"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The language a control's conditions are written in.
+stave-condition.workspace = true
+# The tree a description is read from, and how TOML spells a value.
+stave-doc.workspace = true
+# Where a description states each control.
+stave-intent.workspace = true
+# A control's names, by language.
+stave-wording.workspace = true
+# A key as a keyboard prints it, read and spelled.
+xxmi-key.workspace = true
+# What a condition is once read.
+tacet.workspace = true
+
+[lints]
+workspace = true
