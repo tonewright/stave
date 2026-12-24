@@ -61,4 +61,5 @@ hold alone.
 ## What holds it
 
 The rules above, a case each, and every control of a library read ([COMPARE](COMPARE.md)). On 2026-12-24 the 7,747
-switches, 676 sliders and 1,042 looks of 1,019 descriptions were the same as Overtone's reader had them.
+switches, 676 sliders and 1,042 looks of every mod in one with an export, 1,019 of them, were the same as Overtone's
+reader had them; the bases its imports keep were read here and not compared.

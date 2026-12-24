@@ -29,7 +29,8 @@ fn every_control_in_a_real_library_reads_and_its_sliders_are_written_to_read_bac
     let (mut held, mut told, mut wrong, mut read_in) = ([0usize; 3], 0usize, 0usize, Duration::ZERO);
     for path in &found {
         let Ok(text) = std::fs::read_to_string(path) else { continue };
-        let export = std::fs::read_to_string(path.with_file_name(".overtone").join("export.toml")).unwrap_or_default();
+        let beside = [path.with_file_name(".overtone").join("export.toml"), path.with_file_name("export.toml")];
+        let export = beside.iter().find_map(|path| std::fs::read_to_string(path).ok()).unwrap_or_default();
         let given = Given::default().exported(&Tree::of(&Document::parse(&export)));
         let intent = Intent::read(&text);
         let from = Instant::now();
