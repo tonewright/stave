@@ -5,6 +5,7 @@ use std::borrow::Cow;
 
 use super::{date, FaultKind, Made, Shape, Tree};
 use crate::escape::escapes;
+use crate::skip::{basic, literal, to};
 use crate::Span;
 
 pub(super) fn keys<'a>(src: &'a str, span: Span, out: &mut Vec<(Cow<'a, str>, Span)>) -> bool {
@@ -18,11 +19,11 @@ pub(super) fn keys<'a>(src: &'a str, span: Span, out: &mut Vec<(Cow<'a, str>, Sp
         let start = i;
         let key = match b.get(i).filter(|_| i < end) {
             Some(b'"') => {
-                i = basic_end(b, i, end);
+                i = basic(&b[..end], i);
                 string(&src[start..i])
             }
             Some(b'\'') => {
-                i = literal_end(b, i, end);
+                i = literal(&b[..end], i);
                 string(&src[start..i])
             }
             _ => {
@@ -69,11 +70,11 @@ fn one<'a>(tree: &mut Tree<'a>, keys: &mut Keys<'a>, at: &mut usize, end: usize,
     let start = *at;
     let (shape, made) = match b.get(start).filter(|_| start < end) {
         Some(b'"') => {
-            *at = basic_end(b, start, end);
+            *at = basic(&b[..end], start);
             (checked(tree.src, start, *at), Made::Inline)
         }
         Some(b'\'') => {
-            *at = literal_end(b, start, end);
+            *at = literal(&b[..end], start);
             (checked(tree.src, start, *at), Made::Inline)
         }
         Some(b'[' | b'{') if depth >= DEEPEST => {
@@ -207,8 +208,8 @@ fn equals(b: &[u8], from: usize, end: usize) -> Option<usize> {
     let mut i = from;
     while i < end {
         match b[i] {
-            b'"' => i = basic_end(b, i, end),
-            b'\'' => i = literal_end(b, i, end),
+            b'"' => i = basic(&b[..end], i),
+            b'\'' => i = literal(&b[..end], i),
             b'=' => return Some(i),
             b',' | b'}' | b'\n' => return None,
             _ => i += 1,
@@ -223,9 +224,7 @@ fn skip(b: &[u8], at: &mut usize, end: usize, lines: bool) {
             b' ' | b'\t' | b'\r' => *at += 1,
             b'\n' if lines => *at += 1,
             b'#' if lines => {
-                while *at < end && b[*at] != b'\n' {
-                    *at += 1;
-                }
+                *at = to(&b[..end], *at, [b'\n']);
             }
             _ => return,
         }
@@ -236,26 +235,10 @@ fn token(c: u8) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, b'_' | b'+' | b'-' | b'.' | b':')
 }
 
-fn basic_end(b: &[u8], from: usize, end: usize) -> usize {
-    let mut i = from + 1;
-    while i < end && b[i] != b'"' && b[i] != b'\n' {
-        i += if b[i] == b'\\' { 2 } else { 1 };
-    }
-    (i + 1).min(end)
-}
-
-fn literal_end(b: &[u8], from: usize, end: usize) -> usize {
-    let mut i = from + 1;
-    while i < end && b[i] != b'\'' && b[i] != b'\n' {
-        i += 1;
-    }
-    (i + 1).min(end)
-}
-
 fn checked(src: &str, from: usize, to: usize) -> Shape {
     match quoted(&src[from..to]) {
-        Some((b'\'', inner)) if !inner.contains('\'') => Shape::String,
-        Some((b'"', inner)) if escapes(inner, |_, _| {}) => Shape::String,
+        Some((b'\'', inner)) if plain_to(inner, b'\'') => Shape::String,
+        Some((b'"', inner)) if plain_to(inner, b'"') || escapes(inner, |_, _| {}) => Shape::String,
         _ => Shape::Other,
     }
 }
@@ -268,10 +251,18 @@ fn quoted(text: &str) -> Option<(u8, &str)> {
     Some((b[0], &text[1..text.len() - 1]))
 }
 
+fn plain_to(inner: &str, quote: u8) -> bool {
+    let b = inner.as_bytes();
+    match quote {
+        b'\'' => to(b, 0, [quote]) == b.len(),
+        _ => to(b, 0, [quote, b'\\']) == b.len(),
+    }
+}
+
 pub(super) fn string(text: &str) -> Option<Cow<'_, str>> {
     match quoted(text)? {
-        (b'\'', inner) => (!inner.contains('\'')).then_some(Cow::Borrowed(inner)),
-        (_, inner) if !inner.contains('\\') => (!inner.contains('"')).then_some(Cow::Borrowed(inner)),
+        (b'\'', inner) => plain_to(inner, b'\'').then_some(Cow::Borrowed(inner)),
+        (quote, inner) if plain_to(inner, quote) => Some(Cow::Borrowed(inner)),
         (_, inner) => {
             let mut out = String::with_capacity(inner.len());
             escapes(inner, |_, c| out.push(c)).then_some(Cow::Owned(out))

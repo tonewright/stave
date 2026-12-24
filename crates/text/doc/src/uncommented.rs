@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use crate::scan::{basic, literal};
+use crate::skip::{basic, literal};
 
 /// `source` with every comment taken out and every key, value and header kept as written: a line that held only a
 /// comment goes, and a comment after a value, in an array too, goes with the spaces before it. A `#` in a string stays.

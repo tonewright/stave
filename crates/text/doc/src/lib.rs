@@ -23,6 +23,7 @@ mod header;
 mod lines;
 mod out;
 mod scan;
+mod skip;
 mod spell;
 mod tree;
 mod uncommented;

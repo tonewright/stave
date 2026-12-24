@@ -14,6 +14,7 @@
 //! bracket inside a string does not open an array. Counting them naively is
 //! the bug this would otherwise ship.
 
+use crate::skip::{basic, literal, to};
 use crate::{Kind, Span};
 
 #[derive(Debug, Clone, Copy)]
@@ -179,9 +180,7 @@ fn value(b: &[u8], start: usize) -> (usize, usize) {
                 // A comment inside an array is the array's, not the value's
                 // end: `draw = [` spans lines and a note between its entries
                 // is somebody explaining one of them.
-                while i < b.len() && b[i] != b'\n' {
-                    i += 1;
-                }
+                i = to(b, i, [b'\n']);
             }
             b'\n' => {
                 if depth <= 0 {
@@ -205,43 +204,12 @@ fn value(b: &[u8], start: usize) -> (usize, usize) {
     }
 }
 
-pub(crate) fn literal(b: &[u8], at: usize) -> usize {
-    let mut i = at + 1;
-    while i < b.len() && b[i] != b'\'' && b[i] != b'\n' {
-        i += 1;
-    }
-    if i < b.len() && b[i] == b'\'' {
-        i + 1
-    } else {
-        i
-    }
-}
-
-pub(crate) fn basic(b: &[u8], at: usize) -> usize {
-    let mut i = at + 1;
-    while i < b.len() && b[i] != b'"' && b[i] != b'\n' {
-        i += if b[i] == b'\\' { 2 } else { 1 };
-    }
-    if i < b.len() && b[i] == b'"' {
-        i + 1
-    } else {
-        i.min(b.len())
-    }
-}
-
 fn lines(b: &[u8]) -> usize {
     b.iter().filter(|c| **c == b'\n').count() + 1
 }
 
-fn line_end(b: &[u8], mut i: usize) -> usize {
-    while i < b.len() && b[i] != b'\n' {
-        i += 1;
-    }
-    if i < b.len() {
-        i + 1
-    } else {
-        i
-    }
+fn line_end(b: &[u8], at: usize) -> usize {
+    (to(b, at, [b'\n']) + 1).min(b.len())
 }
 
 fn trimmed(b: &[u8], mut from: usize, mut to: usize) -> Span {

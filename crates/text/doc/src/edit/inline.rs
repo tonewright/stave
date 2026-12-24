@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use crate::skip::{basic, literal};
 use crate::{Id, Span, Tree};
 
 pub(super) fn changed((src, nl): (&str, &str), tree: &Tree<'_>, container: Id, (cut, added): (&[u32], &[&str]), out: &mut Vec<(Span, String)>) {
@@ -134,13 +135,8 @@ fn items(src: &str, span: Span) -> Vec<Span> {
         }
         start.get_or_insert(at);
         at = match c {
-            b'"' | b'\'' => {
-                let mut i = at + 1;
-                while i < end && b[i] != c {
-                    i += if c == b'"' && b[i] == b'\\' { 2 } else { 1 };
-                }
-                (i + 1).min(end)
-            }
+            b'"' => basic(&b[..end], at),
+            b'\'' => literal(&b[..end], at),
             b'[' | b'{' => {
                 depth += 1;
                 at + 1
