@@ -4,6 +4,8 @@
 //! The changes several writers make to a description, each through [`Edits`] over its intent, so it lands where the
 //! file states the key and every other byte stays as written.
 
+use std::collections::BTreeSet;
+
 use stave_doc::{toml_key, Edits, Made, Out};
 
 use crate::Intent;
@@ -104,7 +106,8 @@ pub fn to_game(intent: &str, parts: &[ToGame<'_>]) -> Option<String> {
 
 /// `intent` with each string value `rename` answers for, given the keys it lies under from the top (an array's item under
 /// an empty one) and the value, spelled as its answer, and what `[color_space]` states for a file stated for each file
-/// `spaced` answers in its place, where it answers any; every other byte as written; `None` where the edits do not go together.
+/// `spaced` answers in its place, where it answers any, the first to name a file, by its letters alone, kept of two, before
+/// one `spaced` leaves; every other byte as written; `None` where the edits do not go together.
 pub fn renamed(intent: &str, rename: impl Fn(&[&str], &str) -> Option<String>, spaced: impl Fn(&str) -> Vec<String>) -> Option<String> {
     let it = Intent::read(intent);
     let mut edits = Edits::new(&it.doc, &it.tree);
@@ -117,13 +120,25 @@ pub fn renamed(intent: &str, rename: impl Fn(&[&str], &str) -> Option<String>, s
             edits.replace(id, stave_doc::quote(&spelled));
         }
     }
+    let mut named = BTreeSet::new();
+    let mut left = Vec::new();
     for &id in &it.spaces {
-        let files = spaced(it.tree.key(id));
-        let (Some((first, rest)), Some(space)) = (files.split_first(), it.tree.string(id)) else { continue };
+        let Some(space) = it.tree.string(id) else { continue };
+        let mut files = spaced(it.tree.key(id));
+        if files.is_empty() {
+            left.push(id);
+            continue;
+        }
+        files.retain(|file| named.insert(file.to_ascii_lowercase()));
+        let Some((first, rest)) = files.split_first() else {
+            edits.remove(id);
+            continue;
+        };
         edits.rekey(id, first);
         for file in rest {
             edits.set(it.tree.root(), &["color_space", file], &stave_doc::quote(&space));
         }
     }
+    left.into_iter().filter(|id| named.contains(&it.tree.key(*id).to_ascii_lowercase())).for_each(|id| edits.remove(id));
     edits.apply()
 }

@@ -8,7 +8,7 @@ use crate::{Document, Id, Made, Span, Tree};
 
 impl Edits<'_, '_> {
     /// The file with every change in it. `None` where two changes do not go together: one inside what another takes away,
-    /// or one name given twice. `None` too where what is written does not read.
+    /// one name given twice, or one that could not be made. `None` too where what is written does not read.
     pub fn apply(mut self) -> Option<String> {
         if self.unsound || self.meet() || self.collide() {
             return None;

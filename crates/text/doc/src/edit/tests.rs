@@ -108,12 +108,12 @@ fn a_table_the_root_lacks_opens_one_header_at_the_end_unless_the_file_dots_it() 
 #[test]
 fn a_key_that_holds_a_value_on_the_way_is_not_set_and_a_table_set_to_a_value_is_replaced_by_it() {
     let src = "[a]\nb = 1\n\n[a.c]\nd = 2\n";
-    assert_eq!(edited(src, |tree, e| assert!(!e.set(at(tree, &["a"]), &["b", "x"], "1"))), src);
+    refused(src, |tree, e| assert!(!e.set(at(tree, &["a"]), &["b", "x"], "1") && !e.is_empty()));
     assert_eq!(edited(src, |tree, e| assert!(e.set(at(tree, &["a"]), &["c"], "[1, 2]"))), "[a]\nb = 1\nc = [1, 2]\n");
     let dotted = "[a]\nc.x = 1\nc.y = 2\nz = 3\n";
     assert_eq!(edited(dotted, |tree, e| assert!(e.set(at(tree, &["a"]), &["c"], "{ w = 0 }"))), "[a]\nz = 3\nc = { w = 0 }\n");
     let inline = "x = { a.b = 1 }\n";
-    assert_eq!(edited(inline, |tree, e| assert!(!e.set(at(tree, &["x"]), &["a"], "2"))), inline);
+    refused(inline, |tree, e| assert!(!e.set(at(tree, &["x"]), &["a"], "2")));
 }
 
 #[test]
@@ -210,7 +210,7 @@ fn a_table_duplicated_is_stated_again_under_its_new_key_as_the_original_is_spell
     let inline = edited("[piece]\nCoat = { when = 'hair is 1' }\n", |tree, e| assert!(e.duplicate(at(tree, &["piece", "Coat"]), "0/Braid")));
     assert_eq!(inline, "[piece]\nCoat = { when = 'hair is 1' }\n\"0/Braid\" = { when = 'hair is 1' }\n");
     let below = "[piece.Coat]\nwhen = 'hair is 1'\n\n[piece.Coat.x]\ny = 1\n";
-    assert_eq!(edited(below, |tree, e| assert!(!e.duplicate(at(tree, &["piece", "Coat"]), "0/Braid"))), below);
+    refused(below, |tree, e| assert!(!e.duplicate(at(tree, &["piece", "Coat"]), "0/Braid")));
 }
 
 #[test]

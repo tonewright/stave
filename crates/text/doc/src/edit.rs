@@ -75,8 +75,9 @@ impl<'t, 'a> Edits<'t, 'a> {
         self.nl
     }
 
+    /// Whether nothing was asked for, a change that could not be made counted as asked.
     pub fn is_empty(&self) -> bool {
-        self.splices.is_empty() && self.cuts.is_empty() && self.sets.is_empty() && self.copies.is_empty() && self.pushes.is_empty()
+        !self.unsound && self.splices.is_empty() && self.cuts.is_empty() && self.sets.is_empty() && self.copies.is_empty() && self.pushes.is_empty()
     }
 
     /// A value written on the right of an `=` spelled `text` instead, or an array's item, which `text` may spell several of.
@@ -100,8 +101,15 @@ impl<'t, 'a> Edits<'t, 'a> {
     }
 
     /// `value`, as TOML spells it, set at `keys` under `table`, over what is there or where `table` is written. False
-    /// where a key on the way holds a value, or the table there is dotted inside an inline table.
+    /// where a key on the way holds a value, or the table there is dotted inside an inline table, and then
+    /// [`Edits::apply`] refuses the rest with it.
     pub fn set(&mut self, table: Id, keys: &[&str], value: &str) -> bool {
+        let set = self.set_at(table, keys, value);
+        self.unsound |= !set;
+        set
+    }
+
+    fn set_at(&mut self, table: Id, keys: &[&str], value: &str) -> bool {
         let tree = self.tree;
         let mut at = table;
         for (n, key) in keys.iter().enumerate() {
@@ -127,7 +135,7 @@ impl<'t, 'a> Edits<'t, 'a> {
     }
 
     /// `value` set at the root key `key`: over the value there, else on a line after the last key of the head that
-    /// `order` lists before `key`, else first. False where `key` names a table.
+    /// `order` lists before `key`, else first. False where [`Edits::set`] is.
     pub fn set_in_order(&mut self, key: &str, value: &str, order: &[&str]) -> bool {
         let root = self.tree.root();
         if self.tree.get(root, key).is_some() {
@@ -230,8 +238,14 @@ impl<'t, 'a> Edits<'t, 'a> {
 
     /// A table stated again beside itself under `key`: a header's block line by line, a dotted or inline table as an
     /// inline one, without its comments. False for a table no key holds, and for one with a table of its own written
-    /// under a header of its own.
+    /// under a header of its own, and then [`Edits::apply`] refuses the rest with it.
     pub fn duplicate(&mut self, table: Id, key: &str) -> bool {
+        let copied = self.copied(table, key);
+        self.unsound |= !copied;
+        copied
+    }
+
+    fn copied(&mut self, table: Id, key: &str) -> bool {
         let tree = self.tree;
         let Some(parent) = tree.parent(table) else { return false };
         let copied = match tree.made(table) {

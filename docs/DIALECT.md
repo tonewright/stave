@@ -56,7 +56,7 @@ Where it reads otherwise than TOML:
 - **`remove`** takes a key's line, its item and one comma, or every block and line that states a table.
 - **`rename`** and **`rekey`** reach every header and dotted key that names the key.
 - **`duplicate`** copies a header's block line by line, and a dotted or inline table as an inline one, without its
-  comments. A table with headers below it is refused.
+  comments. A table with headers below it cannot be copied.
 - **`push`** adds items after those that stay, each on a line of its own where the last one has its own. A comment in
   the brackets stays, but for one on the line of an item that goes.
 - **`apply`** gives the new text, or nothing where the changes do not go together. A change that says what is already
@@ -65,6 +65,7 @@ Where it reads otherwise than TOML:
 Each change speaks of the file as it was read, whatever the others do: a key set in a table that is renamed beside it
 lands in that table, under its new name. `apply` refuses them all where:
 
+- one cannot be made: a key set under one that holds a value, or a dotted table written over inside an inline one
 - two write over the same bytes, or one is made inside what another removes or writes over; removing a table and what it
   holds is one removal
 - two give a table the same name, or one gives a name that a key which stays already has

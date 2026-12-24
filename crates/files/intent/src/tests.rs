@@ -137,6 +137,9 @@ fn a_string_value_or_a_file_a_colour_space_is_stated_for_is_renamed_wherever_it_
     assert_eq!(renamed(intent, |_, _| None, |_| Vec::new()).unwrap(), intent);
     let both = renamed(intent, |_, _| None, |file| if file == "a.png" { vec!["a.png".into(), "a.dds".into()] } else { Vec::new() }).unwrap();
     assert_eq!(both, intent.replace("b = \"linear\"\n", "b = \"linear\"\n\"a.dds\" = \"srgb\"\n"));
+    let spaces = |rows: &str| renamed(&format!("[color_space]\n{rows}"), |_, _| None, |file| if file.eq_ignore_ascii_case("a.png") { vec!["a.dds".into()] } else { Vec::new() }).unwrap();
+    assert_eq!(spaces("\"a.png\" = \"srgb\"\n\"A.png\" = \"linear\"\n"), "[color_space]\n\"a.dds\" = \"srgb\"\n");
+    assert_eq!(spaces("\"A.dds\" = \"linear\"\n\"a.png\" = \"srgb\"\n"), "[color_space]\n\"a.dds\" = \"srgb\"\n");
     let rows = "[material.Wet]\ninputs.ps-t5 = [{ when = 'x', value = \"a.png\" }]\n";
     assert_eq!(renamed(rows, |keys, _| (keys == ["material", "Wet", "inputs", "ps-t5", "", "value"]).then(|| "b.png".into()), |_| Vec::new()).unwrap(), rows.replace("a.png", "b.png"));
 }

@@ -286,6 +286,7 @@ fn edits_mean_what_the_same_changes_to_a_plain_table_do_or_are_refused_and_one_a
         assert!(tree.faults().is_empty(), "{src}");
         let mut edits = Edits::new(&doc, &tree);
         if !changes.iter().all(|change| edit(change, &tree, &mut edits)) {
+            assert!(!edits.is_empty() && edits.apply().is_none(), "{src:?} {changes:?}");
             continue;
         }
         let (Some(one), Some(other)) = (wanted(&first, &mut changes.iter()), wanted(&first, &mut changes.iter().rev())) else { continue };
