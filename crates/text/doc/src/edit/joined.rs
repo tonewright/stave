@@ -59,9 +59,11 @@ impl Edits<'_, '_> {
 
 fn joined(src: &str, mut splices: Vec<Splice>) -> Option<(String, Vec<Span>)> {
     let mark = if src.starts_with('\u{feff}') { '\u{feff}'.len_utf8() as u32 } else { 0 };
-    let inserted: Vec<u32> = splices.iter().filter(|s| s.span.is_empty()).map(|s| s.span.from).collect();
+    let mut inserted: Vec<u32> = splices.iter().filter(|s| s.span.is_empty()).map(|s| s.span.from).collect();
+    inserted.sort_unstable();
     for s in &mut splices {
-        if !inserted.iter().any(|at| s.above < *at && *at <= s.span.from) {
+        let above = inserted.get(inserted.partition_point(|at| *at <= s.above));
+        if above.is_none_or(|at| *at > s.span.from) {
             s.span.from = s.above;
         }
         s.span = Span { from: s.span.from.max(mark), to: s.span.to.max(mark) };
