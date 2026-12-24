@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use super::*;
-
-const JSON: &str = include_str!("../overtone.mod.schema.json");
+use crate::JSON_SCHEMA as JSON;
 
 fn resolved<'a>(root: &'a serde_json::Value, node: &'a serde_json::Value) -> &'a serde_json::Value {
     match node.get("$ref").and_then(|r| r.as_str()) {

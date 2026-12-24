@@ -7,6 +7,9 @@
 #[cfg(test)]
 mod tests;
 
+/// Counts and the form each language counts them in, as JSON, for a host in another language to hold its own rules to.
+pub const PLURAL_CASES: &str = include_str!("../plurals.json");
+
 /// One language a name may be shown in, English the first and the fallback.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Locale(usize);

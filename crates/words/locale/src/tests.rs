@@ -38,7 +38,7 @@ fn a_locale_is_found_again_by_its_number_and_a_number_past_the_last_is_english()
 
 #[test]
 fn every_locale_counts_each_count_in_the_form_its_language_counts_it_in() {
-    let said: serde_json::Value = serde_json::from_str(include_str!("../plurals.json")).unwrap();
+    let said: serde_json::Value = serde_json::from_str(crate::PLURAL_CASES).unwrap();
     let counts: Vec<u64> = said["counts"].as_array().unwrap().iter().map(|count| count.as_u64().unwrap()).collect();
     for locale in Locale::all() {
         let forms = said["forms"][locale.tag()].as_array().unwrap_or_else(|| panic!("{} has no forms", locale.tag()));

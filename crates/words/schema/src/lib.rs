@@ -20,6 +20,9 @@ pub use shapes::{BONES, CARD, CONDITIONS, CONDITION_BLOCK, DRIFT, EXPRESSION, FI
 
 use Seg::{Lit, Name, Number};
 
+/// The JSON schema an editor checks a description by as it is typed, as its file holds it.
+pub const JSON_SCHEMA: &str = include_str!("../overtone.mod.schema.json");
+
 /// A place a condition is written: the key, in the blocks whose header is `table`; `None` for any block or any key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stated {
