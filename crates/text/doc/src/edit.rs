@@ -1,27 +1,73 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use crate::spell::{line_end, toml_key};
 use crate::{Document, Id, Kind, Made, Shape, Span, Tree};
 
 mod inline;
+mod joined;
 mod opened;
+mod placed;
 
-/// Changes to one document, each landing on the bytes that state its fact whichever spelling states it -- a header's
-/// block, a dotted key, an inline table -- and applied at once. Every byte no change reaches renders as it was read.
+/// Changes to one document, applied at once, each on the bytes that state its fact in whichever spelling. Each speaks of
+/// the document as it was read, whatever the others do.
 pub struct Edits<'t, 'a> {
     doc: &'t Document<'a>,
     tree: &'t Tree<'a>,
     nl: &'static str,
-    splices: Vec<(Span, String)>,
+    splices: Vec<Splice>,
     cuts: Vec<(Id, u32)>,
     added: Vec<(Id, String)>,
     opened: Vec<opened::Opened>,
+    sets: Vec<(Id, Vec<String>, String)>,
+    copies: Vec<(Id, String)>,
+    pushes: Vec<(Id, String, String)>,
+    removed: BTreeSet<Id>,
+    replaced: BTreeSet<Id>,
+    filled: BTreeSet<Id>,
+    renamed: BTreeMap<Id, String>,
+    new: Vec<(Id, String)>,
+    taken: Vec<(Id, String)>,
+    unsound: bool,
+}
+
+struct Splice {
+    span: Span,
+    above: u32,
+    rank: Rank,
+    text: String,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Rank {
+    Line,
+    Table,
+    End,
 }
 
 impl<'t, 'a> Edits<'t, 'a> {
     pub fn new(doc: &'t Document<'a>, tree: &'t Tree<'a>) -> Self {
-        Self { doc, tree, nl: line_end(doc.source()), splices: Vec::new(), cuts: Vec::new(), added: Vec::new(), opened: Vec::new() }
+        Self {
+            doc,
+            tree,
+            nl: line_end(doc.source()),
+            splices: Vec::new(),
+            cuts: Vec::new(),
+            added: Vec::new(),
+            opened: Vec::new(),
+            sets: Vec::new(),
+            copies: Vec::new(),
+            pushes: Vec::new(),
+            removed: BTreeSet::new(),
+            replaced: BTreeSet::new(),
+            filled: BTreeSet::new(),
+            renamed: BTreeMap::new(),
+            new: Vec::new(),
+            taken: Vec::new(),
+            unsound: false,
+        }
     }
 
     /// The line ending the file's new lines take.
@@ -30,27 +76,31 @@ impl<'t, 'a> Edits<'t, 'a> {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.splices.is_empty() && self.cuts.is_empty() && self.added.is_empty()
+        self.splices.is_empty() && self.cuts.is_empty() && self.sets.is_empty() && self.copies.is_empty() && self.pushes.is_empty()
     }
 
-    /// A value written on the right of an `=` or in an array, spelled `text` instead.
+    /// A value written on the right of an `=` spelled `text` instead, or an array's item, which `text` may spell several of.
     pub fn replace(&mut self, id: Id, text: impl Into<String>) {
         let text = text.into();
         if self.tree.text(id) != text {
-            self.splices.push((self.tree.span(id), text));
+            match self.tree.parent(id).is_some_and(|parent| self.tree.shape(parent) == Shape::Array) {
+                true => self.read_items(&text),
+                false => self.read(&text),
+            }
+            self.overwrite(id);
+            self.splice(self.tree.span(id), Rank::Line, text);
         }
     }
 
-    /// The key `id` is held under, spelled `key` instead, quoted where TOML needs it.
+    /// The key `id` is held under, spelled `key` instead, quoted where TOML needs it: as [`Edits::rename`] does.
     pub fn rekey(&mut self, id: Id, key: &str) {
         if self.tree.key(id) != key {
-            self.splices.push((self.tree.key_span(id), toml_key(key)));
+            self.rename(id, &toml_key(key));
         }
     }
 
-    /// `value`, as TOML spells it, set at `keys` under `table`: over the value there, in place of the table there, or
-    /// where `table` is written. False where a key on the way holds a value, or the table there is dotted inside an
-    /// inline table.
+    /// `value`, as TOML spells it, set at `keys` under `table`, over what is there or where `table` is written. False
+    /// where a key on the way holds a value, or the table there is dotted inside an inline table.
     pub fn set(&mut self, table: Id, keys: &[&str], value: &str) -> bool {
         let tree = self.tree;
         let mut at = table;
@@ -64,7 +114,8 @@ impl<'t, 'a> Edits<'t, 'a> {
                     if tree.made(found) == Made::Dotted && self.inline_around(found) {
                         return false;
                     }
-                    self.remove(found);
+                    self.overwrite(found);
+                    self.take_out(found);
                     return self.insert(at, &keys[n..], value);
                 }
                 Some(found) if tree.is_table(found) => at = found,
@@ -82,18 +133,19 @@ impl<'t, 'a> Edits<'t, 'a> {
         if self.tree.get(root, key).is_some() {
             return self.set(root, &[key], value);
         }
+        self.read(value);
+        self.new.push((root, key.to_string()));
         let rank = |k: &str| order.iter().position(|o| *o == k).unwrap_or(order.len());
         let mine = rank(key);
         let after = self.doc.preamble().filter(|(_, e)| rank(e.key) < mine).map(|(at, _)| at).last();
         match after {
             Some(at) => {
                 let line = self.line(at, &toml_key(key), value);
-                self.after_node(at, line);
+                self.after_node(at, Rank::Line, line);
             }
             None => {
-                let at = if self.doc.source().starts_with('\u{feff}') { '\u{feff}'.len_utf8() } else { 0 };
                 let gap = if self.doc.kind(0) == Some(Kind::Header) { self.nl } else { "" };
-                self.splices.push((Span::new(at, at), format!("{} = {value}{}{gap}", toml_key(key), self.nl)));
+                self.splice(Span::default(), Rank::Line, format!("{} = {value}{}{gap}", toml_key(key), self.nl));
             }
         }
         true
@@ -102,56 +154,38 @@ impl<'t, 'a> Edits<'t, 'a> {
     /// A key and what it holds taken out, with every table and line that states nothing else. A table that ends the
     /// file takes the blank lines above it, as [`Edits::append`] would have written them.
     pub fn remove(&mut self, id: Id) {
-        let tree = self.tree;
-        match (tree.made(id), tree.shape(id)) {
-            (Made::Root, _) => {}
-            (Made::Header, Shape::Array) | (Made::Implicit | Made::Dotted, _) => {
-                for c in tree.children(id) {
-                    self.remove(c);
-                }
-            }
-            (Made::Header, _) => {
-                let range = self.doc.block(tree.node(id));
-                let blank = |at: usize| self.doc.node_at(at).is_some_and(|n| n.kind == Kind::Trivia && n.span.of(self.doc.source()).trim().is_empty());
-                let mut first = range.start;
-                while range.end >= self.doc.len() && first > 0 && blank(first - 1) {
-                    first -= 1;
-                }
-                let from = self.doc.node_at(first).map_or(0, |n| n.span.from);
-                let to = self.doc.node_at(range.end.saturating_sub(1)).map_or(from, |n| n.span.to);
-                self.splices.push((Span { from, to }, String::new()));
-                self.remove_headed(id);
-            }
-            (Made::Inline, _) => {
-                let Some(node) = self.doc.node_at(tree.node(id)) else { return };
-                let anchor = tree.key_span(id).from;
-                match node.kind == Kind::Entry && node.tail.from <= anchor && anchor < node.tail.to {
-                    true => self.cut(id, anchor),
-                    false => self.splices.push((node.span, String::new())),
-                }
-            }
-        }
+        self.removed.insert(id);
+        self.take_out(id);
     }
 
     /// A table or key's name spelled `spelled` wherever the file writes it: each header and dotted key through it.
     pub fn rename(&mut self, id: Id, spelled: &str) {
-        for span in Tree::mentions(self.doc, id) {
-            if span.of(self.doc.source()) != spelled {
-                self.splices.push((span, spelled.to_string()));
-            }
+        let mut spans = match self.tree.made(id) {
+            Made::Inline => vec![self.tree.key_span(id)],
+            _ => Tree::mentions(self.doc, id),
+        };
+        spans.retain(|span| span.of(self.doc.source()) != spelled);
+        if spans.is_empty() {
+            return;
         }
+        let name = key_in(spelled);
+        self.unsound |= name.is_none() || self.renamed.insert(id, spelled.to_string()).is_some();
+        self.taken.extend(self.tree.parent(id).zip(name));
+        spans.into_iter().for_each(|span| self.splice(span, Rank::Line, spelled.to_string()));
     }
 
-    /// `value` added to the array holding `item`, right after it.
+    /// `value`, one item or several, added to the array holding `item`, right after it.
     pub fn add_after(&mut self, item: Id, value: &str) {
+        self.read_items(value);
         let at = self.tree.span(item).to;
-        self.splices.push((Span { from: at, to: at }, format!(", {value}")));
+        self.splice(Span { from: at, to: at }, Rank::Line, format!(", {value}"));
     }
 
-    /// `value` added to the array holding `item`, right before it.
+    /// `value`, one item or several, added to the array holding `item`, right before it.
     pub fn add_before(&mut self, item: Id, value: &str) {
+        self.read_items(value);
         let at = self.tree.span(item).from;
-        self.splices.push((Span { from: at, to: at }, format!("{value}, ")));
+        self.splice(Span { from: at, to: at }, Rank::Line, format!("{value}, "));
     }
 
     /// `value` added to the array holding `item`, before it: on a line of its own where `item` stands on one.
@@ -168,10 +202,12 @@ impl<'t, 'a> Edits<'t, 'a> {
         let (src, from) = (self.doc.source(), self.tree.span(item).from as usize);
         let start = src[..from].rfind('\n').map_or(0, |p| p + 1);
         let inside = self.tree.parent(item).is_some_and(|array| start > self.tree.span(array).from as usize);
-        match inside && src[start..from].trim().is_empty() {
-            true => self.splices.push((Span::new(start, start), format!("{}{value},{}{}", &src[start..from], noted(note), self.nl))),
-            false => self.add_before(item, value),
+        if !inside || !src[start..from].trim().is_empty() {
+            return self.add_before(item, value);
         }
+        self.read_items(value);
+        let note = self.noted(note);
+        self.splice(Span::new(start, start), Rank::Line, format!("{}{value},{note}{}", &src[start..from], self.nl));
     }
 
     /// `value` added as the last item of `array`: on a line of its own where its last item stands on one, or where it
@@ -186,63 +222,31 @@ impl<'t, 'a> Edits<'t, 'a> {
     }
 
     fn pushed(&mut self, array: Id, value: &str, note: Option<&str>) {
-        let (src, nl, note) = (self.doc.source(), self.nl, noted(note));
-        let span = self.tree.span(array);
-        let (open, close) = (span.from as usize, (span.to as usize).saturating_sub(1));
-        let Some(last) = self.tree.children(array).last() else {
-            let bare = src[open + 1..close].trim().is_empty();
-            let line = src[..close].rfind('\n').map_or(0, |p| p + 1);
-            return match (bare, line > open && src[line..close].trim().is_empty()) {
-                (true, _) => self.splices.push((span, format!("[{nl}  {value},{note}{nl}]"))),
-                (false, true) => self.splices.push((Span::new(line, line), format!("  {value},{note}{nl}"))),
-                (false, false) => self.splices.push((Span::new(close, close), format!("{nl}  {value},{note}{nl}"))),
-            };
-        };
-        let item = self.tree.span(last);
-        let (from, to) = (item.from as usize, item.to as usize);
-        let start = src[..from].rfind('\n').map_or(0, |p| p + 1);
-        let end = src[to..].find('\n').map(|p| to + p).filter(|end| *end < close);
-        match (end, start > open && src[start..from].trim().is_empty()) {
-            (Some(end), true) => {
-                if !src[to..end].trim_start().starts_with(',') {
-                    self.splices.push((Span::new(to, to), String::from(",")));
-                }
-                self.splices.push((Span::new(end + 1, end + 1), format!("{}{value},{note}{nl}", &src[start..from])));
-            }
-            _ => self.add_after(last, value),
-        }
+        self.read_items(value);
+        self.filled.insert(array);
+        let note = self.noted(note);
+        self.pushes.push((array, value.to_string(), note));
     }
 
     /// A table stated again beside itself under `key`: a header's block line by line, a dotted or inline table as an
-    /// inline one, without its comments. False for a table no key
-    /// holds, and for one with a table of its own written under a header of its own.
+    /// inline one, without its comments. False for a table no key holds, and for one with a table of its own written
+    /// under a header of its own.
     pub fn duplicate(&mut self, table: Id, key: &str) -> bool {
         let tree = self.tree;
         let Some(parent) = tree.parent(table) else { return false };
-        match tree.made(table) {
+        let copied = match tree.made(table) {
             Made::Header if tree.shape(table) == Shape::Table && !tree.key(table).is_empty() && !self.headed_below(table) => {
-                let node = tree.node(table);
-                let lines: Vec<usize> = self.doc.under(node).map(|(at, _)| at).collect();
-                let path = match tree.dotted(parent) {
-                    p if p.is_empty() => toml_key(key),
-                    p => format!("{p}.{}", toml_key(key)),
-                };
-                let mut copy = format!("{}[{path}]{}", self.nl, self.nl);
-                for at in &lines {
-                    copy.push_str(self.doc.text(*at));
-                    if !copy.ends_with('\n') {
-                        copy.push_str(self.nl);
-                    }
-                }
-                self.after_node(lines.last().copied().unwrap_or(node), copy);
+                self.filled.insert(parent);
+                self.copies.push((table, toml_key(key)));
                 true
             }
             Made::Header | Made::Implicit | Made::Root => false,
-            _ => {
-                let spelled = tree.spelled(table);
-                self.insert(parent, &[key], &spelled)
-            }
+            _ => self.add(parent, &[key], &tree.spelled(table)),
+        };
+        if copied {
+            self.taken.push((parent, key.to_string()));
         }
+        copied
     }
 
     /// `text` at the end of the file, on a line of its own.
@@ -253,7 +257,7 @@ impl<'t, 'a> Edits<'t, 'a> {
             true => "",
             false => self.nl,
         };
-        self.splices.push((Span { from: at, to: at }, format!("{lead}{text}")));
+        self.splice(Span { from: at, to: at }, Rank::End, format!("{lead}{text}"));
     }
 
     /// `block`, its lines ended by `\n` as [`crate::Out`] writes them, at the end of the file in the file's own line
@@ -265,145 +269,83 @@ impl<'t, 'a> Edits<'t, 'a> {
         }
     }
 
-    /// The file with every change in it. `None` where two changes write over the same bytes.
-    pub fn apply(mut self) -> Option<String> {
-        self.place_opened();
-        let src = self.doc.source();
-        let mut cuts = self.cuts;
-        let mut splices = self.splices;
-        cuts.sort_unstable();
-        cuts.dedup();
-        let containers: std::collections::BTreeSet<Id> = cuts.iter().map(|(container, _)| *container).chain(self.added.iter().map(|(container, _)| *container)).collect();
-        for container in containers {
-            let gone: Vec<u32> = cuts.iter().filter(|(of, _)| *of == container).map(|(_, anchor)| *anchor).collect();
-            let added: Vec<&str> = self.added.iter().filter(|(of, _)| *of == container).map(|(_, entry)| entry.as_str()).collect();
-            inline::changed((src, self.nl), self.tree, container, (&gone, &added), &mut splices);
-        }
-        splices.sort_by(|a, b| a.0.from.cmp(&b.0.from).then(b.0.is_empty().cmp(&a.0.is_empty())).then(b.0.to.cmp(&a.0.to)));
-        let mut kept: Vec<(Span, String)> = Vec::with_capacity(splices.len());
-        let mut last: Option<usize> = None;
-        for (span, text) in splices {
-            if let Some(at) = last {
-                let (outer, text_of) = &mut kept[at];
-                let said = text_of.is_empty();
-                let inside = span.from > outer.from || (span.from == outer.from && !span.is_empty());
-                if inside && span.from < outer.to {
-                    match (span.is_empty(), span.to <= outer.to, said, text.is_empty()) {
-                        (true, ..) => return None,
-                        (false, true, _, true) | (false, true, true, false) => continue,
-                        (false, false, true, true) => {
-                            outer.to = span.to;
-                            continue;
-                        }
-                        _ => return None,
-                    }
-                }
-            }
-            if !span.is_empty() {
-                last = Some(kept.len());
-            }
-            kept.push((span, text));
-        }
-        let mut out = String::with_capacity(src.len() + kept.iter().map(|(_, t)| t.len()).sum::<usize>());
-        let mut at = 0usize;
-        for (span, text) in &kept {
-            out.push_str(&src[at..span.from as usize]);
-            out.push_str(text);
-            at = span.to as usize;
-        }
-        out.push_str(&src[at..]);
-        Some(out)
+    fn insert(&mut self, table: Id, keys: &[&str], value: &str) -> bool {
+        let added = self.add(table, keys, value);
+        self.new.extend(keys.first().filter(|_| added).map(|key| (table, key.to_string())));
+        added
     }
 
-    fn insert(&mut self, table: Id, keys: &[&str], value: &str) -> bool {
-        let tree = self.tree;
-        let mut owner = table;
-        let mut path: Vec<&str> = Vec::new();
-        while tree.made(owner) == Made::Dotted {
-            path.push(tree.key(owner));
-            let Some(up) = tree.parent(owner) else { return false };
-            owner = up;
+    fn add(&mut self, table: Id, keys: &[&str], value: &str) -> bool {
+        let owner = self.owner(table);
+        if self.tree.made(owner) == Made::Inline && !self.tree.is_table(owner) {
+            return false;
         }
-        path.reverse();
-        path.extend_from_slice(keys);
-        let key = path.iter().map(|k| toml_key(k)).collect::<Vec<_>>().join(".");
-        let (tables, last) = path.split_at(path.len() - 1);
-        let header = || std::iter::once(tree.dotted(owner)).filter(|d| !d.is_empty()).chain(tables.iter().map(|k| toml_key(k))).collect::<Vec<_>>().join(".");
-        match tree.made(owner) {
-            Made::Inline if tree.is_table(owner) => self.added.push((owner, format!("{key} = {value}"))),
-            Made::Inline => return false,
-            Made::Implicit => self.open(Some(self.doc.node_at(tree.node(owner)).map_or(0, |n| n.span.from)), header(), last[0], value),
-            Made::Root if owner == table && !tables.is_empty() => self.open(None, header(), last[0], value),
-            Made::Header | Made::Root | Made::Dotted => {
-                let plain = path.len() == 1;
-                let last = |entries: &mut dyn Iterator<Item = (usize, crate::Entry<'a>)>| {
-                    let mut any = None;
-                    let mut kept = None;
-                    for (at, entry) in entries {
-                        any = Some(at);
-                        if !dotted(entry.key) {
-                            kept = Some(at);
-                        }
-                    }
-                    if plain { kept } else { any }
-                };
-                let block = || match tree.made(owner) {
-                    Made::Root => last(&mut self.doc.preamble()),
-                    _ => Some(last(&mut self.doc.under(tree.node(owner))).unwrap_or(tree.node(owner))),
-                };
-                let after = match owner == table {
-                    true => block(),
-                    false => self.last_line(table).or_else(block),
-                };
-                match after {
-                    Some(after) => {
-                        let line = self.line(after, &key, value);
-                        self.after_node(after, line);
-                    }
-                    None => {
-                        let gap = match self.doc.kind(0) {
-                            Some(Kind::Header) => self.nl,
-                            _ => "",
-                        };
-                        self.splices.push((Span::default(), format!("{key} = {value}{}{gap}", self.nl)));
-                    }
-                }
-            }
-        }
+        self.read(value);
+        self.filled.insert(table);
+        self.sets.push((table, keys.iter().map(|key| key.to_string()).collect(), value.to_string()));
         true
     }
 
-    fn last_line(&self, table: Id) -> Option<usize> {
+    fn overwrite(&mut self, id: Id) {
+        self.unsound |= !self.replaced.insert(id);
+    }
+
+    fn read(&mut self, value: &str) {
+        self.unsound |= !reads(value);
+    }
+
+    fn read_items(&mut self, items: &str) {
+        self.unsound |= items.trim().is_empty() || !reads(&format!("[\n{items}\n]"));
+    }
+
+    fn noted(&mut self, note: Option<&str>) -> String {
+        self.unsound |= note.is_some_and(|note| note.contains(['\n', '\r']));
+        note.map_or_else(String::new, |note| format!(" # {note}"))
+    }
+
+    fn splice(&mut self, span: Span, rank: Rank, text: String) {
+        self.splices.push(Splice { span, above: span.from, rank, text });
+    }
+
+    fn take_out(&mut self, id: Id) {
         let tree = self.tree;
-        tree.children(table)
-            .filter_map(|c| match tree.made(c) {
-                Made::Dotted => self.last_line(c),
-                Made::Inline => Some(tree.node(c)),
-                _ => None,
-            })
-            .max()
-    }
-
-    fn line(&self, after: usize, key: &str, value: &str) -> String {
-        let text = self.doc.text(after);
-        let (indent, column) = match self.doc.node_at(after) {
-            Some(n) if n.kind == Kind::Entry => {
-                let (key, head) = ((n.head.from - n.span.from) as usize, (n.head.to - n.span.from) as usize);
-                let indent = text[..key].trim_start_matches('\u{feff}');
-                (indent, text[head..].find('=').map_or(0, |eq| indent.len() + head - key + eq))
+        match (tree.made(id), tree.shape(id)) {
+            (Made::Root, _) => {}
+            (Made::Header, Shape::Array) | (Made::Implicit | Made::Dotted, _) => {
+                for c in tree.children(id) {
+                    self.take_out(c);
+                }
             }
-            _ => ("", 0),
-        };
-        let gap = column.saturating_sub(indent.len() + key.len()).max(1);
-        format!("{indent}{key}{:gap$}= {value}{}", "", self.nl)
+            (Made::Header, _) => {
+                let range = self.doc.block(tree.node(id));
+                let blank = |at: usize| self.doc.node_at(at).is_some_and(|n| n.kind == Kind::Trivia && n.span.of(self.doc.source()).trim().is_empty());
+                let mut first = range.start;
+                while range.end >= self.doc.len() && first > 0 && blank(first - 1) {
+                    first -= 1;
+                }
+                let from = |node: usize| self.doc.node_at(node).map_or(0, |n| n.span.from);
+                let (above, from) = (from(first), from(range.start));
+                let to = self.doc.node_at(range.end.saturating_sub(1)).map_or(from, |n| n.span.to);
+                self.splices.push(Splice { span: Span { from, to }, above, rank: Rank::Line, text: String::new() });
+                self.take_out_headed(id);
+            }
+            (Made::Inline, _) => {
+                let Some(node) = self.doc.node_at(tree.node(id)) else { return };
+                let anchor = tree.key_span(id).from;
+                match node.kind == Kind::Entry && node.tail.from <= anchor && anchor < node.tail.to {
+                    true => self.cut(id, anchor),
+                    false => self.splice(node.span, Rank::Line, String::new()),
+                }
+            }
+        }
     }
 
-    fn remove_headed(&mut self, id: Id) {
+    fn take_out_headed(&mut self, id: Id) {
         let tree = self.tree;
         for c in tree.children(id) {
             match tree.made(c) {
-                Made::Header | Made::Implicit => self.remove(c),
-                Made::Dotted => self.remove_headed(c),
+                Made::Header | Made::Implicit => self.take_out(c),
+                Made::Dotted => self.take_out_headed(c),
                 _ => {}
             }
         }
@@ -423,15 +365,6 @@ impl<'t, 'a> Edits<'t, 'a> {
         up.is_some_and(|p| tree.made(p) == Made::Inline)
     }
 
-    fn after_node(&mut self, node: usize, text: String) {
-        let Some(n) = self.doc.node_at(node) else { return };
-        let text = match self.doc.text(node).ends_with('\n') {
-            true => text,
-            false => format!("{}{text}", self.nl),
-        };
-        self.splices.push((Span { from: n.span.to, to: n.span.to }, text));
-    }
-
     fn cut(&mut self, id: Id, anchor: u32) {
         let tree = self.tree;
         let mut container = tree.parent(id);
@@ -442,6 +375,24 @@ impl<'t, 'a> Edits<'t, 'a> {
             self.cuts.push((container, anchor));
         }
     }
+}
+
+fn reads(value: &str) -> bool {
+    let line = format!("x = {value}");
+    let doc = Document::parse(&line);
+    doc.len() == 1 && doc.entry(0).is_some_and(|entry| entry.value == value.trim()) && Tree::of(&doc).faults().is_empty()
+}
+
+fn key_in(spelled: &str) -> Option<String> {
+    let line = format!("{spelled} = 0");
+    let doc = Document::parse(&line);
+    let tree = Tree::of(&doc);
+    let key = tree.children(tree.root()).next().filter(|key| doc.len() == 1 && tree.text(*key) == "0" && tree.faults().is_empty())?;
+    Some(tree.key(key).to_string())
+}
+
+fn up<'t>(tree: &'t Tree<'_>, id: Id) -> impl Iterator<Item = Id> + 't {
+    std::iter::successors(Some(id), |&at| tree.parent(at))
 }
 
 fn dotted(key: &str) -> bool {
@@ -455,10 +406,6 @@ fn dotted(key: &str) -> bool {
         }
     }
     false
-}
-
-fn noted(note: Option<&str>) -> String {
-    note.map_or_else(String::new, |note| format!(" # {note}"))
 }
 
 #[cfg(test)]

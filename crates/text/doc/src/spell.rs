@@ -47,9 +47,8 @@ fn escape_into(out: &mut String, s: &str) {
 ///
 /// Literal rather than quoted, because a namespaced global is
 /// `\chixia\master\swapvar` and a basic string would have to escape every
-/// one of those backslashes -- in a file somebody is meant to read. A literal
-/// has no escapes: a `'` in `name` is dropped and a line break written raw, so
-/// a name that may hold either is [`toml_key`]'s.
+/// one of those backslashes -- in a file somebody is meant to read. A name a
+/// literal cannot hold is spelled as [`toml_key`] does.
 pub fn key_of(name: &str) -> String {
     let plain = !name.is_empty()
         && name
@@ -71,8 +70,13 @@ pub fn float(n: f64) -> String {
     }
 }
 
+/// A string in single quotes, its backslashes as they are; [`quote`]d where it holds a `'` or a control character, which
+/// single quotes cannot.
 pub fn literal(name: &str) -> String {
-    format!("'{}'", name.replace('\'', ""))
+    match name.chars().any(|c| c == '\'' || (c.is_control() && c != '\t')) {
+        true => quote(name),
+        false => format!("'{name}'"),
+    }
 }
 
 /// The line ending a new line in this file takes: its own, or `\n` where it
@@ -88,8 +92,7 @@ pub fn line_end(text: &str) -> &'static str {
 ///
 /// **Not [`key_of`], though both spell a key.** This quotes with a basic string
 /// and that with a literal, so a namespaced name comes out `"\a\b"` here and
-/// `'\a\b'` there. This one holds any name; that one drops a `'`. Never compare
-/// two keys as text.
+/// `'\a\b'` there. Both read back the same, so never compare two keys as text.
 pub fn toml_key(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     key_into(&mut out, key);

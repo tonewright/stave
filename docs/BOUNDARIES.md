@@ -28,9 +28,11 @@ Nothing here builds against a host, a sibling folder or a game, a test included.
 
 ## Held in two places
 
-Until Overtone uses Stave, these crates live in both. **The format still moves in Overtone**, where the code that draws a
-new key lands with it, so a change of what a file may say is made there and brought here, never the other way. `SOURCE`
-names the Overtone commit this copy matches, and moves in the commit that brings the changes over.
+Until Overtone uses Stave, these crates live in both, and a change is made in one of them:
+
+- **What a file may say** moves in Overtone, where the code that draws a new key lands with it, and is brought here.
+  `SOURCE` names the Overtone commit this copy matches, and moves in the commit that brings the changes over.
+- **How a text is read, spelled and edited** is fixed here, and Overtone has the fix at the switch.
 
 | Here | In Overtone |
 | :--- | :--- |
@@ -44,10 +46,28 @@ intent, and is kept:
 - the crates' names, their manifests and a licence header on every source
 - comments and the JSON schema's descriptions, where they named Overtone's docs or its parts
 - `STAVE_BLESS` in the schema's language test, without the half that writes Overtone's guide to translating names
+- the fixes below
 - the names of four tests, one line of `stave-intent`'s library test that clippy asked for, and that crate's example
 
 The one version of a file stated here is the `format` of the JSON schema. The test that holds it to the reader's own is
 Overtone's, so it moves only when brought over.
+
+Fixed here and not in Overtone, for the switch to check its callers against:
+
+| In `stave-doc` | Overtone's copy |
+| :--- | :--- |
+| `apply` refuses a key set twice, a name given twice or taken, a change inside what another removes or writes over, a value that does not read | writes the key twice, merges the two tables, drops the change or puts it in the table above, writes the value |
+| A key lands in its own table beside an appended, copied or renamed one | lands in the appended or copied one, or under the old name |
+| Several items pushed onto one array | a comma twice, or refused |
+| A byte-order mark stays first, and a blank or comment after it is no fault | a key is written before it, the line is a fault |
+| `rekey` of a table reaches every line that names it | reaches one |
+| `key_of` and `literal` spell a name with a `'` or a line break in double quotes | drop the `'`, write the break raw |
+| A date is checked, and may have a space before its time | any text that starts like one passes, the space is a fault |
+| `is_empty` is false once a new table is opened | true |
+
+Two tests there hold the old way: renaming a piece within a numbered part writes that part's table once a mesh, which is
+refused here; and the step from description 31 expects a refusal of a file that is now stepped. Some callers take a
+refusal for no change, and are to say it.
 
 At the switch Overtone takes these crates from here and deletes its copies. It can keep its own names for them, as a
 manifest may import `stave-doc` as `overtone-doc`, so no source of it changes. From then on a change is made here.

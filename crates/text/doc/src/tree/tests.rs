@@ -122,7 +122,6 @@ fn a_line_nothing_reads_and_a_value_nothing_reads_are_faults() {
     assert_eq!(read("a = [1, 2\n").1, [FaultKind::BadValue]);
     assert_eq!(read("a..b = 1\n").1, [FaultKind::BadKey]);
     assert_eq!(read("a = 1 2\n").1, [FaultKind::BadValue]);
-    assert!(read("d = 1979-05-27\n").1.is_empty());
     assert_eq!(read("path = \"C:\\").1, [FaultKind::BadValue]);
     assert_eq!(read("a = [\"x\\").1, [FaultKind::BadValue, FaultKind::BadValue]);
     assert!(!read(&format!("a = {}", "[".repeat(100_000))).1.is_empty());
@@ -174,6 +173,28 @@ fn a_node_is_spelled_inline_whichever_way_the_file_made_it() {
     assert!(matches!(tree.spelled(tree.path(tree.root(), &["a", "labels", "0"]).unwrap()), Cow::Borrowed("\"x\"")));
     let back: toml::Value = toml::from_str(&format!("v = {}", get(&["a", "labels"]))).unwrap();
     assert_eq!(back["v"]["b c"][1]["d"].as_integer(), Some(2));
+}
+
+#[test]
+fn a_date_or_time_is_a_fault_where_toml_refuses_it_and_nowhere_else() {
+    let days = ["1979-05-27", "2024-02-29", "2023-02-29", "1900-02-29", "2000-02-29", "1979-13-01", "1979-00-01", "1979-04-31", "1979-01-00", "1979-1-01", "1979-banana", "1979-", "197-05-27"];
+    let times = ["07:32:00", "07:32:00.999", "07:32:00.", "24:00:00", "07:60:00", "23:59:60", "23:59:61", "7:32:00", "07:3:00", "07:banana", "07:32:00Z", "07:32:00z", "07:32:00-07:00", "07:32:00+24:00", "07:32:00+07", "07:32:00.5+07:30"];
+    let mut cases: Vec<String> = days.iter().chain(&times).map(|s| s.to_string()).collect();
+    for day in ["1979-05-27", "1979-13-01"] {
+        for between in ["T", "t", " ", "  ", "x"] {
+            cases.extend(times.iter().map(|time| format!("{day}{between}{time}")));
+        }
+    }
+    for value in cases {
+        for text in [format!("d = {value}\nb = 1\n"), format!("d = [{value}, {value}] # note\n"), format!("d = {{ a = {value} }}\n")] {
+            let doc = Document::parse(&text);
+            let refused = !Tree::of(&doc).faults().is_empty();
+            assert_eq!(refused, toml::from_str::<toml::Value>(&text).is_err(), "{text}");
+        }
+    }
+    let doc = Document::parse("d = 1979-05-27 07:32:00 # note\n");
+    let tree = Tree::of(&doc);
+    assert_eq!(tree.text(tree.get(tree.root(), "d").unwrap()), "1979-05-27 07:32:00");
 }
 
 #[test]

@@ -56,7 +56,7 @@ pub(super) fn build<'a>(doc: &Document<'a>, watch: Option<u32>) -> Tree<'a> {
                 }
             }
             Kind::Trivia => {
-                let text = node.span.of(src).trim();
+                let text = node.span.of(src).trim_start_matches('\u{feff}').trim();
                 if !text.is_empty() && !text.starts_with('#') {
                     tree.fault(node.span, FaultKind::Stray);
                 }

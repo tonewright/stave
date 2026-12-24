@@ -8,6 +8,9 @@ pub(super) fn changed((src, nl): (&str, &str), tree: &Tree<'_>, container: Id, (
     let items = items(src, span);
     let gone: Vec<bool> = items.iter().map(|s| cut.iter().any(|a| s.from <= *a && *a < s.to)).collect();
     let Some(last) = gone.iter().rposition(|gone| !gone) else {
+        if commented(src, span) {
+            return emptied((src, nl), span, &items, added, out);
+        }
         let whole = match (added, tree.is_table(container)) {
             ([], true) => String::from("{}"),
             ([], false) => String::from("[]"),
@@ -29,12 +32,50 @@ pub(super) fn changed((src, nl): (&str, &str), tree: &Tree<'_>, container: Id, (
         match (lines, i < items.len()) {
             (Some(lines), _) => out.extend(lines.into_iter().map(|l| (l, String::new()))),
             (None, true) => out.push((Span { from: items[first].from, to: items[i].from }, String::new())),
-            (None, false) => out.push((Span { from: items[first - 1].to, to: items[i - 1].to }, String::new())),
+            (None, false) => {
+                let (stays, end) = (items[first - 1].to, items[i - 1].to);
+                let cut = match commented(src, Span { from: stays, to: items[first].from }) {
+                    true => Span { from: items[first].from, to: past_comma(src, span, end) },
+                    false => Span { from: stays, to: end },
+                };
+                out.push((cut, String::new()));
+            }
         }
     }
     if !added.is_empty() {
         after((src, nl), span, items[last], added, out);
     }
+}
+
+/// Whether the brackets `span` holds hold a comment.
+pub(super) fn commented(src: &str, span: Span) -> bool {
+    span.of(src).lines().any(|line| crate::uncommented::comment(line).is_some())
+}
+
+/// Where a line goes before the bracket that closes `span`, and whether the line above it has yet to end.
+pub(super) fn before_close(src: &str, span: Span) -> (usize, bool) {
+    let close = (span.to as usize).saturating_sub(1);
+    let line = src[..close].rfind('\n').map_or(0, |p| p + 1);
+    match line > span.from as usize && src[line..close].trim().is_empty() {
+        true => (line, false),
+        false => (close, true),
+    }
+}
+
+fn emptied((src, nl): (&str, &str), span: Span, items: &[Span], added: &[&str], out: &mut Vec<(Span, String)>) {
+    for item in items {
+        out.push((own_line(src, span, *item).unwrap_or(Span { from: item.from, to: past_comma(src, span, item.to) }), String::new()));
+    }
+    if !added.is_empty() {
+        let (at, lead) = before_close(src, span);
+        let lines: String = added.iter().map(|entry| format!("  {entry},{nl}")).collect();
+        out.push((Span::new(at, at), format!("{}{lines}", if lead { nl } else { "" })));
+    }
+}
+
+fn past_comma(src: &str, span: Span, at: u32) -> u32 {
+    let rest = &src[at as usize..span.to as usize];
+    span.to - rest.trim_start().strip_prefix(',').map_or(rest, |rest| rest.trim_start_matches(' ')).len() as u32
 }
 
 fn after((src, nl): (&str, &str), container: Span, item: Span, added: &[&str], out: &mut Vec<(Span, String)>) {

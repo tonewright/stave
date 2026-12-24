@@ -1,0 +1,101 @@
+// SPDX-FileCopyrightText: 2026 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use std::collections::BTreeSet;
+
+use super::{inline, up, Edits, Rank, Splice};
+use crate::{Document, Id, Made, Span, Tree};
+
+impl Edits<'_, '_> {
+    /// The file with every change in it. `None` where two changes do not go together: one inside what another takes away,
+    /// or one name given twice. `None` too where what is written does not read.
+    pub fn apply(mut self) -> Option<String> {
+        if self.unsound || self.meet() || self.collide() {
+            return None;
+        }
+        self.place();
+        if self.unsound {
+            return None;
+        }
+        self.place_inline();
+        let (out, written) = joined(self.doc.source(), self.splices)?;
+        let new = |span: Span| written.iter().any(|w| span.from < w.to && w.from < span.to.max(span.from + 1));
+        let sound = written.is_empty() || !Tree::of(&Document::parse(&out)).faults().iter().any(|fault| new(fault.span));
+        sound.then_some(out)
+    }
+
+    fn meet(&self) -> bool {
+        let inside = |id: Id, of: &BTreeSet<Id>| up(self.tree, id).any(|at| of.contains(&at));
+        let below = |id: Id, of: &BTreeSet<Id>| up(self.tree, id).skip(1).any(|at| of.contains(&at));
+        self.replaced.iter().chain(self.renamed.keys()).any(|&id| inside(id, &self.removed) || below(id, &self.replaced))
+            || self.filled.iter().any(|&id| inside(id, &self.removed) || inside(id, &self.replaced))
+            || self.removed.iter().any(|&id| below(id, &self.replaced))
+            || self.renamed.keys().any(|id| self.replaced.contains(id) && self.tree.made(*id) != Made::Inline)
+    }
+
+    fn collide(&self) -> bool {
+        let taken: BTreeSet<(Id, &str)> = self.taken.iter().map(|(table, name)| (*table, name.as_str())).collect();
+        let tables: BTreeSet<Id> = taken.iter().map(|(table, _)| *table).collect();
+        let stays = |id: &Id| !self.removed.contains(id) && !self.renamed.contains_key(id);
+        taken.len() < self.taken.len()
+            || self.new.iter().any(|(table, name)| taken.contains(&(*table, name.as_str())))
+            || tables.iter().any(|&table| self.tree.children(table).filter(stays).any(|held| taken.contains(&(table, self.tree.key(held)))))
+    }
+
+    fn place_inline(&mut self) {
+        let mut cuts = std::mem::take(&mut self.cuts);
+        cuts.sort_unstable();
+        cuts.dedup();
+        let containers: BTreeSet<Id> = cuts.iter().map(|(container, _)| *container).chain(self.added.iter().map(|(container, _)| *container)).collect();
+        let mut out = Vec::new();
+        for container in containers.into_iter().filter(|&id| !up(self.tree, id).any(|at| self.removed.contains(&at) || self.replaced.contains(&at))) {
+            let gone: Vec<u32> = cuts.iter().filter(|(of, _)| *of == container).map(|(_, anchor)| *anchor).collect();
+            let added: Vec<&str> = self.added.iter().filter(|(of, _)| *of == container).map(|(_, entry)| entry.as_str()).collect();
+            inline::changed((self.doc.source(), self.nl), self.tree, container, (&gone, &added), &mut out);
+        }
+        out.into_iter().for_each(|(span, text)| self.splice(span, Rank::Line, text));
+    }
+}
+
+fn joined(src: &str, mut splices: Vec<Splice>) -> Option<(String, Vec<Span>)> {
+    let mark = if src.starts_with('\u{feff}') { '\u{feff}'.len_utf8() as u32 } else { 0 };
+    let inserted: Vec<u32> = splices.iter().filter(|s| s.span.is_empty()).map(|s| s.span.from).collect();
+    for s in &mut splices {
+        if !inserted.iter().any(|at| s.above < *at && *at <= s.span.from) {
+            s.span.from = s.above;
+        }
+        s.span = Span { from: s.span.from.max(mark), to: s.span.to.max(mark) };
+    }
+    splices.sort_by_key(|s| (s.span.from, !s.span.is_empty(), s.rank, std::cmp::Reverse(s.span.to)));
+    let mut kept: Vec<(Span, String)> = Vec::with_capacity(splices.len());
+    let mut last: Option<usize> = None;
+    for Splice { span, text, .. } in splices {
+        if let Some((outer, over)) = last.map(|at| &mut kept[at]) {
+            let inside = span.from > outer.from || (span.from == outer.from && !span.is_empty());
+            if inside && span.from < outer.to {
+                if span.is_empty() || !over.is_empty() || (span.to > outer.to && !text.is_empty()) {
+                    return None;
+                }
+                outer.to = outer.to.max(span.to);
+                continue;
+            }
+        }
+        if !span.is_empty() {
+            last = Some(kept.len());
+        }
+        kept.push((span, text));
+    }
+    let mut out = String::with_capacity(src.len() + kept.iter().map(|(_, text)| text.len()).sum::<usize>());
+    let (mut written, mut at) = (Vec::new(), 0usize);
+    for (span, text) in &kept {
+        out.push_str(&src[at..span.from as usize]);
+        let own = text.trim_start_matches(['\r', '\n']).len();
+        if own > 0 {
+            written.push(Span::new(out.len() + text.len() - own, out.len() + text.len()));
+        }
+        out.push_str(text);
+        at = span.to as usize;
+    }
+    out.push_str(&src[at..]);
+    Some((out, written))
+}

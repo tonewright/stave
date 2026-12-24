@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use super::{FaultKind, Made, Shape, Tree};
+use super::{date, FaultKind, Made, Shape, Tree};
 use crate::escape::escapes;
 use crate::Span;
 
@@ -91,11 +91,12 @@ fn one<'a>(tree: &mut Tree<'a>, keys: &mut Keys<'a>, at: &mut usize, end: usize,
                     *at += 1;
                 }
             }
+            *at = date::end(b, start, *at, end);
             (scalar(&tree.src[start..*at]), Made::Inline)
         }
     };
     let span = Span::new(start, *at);
-    if shape == Shape::Other && !date(span.of(tree.src)) {
+    if shape == Shape::Other && !date::valid(span.of(tree.src)) {
         tree.fault(span, FaultKind::BadValue);
     }
     tree.push(shape, made, span, node)
@@ -348,11 +349,4 @@ fn plain(text: &str) -> Cow<'_, str> {
 
 fn underscored(s: &str, digit: impl Fn(char) -> bool) -> bool {
     !s.is_empty() && !s.starts_with('_') && !s.ends_with('_') && !s.contains("__") && s.chars().all(|c| c == '_' || digit(c))
-}
-
-fn date(text: &str) -> bool {
-    let b = text.as_bytes();
-    let four = b.len() >= 5 && b[..4].iter().all(u8::is_ascii_digit) && b[4] == b'-';
-    let clock = b.len() >= 5 && b[..2].iter().all(u8::is_ascii_digit) && b[2] == b':';
-    four || clock
 }

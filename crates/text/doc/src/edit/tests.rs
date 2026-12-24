@@ -215,7 +215,7 @@ fn a_table_duplicated_is_stated_again_under_its_new_key_as_the_original_is_spell
 
 #[test]
 fn changes_that_reach_the_same_bytes_are_refused_and_removals_inside_one_another_are_one() {
-    let src = "a = { x = 1 }\nb = 2\n";
+    let src = "a = { x = 1 }\nb = [2]\n";
     let doc = Document::parse(src);
     let tree = Tree::of(&doc);
     let mut e = Edits::new(&doc, &tree);
@@ -225,9 +225,235 @@ fn changes_that_reach_the_same_bytes_are_refused_and_removals_inside_one_another
     let out = edited(src, |tree, e| {
         e.remove(at(tree, &["a", "x"]));
         e.remove(at(tree, &["a"]));
-        e.add_after(at(tree, &["b"]), "5");
+        e.add_after(tree.children(at(tree, &["b"])).next().unwrap(), "5");
     });
-    assert_eq!(out, "b = 2, 5\n");
+    assert_eq!(out, "b = [2, 5]\n");
+}
+
+fn refused(src: &str, change: impl Fn(&Tree<'_>, &mut Edits<'_, '_>)) {
+    let doc = Document::parse(src);
+    let tree = Tree::of(&doc);
+    let mut edits = Edits::new(&doc, &tree);
+    change(&tree, &mut edits);
+    assert_eq!(edits.apply(), None, "{src}");
+}
+
+#[test]
+fn a_value_or_name_that_does_not_read_is_refused_whatever_the_file_held() {
+    let src = "a = tru\nb = [\n  1,\n]\n\n[c.d]\nx = 1\n";
+    for value in ["[1", "", "1 2", "{ x = 1, x = 2 }", "{ x = 1 } y", "1\n[z]", "\"\"\"x\"\"\""] {
+        refused(src, |tree, e| e.replace(at(tree, &["a"]), value));
+        refused(src, |tree, e| e.push(at(tree, &["b"]), value));
+        refused(src, |tree, e| e.add_line_before(tree.children(at(tree, &["b"])).next().unwrap(), value));
+        for keys in [["new"].as_slice(), &["c", "new"], &["new", "new"]] {
+            refused(src, |tree, e| assert!(e.set(tree.root(), keys, value)));
+        }
+        refused(src, |_, e| assert!(e.set_in_order("id", value, &["a"])));
+    }
+    refused(src, |tree, e| e.rename(at(tree, &["c"]), "x.y"));
+    refused(src, |tree, e| e.rename(at(tree, &["a"]), "x = 2 #"));
+    refused(src, |tree, e| e.push_noted(at(tree, &["b"]), "2", "two\n  3, # three"));
+    refused(src, |_, e| e.append("[z]\nx = tru\n"));
+    assert_eq!(edited(src, |tree, e| e.remove(at(tree, &["b"]))), "a = tru\n\n[c.d]\nx = 1\n");
+    assert_eq!(edited("a = 1\nstray", |_, e| e.append("[z]\n")), "a = 1\nstray\n[z]\n");
+}
+
+#[test]
+fn a_name_two_changes_give_or_another_key_has_is_refused_unless_that_key_goes() {
+    for src in SPELLINGS {
+        let zero = |tree: &Tree<'_>| at(tree, &["option", "hair", "0"]);
+        refused(src, |tree, e| assert!(e.set(zero(tree), &["name"], "1") && e.set(zero(tree), &["name"], "2")));
+        refused(src, |tree, e| assert!(e.set(zero(tree), &["name"], "1") && e.set(zero(tree), &["name", "x"], "2")));
+        refused(src, |tree, e| assert!(e.duplicate(zero(tree), "choices")));
+        refused(src, |tree, e| assert!(e.duplicate(zero(tree), "1") && e.duplicate(zero(tree), "1")));
+        refused(src, |tree, e| e.rename(zero(tree), "choices"));
+        refused(src, |tree, e| e.rekey(zero(tree), "choices"));
+        let swapped = edited(src, |tree, e| {
+            e.rename(at(tree, &["option", "hair", "choices"]), "0");
+            e.rename(zero(tree), "choices");
+        });
+        means(&swapped, "[option.hair]\n0 = [0, 1]\nchoices.show = [\"a\"]\n");
+    }
+    for tables in ["[hair.x]\n[fur.y]\n", "hair.x = 1\nfur.y = 2\n", "[[hair]]\n[[fur]]\n"] {
+        refused(tables, |tree, e| e.rename(at(tree, &["hair"]), "fur"));
+        refused(tables, |tree, e| {
+            e.rename(at(tree, &["hair"]), "wool");
+            e.rename(at(tree, &["fur"]), "wool");
+        });
+        refused(tables, |tree, e| {
+            e.rename(at(tree, &["hair"]), "wool");
+            assert!(e.set(tree.root(), &["wool", "z"], "1"));
+        });
+    }
+    refused("", |tree, e| assert!(e.set(tree.root(), &["a", "b"], "{ x = 1 }") && e.set(tree.root(), &["a", "b"], "{ y = 1 }")));
+    let faulty = "a = 1\na = 2\nb = 3\n";
+    refused(faulty, |tree, e| {
+        e.remove(at(tree, &["a"]));
+        assert!(e.set(tree.root(), &["c"], "1") && e.set(tree.root(), &["c"], "2"));
+    });
+}
+
+#[test]
+fn a_change_inside_what_another_removes_is_refused_in_every_spelling_whichever_comes_first() {
+    type Change = fn(&Tree<'_>, &mut Edits<'_, '_>);
+    let zero = |tree: &Tree<'_>| at(tree, &["option", "hair", "0"]);
+    let show = |tree: &Tree<'_>| at(tree, &["option", "hair", "0", "show"]);
+    let changes: [Change; 5] = [
+        |tree, e| assert!(e.set(at(tree, &["option", "hair", "0"]), &["name"], "1")),
+        |tree, e| assert!(e.set(at(tree, &["option", "hair", "0"]), &["show"], "[\"b\"]")),
+        |tree, e| e.push(at(tree, &["option", "hair", "0", "show"]), "\"b\""),
+        |tree, e| e.add_after(tree.children(at(tree, &["option", "hair", "0", "show"])).next().unwrap(), "\"b\""),
+        |tree, e| e.rename(at(tree, &["option", "hair", "0", "show"]), "shown"),
+    ];
+    for src in SPELLINGS {
+        for change in changes {
+            refused(src, |tree, e| {
+                e.remove(zero(tree));
+                change(tree, e);
+            });
+            refused(src, |tree, e| {
+                change(tree, e);
+                e.remove(zero(tree));
+            });
+        }
+        let beside = edited(src, |tree, e| {
+            e.remove(show(tree));
+            assert!(e.set(zero(tree), &["name"], "1"));
+        });
+        means(&beside, "[option.hair]\nchoices = [0, 1]\n0.name = 1\n");
+    }
+}
+
+#[test]
+fn a_change_inside_a_value_another_writes_over_is_refused() {
+    let src = "a = { x = 1, z = [1] }\n\n[b]\nx = 1\n";
+    type Change = fn(&Tree<'_>, &mut Edits<'_, '_>);
+    let inside: [Change; 5] = [
+        |tree, e| e.remove(at(tree, &["a", "x"])),
+        |tree, e| e.replace(at(tree, &["a", "x"]), "2"),
+        |tree, e| e.push(at(tree, &["a", "z"]), "2"),
+        |tree, e| assert!(e.set(at(tree, &["a"]), &["y"], "2")),
+        |tree, e| e.replace(at(tree, &["a"]), "7"),
+    ];
+    for change in inside {
+        refused(src, |tree, e| {
+            assert!(e.set(tree.root(), &["a"], "{ x = 1, y = 2 }"));
+            change(tree, e);
+        });
+    }
+    refused(src, |tree, e| {
+        assert!(e.set(tree.root(), &["b"], "1"));
+        e.rename(at(tree, &["b"]), "c");
+    });
+}
+
+#[test]
+fn a_key_added_and_a_table_copied_take_the_new_name_of_a_table_renamed_beside_them() {
+    for src in SPELLINGS.iter().chain(&["[option.hair.0]\nshow = [\"a\"]\n"]) {
+        let out = edited(src, |tree, e| {
+            let hair = at(tree, &["option", "hair"]);
+            e.rename(hair, "\"my fur\"");
+            assert!(e.set(hair, &["name"], "1") && e.duplicate(at(tree, &["option", "hair", "0"]), "1"));
+        });
+        let doc = Document::parse(&out);
+        let tree = Tree::of(&doc);
+        let fur = at(&tree, &["option", "my fur"]);
+        assert!(tree.get(fur, "name").is_some() && tree.path(fur, &["1", "show"]).is_some(), "{out}");
+        assert!(tree.path(tree.root(), &["option", "hair"]).is_none(), "{out}");
+    }
+}
+
+#[test]
+fn a_key_lands_in_its_table_though_a_table_was_copied_or_appended_after_it_first() {
+    let out = edited("[a]\nx = 1\n", |tree, e| {
+        e.append("\n[b]\ny = 1\n");
+        assert!(e.duplicate(at(tree, &["a"]), "c") && e.set(at(tree, &["a"]), &["z"], "2"));
+    });
+    assert_eq!(out, "[a]\nx = 1\nz = 2\n\n[c]\nx = 1\n\n[b]\ny = 1\n");
+}
+
+#[test]
+fn a_table_ending_the_file_set_to_a_value_leaves_room_for_the_header_that_holds_it() {
+    let out = edited("v = 1\n\n[option.hair.keys]\n3 = 1.0\n", |tree, e| assert!(e.set(at(tree, &["option", "hair"]), &["keys"], "[3]")));
+    assert_eq!(out, "v = 1\n\n[option.hair]\nkeys = [3]\n\n");
+}
+
+#[test]
+fn several_items_pushed_onto_an_array_are_added_in_turn_and_after_what_stays() {
+    let cases = [
+        ("[]", "[\n  8,\n  9,\n]"),
+        ("[1]", "[1, 8, 9]"),
+        ("[\n  1\n]", "[\n  1,\n  8,\n  9,\n]"),
+        ("[\n  # none\n]", "[\n  # none\n  8,\n  9,\n]"),
+    ];
+    for (array, want) in cases {
+        let out = edited(&format!("a = {array}\n"), |tree, e| ["8", "9"].iter().for_each(|item| e.push(at(tree, &["a"]), item)));
+        assert_eq!(out, format!("a = {want}\n"));
+    }
+    for (array, want) in [("[1]", "[\n  8,\n]"), ("[1, 2]", "[1, 8]"), ("[\n  1,\n  2,\n]", "[\n  1,\n  8,\n]"), ("[\n  1,\n  2 ]", "[\n  1, 8 ]")] {
+        let out = edited(&format!("a = {array}\n"), |tree, e| {
+            e.push(at(tree, &["a"]), "8");
+            e.remove(tree.children(at(tree, &["a"])).last().unwrap());
+        });
+        assert_eq!(out, format!("a = {want}\n"));
+    }
+}
+
+#[test]
+fn several_items_given_as_one_are_added_or_stand_in_place_of_one() {
+    let src = "a = [\n  1,\n  2,\n]\nb = ['x', 'y']\n";
+    let out = edited(src, |tree, e| {
+        e.push(at(tree, &["a"]), "3,\n  4");
+        e.add_noted_line_before(tree.children(at(tree, &["a"])).nth(1).unwrap(), "8, # eight\n  9", "nine");
+        e.replace(tree.children(at(tree, &["b"])).next().unwrap(), "'w', 'z'");
+    });
+    assert_eq!(out, "a = [\n  1,\n  8, # eight\n  9, # nine\n  2,\n  3,\n  4,\n]\nb = ['w', 'z', 'y']\n");
+}
+
+#[test]
+fn a_comment_beside_what_goes_stays_where_the_brackets_are_emptied_or_the_last_item_goes() {
+    let cases: [(&str, &[usize], &str); 6] = [
+        ("[\n  # why\n  1,\n]", &[0], "[\n  # why\n  8,\n]"),
+        ("[ 1, # why\n  2, # two\n]", &[0, 1], "[ # why\n  8,\n]"),
+        ("[\n  1, # one\n  2]", &[1], "[\n  1, 8, # one\n  ]"),
+        ("[\n  1, # one\n  2,]", &[1], "[\n  1, 8, # one\n  ]"),
+        ("[\n  '#', 2]", &[0, 1], "[\n  8,\n]"),
+        ("[1, 2 # two\n]", &[1], "[1, 8 # two\n]"),
+    ];
+    for (array, gone, want) in cases {
+        let out = edited(&format!("a = {array}\n"), |tree, e| {
+            let items: Vec<Id> = tree.children(at(tree, &["a"])).collect();
+            gone.iter().for_each(|n| e.remove(items[*n]));
+            e.push(at(tree, &["a"]), "8");
+        });
+        assert_eq!(out, format!("a = {want}\n"));
+    }
+    let table = edited("a = {\n  # why\n  x = 1,\n}\nb = {\n  # none\n}\n", |tree, e| {
+        e.remove(at(tree, &["a", "x"]));
+        assert!(e.set(at(tree, &["b"]), &["y"], "2"));
+    });
+    assert_eq!(table, "a = {\n  # why\n}\nb = {\n  # none\n  y = 2,\n}\n");
+}
+
+#[test]
+fn a_byte_order_mark_stays_first() {
+    for (src, want) in [("a.b = 1\n", "c = 1\na.b = 1\n"), ("[t]\n", "c = 1\n\n[t]\n"), ("# note\n[t.u]\n", "c = 1\n# note\n[t.u]\n")] {
+        let out = edited(&format!("\u{feff}{src}"), |tree, e| {
+            assert!(tree.faults().is_empty(), "{src}");
+            assert!(e.set(tree.root(), &["c"], "1"));
+        });
+        assert_eq!(out, format!("\u{feff}{want}"));
+    }
+    let gone = edited("\u{feff}a = 1\nb = 2\n", |tree, e| e.remove(at(tree, &["a"])));
+    assert_eq!(gone, "\u{feff}b = 2\n");
+}
+
+#[test]
+fn edits_that_only_open_a_table_are_not_empty() {
+    let doc = Document::parse("");
+    let tree = Tree::of(&doc);
+    let mut e = Edits::new(&doc, &tree);
+    assert!(e.is_empty() && e.set(tree.root(), &["a", "b"], "1") && !e.is_empty());
 }
 
 #[test]

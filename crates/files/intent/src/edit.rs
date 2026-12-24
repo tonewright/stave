@@ -9,7 +9,8 @@ use stave_doc::{toml_key, Edits, Made, Out};
 use crate::Intent;
 
 /// `intent` with the preamble key `key` spelled `value` (as TOML spells it), in place where it is stated, else after
-/// the last of the keys `PREAMBLE_NAMED` lists before it; gone where `value` is `None`.
+/// the last of the keys `PREAMBLE_NAMED` lists before it; gone where `value` is `None`. `intent` comes back
+/// unchanged where `value` does not read.
 pub fn preamble(intent: &str, key: &str, value: Option<&str>) -> String {
     let it = Intent::read(intent);
     let mut edits = Edits::new(&it.doc, &it.tree);
@@ -21,8 +22,8 @@ pub fn preamble(intent: &str, key: &str, value: Option<&str>) -> String {
     edits.apply().unwrap_or_else(|| intent.to_string())
 }
 
-/// Why [`keys`] changed nothing: the place in its lists of the key that could not be set or removed, or that two
-/// changes overlap.
+/// Why [`keys`] changed nothing: the place in its lists of the key that could not be set or removed, or that the
+/// changes do not go together, as [`Edits::apply`] says.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Refused {
     Set(usize),
@@ -47,8 +48,8 @@ pub fn keys(intent: &str, set: &[(Vec<&str>, String)], remove: &[Vec<&str>]) -> 
 }
 
 /// `intent` with `key` of the mesh `mesh`'s table spelled `value`, in place where it is stated, in whichever
-/// spelling the file gives its meshes, under a table added at the end where it states none. Where `mesh` is stated as
-/// something other than tables, `intent` comes back unchanged.
+/// spelling the file gives its meshes, under a table added at the end where it states none. `intent` comes
+/// back unchanged where `mesh` is stated as something other than tables, or `value` does not read.
 pub fn mesh(intent: &str, mesh: &str, key: &str, value: &str) -> String {
     let it = Intent::read(intent);
     let mut edits = Edits::new(&it.doc, &it.tree);
@@ -76,7 +77,7 @@ pub struct ToGame<'a> {
 }
 
 /// `intent` with each of `parts` drawn by the game as it is without the mod (`draws = "game"`), its roles dropped, a
-/// table added for one it states none for; `None` where the edits overlap.
+/// table added for one it states none for; `None` where the edits do not go together.
 pub fn to_game(intent: &str, parts: &[ToGame<'_>]) -> Option<String> {
     let it = Intent::read(intent);
     let mut edits = Edits::new(&it.doc, &it.tree);
@@ -103,7 +104,7 @@ pub fn to_game(intent: &str, parts: &[ToGame<'_>]) -> Option<String> {
 
 /// `intent` with each string value `rename` answers for, given the keys it lies under from the top (an array's item under
 /// an empty one) and the value, spelled as its answer, and what `[color_space]` states for a file stated for each file
-/// `spaced` answers in its place, where it answers any; every other byte as written; `None` where the edits overlap.
+/// `spaced` answers in its place, where it answers any; every other byte as written; `None` where the edits do not go together.
 pub fn renamed(intent: &str, rename: impl Fn(&[&str], &str) -> Option<String>, spaced: impl Fn(&str) -> Vec<String>) -> Option<String> {
     let it = Intent::read(intent);
     let mut edits = Edits::new(&it.doc, &it.tree);

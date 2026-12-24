@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::Edits;
+use super::{Edits, Rank};
 use crate::spell::toml_key;
 use crate::{Document, Made, Span, Tree};
 
@@ -9,6 +9,7 @@ pub(super) struct Opened {
     at: Option<u32>,
     header: String,
     lines: String,
+    whole: bool,
 }
 
 impl Edits<'_, '_> {
@@ -21,13 +22,17 @@ impl Edits<'_, '_> {
             Some(t) => {
                 let mut lines = String::new();
                 tree.entries(t).for_each(|(k, held)| crate::out::entry(&mut lines, &tree, &toml_key(k), held));
-                (format!("{header}.{}", toml_key(key)), lines.replace('\n', self.nl))
+                (format!("{header}.{key}"), lines.replace('\n', self.nl))
             }
-            None => (header, format!("{} = {value}{}", toml_key(key), self.nl)),
+            None => (header, format!("{key} = {value}{}", self.nl)),
         };
+        let whole = table.is_some();
         match self.opened.iter_mut().find(|o| o.at == at && o.header == header) {
-            Some(o) => o.lines.push_str(&lines),
-            None => self.opened.push(Opened { at, header, lines }),
+            Some(o) => {
+                self.unsound |= whole || o.whole;
+                o.lines.push_str(&lines);
+            }
+            None => self.opened.push(Opened { at, header, lines, whole }),
         }
     }
 
@@ -36,7 +41,7 @@ impl Edits<'_, '_> {
         let mut tail = String::new();
         for o in std::mem::take(&mut self.opened) {
             match o.at {
-                Some(at) => self.splices.push((Span { from: at, to: at }, format!("[{}]{nl}{}{nl}", o.header, o.lines))),
+                Some(at) => self.splice(Span { from: at, to: at }, Rank::Table, format!("[{}]{nl}{}{nl}", o.header, o.lines)),
                 None => tail.push_str(&format!("{nl}[{}]{nl}{}", o.header, o.lines)),
             }
         }

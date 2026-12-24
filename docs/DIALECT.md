@@ -43,7 +43,7 @@ Where it reads otherwise than TOML:
 
 - **A multi-line string** (`"""`, `'''`) is a fault: its key reads as an empty string, and each line after the first is
   read as a line of its own, a header among them.
-- **A date** is kept as its text, neither checked nor typed, and one with a space before its time is a fault.
+- **A date or time** is checked as TOML's and kept as its text, not typed.
 - **A bare key** may hold letters outside ASCII, and a control character in a string passes.
 
 ## Edits
@@ -54,19 +54,33 @@ Where it reads otherwise than TOML:
   a header's block, as a line of a dotted table's own dotted key, as an item of an inline table, or under a header of
   its own.
 - **`remove`** takes a key's line, its item and one comma, or every block and line that states a table.
-- **`rename`** reaches every header and dotted key that names the key.
+- **`rename`** and **`rekey`** reach every header and dotted key that names the key.
 - **`duplicate`** copies a header's block line by line, and a dotted or inline table as an inline one, without its
   comments. A table with headers below it is refused.
-- **`apply`** refuses two changes that write over the same bytes. One that says what is already there changes nothing.
+- **`push`** adds items after those that stay, each on a line of its own where the last one has its own. A comment in
+  the brackets stays, but for one on the line of an item that goes.
+- **`apply`** gives the new text, or nothing where the changes do not go together. A change that says what is already
+  there is none.
 
-Two things a caller minds, as nothing refuses them yet: a new key set twice in one `Edits` is written twice, and a key
-set inside a table the same `Edits` removes goes with it.
+Each change speaks of the file as it was read, whatever the others do: a key set in a table that is renamed beside it
+lands in that table, under its new name. `apply` refuses them all where:
+
+- two write over the same bytes, or one is made inside what another removes or writes over; removing a table and what it
+  holds is one removal
+- two give a table the same name, or one gives a name that a key which stays already has
+- a value, a name or an appended text does not read, or a new key is stated twice. A fault the file already had, and no
+  change touches, is let be
+
+A key the file states twice is changed where it is read, at its first statement; the other stays.
+
+A test holds this for files and changes made at random, against the same changes to a plain table of keys. Arrays of
+tables, notes and items added beside another are held by cases alone.
 
 ## Spelling
 
 `quote` writes a string and `float` a number. A key has two spellings: `toml_key`, in double quotes where it needs any,
-which holds every name; and `key_of`, in single quotes, for a name full of backslashes, which must hold no `'` and no
-line break, as it drops the one and writes the other raw. `Out` spells a table's header and lines.
+and `key_of`, in single quotes, so a name full of backslashes stays readable, or in double quotes where single ones
+cannot hold it. Both read back as the name. `Out` spells a table's header and lines.
 
 ## Versions
 

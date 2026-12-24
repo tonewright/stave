@@ -59,7 +59,7 @@ pub fn said(line: &str) -> Said<'_> {
     out
 }
 
-fn comment(line: &str) -> Option<usize> {
+pub(crate) fn comment(line: &str) -> Option<usize> {
     let b = line.as_bytes();
     let mut i = 0;
     while i < b.len() {

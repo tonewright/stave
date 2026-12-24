@@ -11,8 +11,8 @@ pub fn opening<T: Table>(head: &str) -> String {
 }
 
 /// `text`, a table kept by hand, changed in place by the edits `change` makes over its tree,
-/// so a person's comments and order stand; a change of anything states the table's version. `None` where two edits
-/// reach the same bytes.
+/// so a person's comments and order stand; a change of anything states the table's version. `None` where the
+/// edits do not go together, as [`Edits::apply`] says.
 pub fn edited<T: Table>(text: &str, change: impl FnOnce(&Tree<'_>, &mut Edits<'_, '_>)) -> Option<String> {
     let doc = Document::parse(text);
     let tree = Tree::of(&doc);

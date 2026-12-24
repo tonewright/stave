@@ -38,7 +38,7 @@ conditions and most edits and checks are still Overtone's.
 | :--- | :--- |
 | Texts made at random, rendered back | a byte lost |
 | The `toml` crate as a second opinion, in tests alone | a meaning read otherwise than TOML's |
-| Setting, removing and renaming, in every spelling TOML treats as one | an edit that works in one spelling only |
+| Edits made at random in every spelling, against the same changes to a plain table | an edit lost, doubled or misplaced, or that works in one spelling only |
 | The JSON schema held to the table of keys | an editor told otherwise than the reader reads |
 | Allocations counted | a read that got dearer |
 | A real library, by hand ([COMPARE](COMPARE.md)) | what the cases do not reach |
@@ -48,7 +48,7 @@ conditions and most edits and checks are still Overtone's.
 | Step | Lands | Gate |
 | :--- | :--- | :--- |
 | 1 | The dialect, the tables, the words and the description's reader standing alone | their own tests, on nothing of Overtone's |
-| 2 | Overtone over to these crates, its copies deleted | every description the same |
+| 2 | Overtone over to these crates, its copies deleted | every description the same, and every caller of an edit ready for one that is refused |
 | 3 | Conditions, switches, keys and sliders, over Clef's condition crate | the same conditions read and spelled |
 | 4 | State, import record and profile, their text apart from their files | the same bytes written |
 | 5 | The export as plain data, read and written | the same bytes written |
