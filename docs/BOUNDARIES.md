@@ -1,6 +1,6 @@
 # What is Stave's
 
-**Status:** built, 2026-12-24. What belongs in Stave and what in its host, in Clef or in Tacet, where a change is made until Overtone uses Stave, and where its rules differ from its sister projects'.
+**Status:** built, 2026-12-25. What belongs in Stave and what in its host, in Clef or in Tacet, how Overtone takes it, what is still held in both, and where its rules differ from its sister projects'.
 
 ## Where a change belongs
 
@@ -26,57 +26,26 @@ game or a screen is its host's.
 | Bodies, fits and authoring | Cadenza |
 
 One game's fact is here against that rule: `stave-table`'s `Tier`, the three qualities one game ships its textures in. It
-came with the table codec and leaves for that game's crate at the switch.
+came with the table codec, Overtone uses it from here, and it leaves once that game's facts have a crate of their own.
 
 Nothing here builds against a host, a sibling folder or a game, a test included.
 
-## Held in two places
+## How Overtone takes it
 
-Until Overtone uses Stave, these crates live in both, and a change is made in one of them:
+Overtone pins one commit of Stave and holds no copy of what it takes: `stave-doc`, `stave-table`, `stave-schema`,
+`stave-intent`, `stave-wording`, `stave-locale` and `stave-piece-names`, which its manifest imports under its older names
+(`stave-doc` as `overtone-doc`), `stave-condition`, `blake3-digest`, `contained` and `file-version`. A change of theirs is
+made here, pushed, and pinned there.
 
-- **What a file may say** moves in Overtone, where the code that draws a new key lands with it, and is brought here.
-  `SOURCE` names the Overtone commit this copy matches, and moves in the commit that brings the changes over.
-- **How a text is read, spelled and edited** is fixed here, and Overtone has the fix at the switch.
+- **What a file may say** lands here right before the change of Overtone that reads it: Overtone's tests hold the
+  `format` of the JSON schema to the version its reader reads, so a Stave ahead of it stops whoever needs a newer pin.
+- **An edit this refuses** is refused in Overtone too, and each caller there says so.
 
-| Here | In Overtone |
-| :--- | :--- |
-| `stave-doc`, `stave-table` | `crates/formats/doc`, `crates/formats/table` |
-| `blake3-digest`, `contained`, `file-version` | `crates/formats/<name>` |
-| `stave-condition` | `overtone-condition`, with `draw_test` and `space` of `overtone-mods` |
-| `stave-controls` | `overtone-slider-table`, and of `overtone-format` the reading of options and looks |
-| `stave-schema`, `stave-wording`, `stave-locale`, `stave-piece-names`, `stave-intent` | `overtone-<name>`, among the runtime's core crates |
-
-What to bring is Overtone's own diff of those folders from the commit in `SOURCE` to its main. What differs here by
-intent, and is kept:
-
-- the crates' names, their manifests and a licence header on every source
-- comments and the JSON schema's descriptions, where they named Overtone's docs or its parts
-- `STAVE_BLESS` in the schema's language test, without the half that writes Overtone's guide to translating names
-- the fixes below
-- the names of four tests, one line of `stave-intent`'s library test that clippy asked for, and that crate's example
-
-The one version of a file stated here is the `format` of the JSON schema. The test that holds it to the reader's own is
-Overtone's, so it moves only when brought over.
-
-Fixed here and not in Overtone, for the switch to check its callers against:
-
-| In `stave-doc` | Overtone's copy |
-| :--- | :--- |
-| `apply` refuses a key set twice, a name given twice or taken, a change inside what another removes or writes over, a value that does not read | writes the key twice, merges the two tables, drops the change or puts it in the table above, writes the value |
-| A key lands in its own table beside an appended, copied or renamed one | lands in the appended or copied one, or under the old name |
-| Several items pushed onto one array | a comma twice, or refused |
-| A byte-order mark stays first, and a blank or comment after it is no fault | a key is written before it, the line is a fault |
-| `rekey` of a table reaches every line that names it | reaches one |
-| `key_of` and `literal` spell a name with a `'` or a line break in double quotes | drop the `'`, write the break raw |
-| A date is checked, and may have a space before its time | any text that starts like one passes, the space is a fault |
-| `is_empty` is false once a new table is opened | true |
-
-Two tests there hold the old way: renaming a piece within a numbered part writes that part's table once a mesh, which is
-refused here; and the step from description 31 expects a refusal of a file that is now stepped. Some callers take a
-refusal for no change, and are to say it.
-
-At the switch Overtone takes these crates from here and deletes its copies. It can keep its own names for them, as a
-manifest may import `stave-doc` as `overtone-doc`, so no source of it changes. From then on a change is made here.
+**Still held in both:** `stave-controls`, which Overtone has as `overtone-slider-table` and, of `overtone-format`, the
+reading of options and looks. A new key of a control moves in Overtone and is brought here: `SOURCE` names the Overtone
+commit this copy matches, and what to bring is Overtone's own diff of those from that commit to its main. The two differ
+in one thing by intent: this leaves out a control that does not read and tells it, where Overtone refuses the whole
+description.
 
 ## What Stave takes from Tacet and Clef
 
@@ -85,12 +54,9 @@ From Tacet `tacet` (a condition and its algebra) and `fx-hash`, from Clef `xxmi-
 uses Stave with Clef or Tacet takes them at the same commits, or one condition is two types that do not meet; the
 projects move to a new one together. Nothing here copies them, and a change of theirs is made there.
 
-At the switch Overtone's callers of a condition meet two differences. One read here is held by its meaning, so its
-clauses are those of its cover, it names no variable where it always holds, and its variables are named in lowercase.
-What compares such a name letter for letter folds it first, or warns of a switch that is used and moves a pinned read: in
-`overtone-check` the lints of what a switch changes, in `overtone-format` the homes of a rule, in `overtone-renders` a
-render's keys, in `overtone-mods` the gates and the menu. And a control's reader leaves out what does not read and tells
-it, where Overtone refuses the whole description.
+A condition read here is held by its meaning, so its clauses are those of its cover, it names no variable where it always
+holds, and its variables are named in lowercase. A host that compares such a name letter for letter, or walks the clauses,
+which multiply across variables, writes the condition out again in its own names first, as Overtone does in one place.
 
 ## Beside its sister projects
 
