@@ -1,13 +1,13 @@
 # Stave
 
-**Status:** partly built, 2026-12-25. Steps 1 and 3 of [the steps](#steps) are built, and 2 but for controls. What Stave is, the five files it holds, the facts a caller supplies, and how it gets there.
+**Status:** partly built, 2026-12-25. Steps 1 to 3 of [the steps](#steps) are built. What Stave is, the five files it holds, the facts a caller supplies, and how it gets there.
 
 ## Today
 
 The crates here came from Overtone, which takes them from here: the dialect every file is written in, the table codec, the keys a
 description may state, and `stave-intent`, which reads `overtone.mod.toml` and edits it in place. Over those stand the
-language of its [conditions](CONDITIONS.md) and its [controls](CONTROLS.md), on Tacet's algebra; Overtone still reads
-controls by its own. The other four files and most edits and checks are Overtone's.
+language of its [conditions](CONDITIONS.md) and its [controls](CONTROLS.md), on Tacet's algebra, and Overtone reads all of it
+from here. The other four files and most edits and checks are Overtone's.
 
 ## What Stave is
 
@@ -57,8 +57,7 @@ controls by its own. The other four files and most edits and checks are Overtone
 | 6 | What a name stands for, then the edits and checks that ask it | the same edits, the same findings |
 | 7 | The versions of the five files and the reference of every key, moved here | one home for each number |
 
-Step 2 is built for all but controls, which wait on what a player is told of one that does not read
-([BOUNDARIES](BOUNDARIES.md)). Steps 4 and 5 may change places. A step lands here and in Overtone together.
+Steps 1 to 3 are built. Steps 4 and 5 may change places. A step lands here and in Overtone together.
 
 ## Why not
 

@@ -1,6 +1,6 @@
 # What is Stave's
 
-**Status:** built, 2026-12-25. What belongs in Stave and what in its host, in Clef or in Tacet, how Overtone takes it, what is still held in both, and where its rules differ from its sister projects'.
+**Status:** built, 2026-12-25. What belongs in Stave and what in its host, in Clef or in Tacet, how Overtone takes it, and where its rules differ from its sister projects'.
 
 ## Where a change belongs
 
@@ -34,18 +34,16 @@ Nothing here builds against a host, a sibling folder or a game, a test included.
 
 Overtone pins one commit of Stave and holds no copy of what it takes: `stave-doc`, `stave-table`, `stave-schema`,
 `stave-intent`, `stave-wording`, `stave-locale` and `stave-piece-names`, which its manifest imports under its older names
-(`stave-doc` as `overtone-doc`), `stave-condition`, `blake3-digest`, `contained` and `file-version`. A change of theirs is
-made here, pushed, and pinned there.
+(`stave-doc` as `overtone-doc`), `stave-condition`, `stave-controls`, `blake3-digest`, `contained` and `file-version`. A change of
+theirs is made here, pushed, and pinned there.
 
 - **What a file may say** lands here right before the change of Overtone that reads it: Overtone's tests hold the
   `format` of the JSON schema to the version its reader reads, so a Stave ahead of it stops whoever needs a newer pin.
 - **An edit this refuses** is refused in Overtone too, and each caller there says so.
 
-**Still held in both:** `stave-controls`, which Overtone has as `overtone-slider-table` and, of `overtone-format`, the
-reading of options and looks. A new key of a control moves in Overtone and is brought here: `SOURCE` names the Overtone
-commit this copy matches, and what to bring is Overtone's own diff of those from that commit to its main. The two differ
-in one thing by intent: this leaves out a control that does not read and tells it, where Overtone refuses the whole
-description.
+What a control states that does not read is told here and is its host's to act on: Overtone shows each on its line, holds
+a stuck switch at its `default`, draws the rest, and writes no description again from what it read until the line is
+mended ([CONTROLS](CONTROLS.md#what-is-told)).
 
 ## What Stave takes from Tacet and Clef
 
