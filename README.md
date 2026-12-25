@@ -33,8 +33,8 @@ An editor can check a description as it is typed, with the JSON schema
 
 ## Build and try it
 
-rustup installs the pinned toolchain. Two sister projects it is built on are private for now, so Git needs access to them
-(see [CONTRIBUTING](CONTRIBUTING.md#clef-and-tacet)).
+rustup installs the pinned toolchain. Three sister projects it is built on are private for now, so Git needs access to them
+(see [CONTRIBUTING](CONTRIBUTING.md#clef-metronome-and-tacet)).
 
 ```
 cargo test --locked --workspace

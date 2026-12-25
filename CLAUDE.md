@@ -67,9 +67,9 @@ A crate of `base` has a plain name, which means the same in any project (`file-v
 - **Never run `cargo fmt`.** The code is hand-formatted.
 - **Dependencies are few and named once**, in the root manifest. A new one says in its commit what it saves.
 
-`cargo test -p checks` holds the layers, the crates' names, the sizes, the licence header, names that say nothing,
-comments that point at another repository's records, and the docs' status, length, links and index. What is over a ceiling today is listed in `tools/checks/over.txt`, and that
-list only shrinks.
+`cargo test -p checks` holds the rules every repository of ours shares, as [Metronome](https://github.com/tonewright/metronome)
+reads them, over the layers above, the crates' names and the words this repository leaves unsaid. What is over a ceiling
+today is listed in `tools/checks/over.txt`, and that list only shrinks.
 
 ## Working
 

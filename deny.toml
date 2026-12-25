@@ -17,4 +17,4 @@ skip = []
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-allow-git = ["https://github.com/tonewright/clef", "https://github.com/tonewright/tacet"]
+allow-git = ["https://github.com/tonewright/clef", "https://github.com/tonewright/metronome", "https://github.com/tonewright/tacet"]
