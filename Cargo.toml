@@ -24,7 +24,7 @@ unicode-normalization = "0.1"
 blake3-digest = { path = "crates/base/blake3-digest" }
 contained = { path = "crates/base/contained" }
 file-version = { path = "crates/base/file-version" }
-fx-hash = { git = "https://github.com/tonewright/tacet", rev = "4df9cbeeac751b8a6e57f5d8e120d1343cc86f7c" }
+fx-hash = { git = "https://github.com/tonewright/tacet", rev = "764c544efc4351ff5cc1d0b185f3debdc78d0bd2" }
 metronome = { git = "https://github.com/tonewright/metronome", rev = "1ccb1468608e3b721d56a9774759d2e5586076bf" }
 stave-condition = { path = "crates/words/condition" }
 stave-controls = { path = "crates/files/controls" }
@@ -35,9 +35,9 @@ stave-piece-names = { path = "crates/words/piece-names" }
 stave-schema = { path = "crates/words/schema" }
 stave-table = { path = "crates/text/table" }
 stave-wording = { path = "crates/words/wording" }
-tacet = { git = "https://github.com/tonewright/tacet", rev = "4df9cbeeac751b8a6e57f5d8e120d1343cc86f7c" }
-texture-words = { git = "https://github.com/tonewright/clef", rev = "f68f07bba9cc381172ed9e436d7fa8591b592425" }
-xxmi-key = { git = "https://github.com/tonewright/clef", rev = "f68f07bba9cc381172ed9e436d7fa8591b592425" }
+tacet = { git = "https://github.com/tonewright/tacet", rev = "764c544efc4351ff5cc1d0b185f3debdc78d0bd2" }
+texture-words = { git = "https://github.com/tonewright/clef", rev = "b4ee88508c77c4e570c84305c771f33a3f0d6dc2" }
+xxmi-key = { git = "https://github.com/tonewright/clef", rev = "b4ee88508c77c4e570c84305c771f33a3f0d6dc2" }
 
 [profile.dev.package."*"]
 opt-level = 1

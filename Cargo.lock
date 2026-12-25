@@ -95,7 +95,7 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 [[package]]
 name = "fx-hash"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/tacet?rev=4df9cbeeac751b8a6e57f5d8e120d1343cc86f7c#4df9cbeeac751b8a6e57f5d8e120d1343cc86f7c"
+source = "git+https://github.com/tonewright/tacet?rev=764c544efc4351ff5cc1d0b185f3debdc78d0bd2#764c544efc4351ff5cc1d0b185f3debdc78d0bd2"
 
 [[package]]
 name = "hashbrown"
@@ -167,6 +167,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
+ "serde_derive",
 ]
 
 [[package]]
@@ -316,7 +317,7 @@ dependencies = [
 [[package]]
 name = "tacet"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/tacet?rev=4df9cbeeac751b8a6e57f5d8e120d1343cc86f7c#4df9cbeeac751b8a6e57f5d8e120d1343cc86f7c"
+source = "git+https://github.com/tonewright/tacet?rev=764c544efc4351ff5cc1d0b185f3debdc78d0bd2#764c544efc4351ff5cc1d0b185f3debdc78d0bd2"
 dependencies = [
  "fx-hash",
  "smallvec",
@@ -325,7 +326,7 @@ dependencies = [
 [[package]]
 name = "texture-words"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/clef?rev=f68f07bba9cc381172ed9e436d7fa8591b592425#f68f07bba9cc381172ed9e436d7fa8591b592425"
+source = "git+https://github.com/tonewright/clef?rev=b4ee88508c77c4e570c84305c771f33a3f0d6dc2#b4ee88508c77c4e570c84305c771f33a3f0d6dc2"
 
 [[package]]
 name = "tinyvec"
@@ -396,7 +397,10 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 [[package]]
 name = "xxmi-key"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/clef?rev=f68f07bba9cc381172ed9e436d7fa8591b592425#f68f07bba9cc381172ed9e436d7fa8591b592425"
+source = "git+https://github.com/tonewright/clef?rev=b4ee88508c77c4e570c84305c771f33a3f0d6dc2#b4ee88508c77c4e570c84305c771f33a3f0d6dc2"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "zmij"
