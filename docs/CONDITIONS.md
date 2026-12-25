@@ -46,7 +46,7 @@ condition is once read, and its algebra, is Tacet's (`Condition`, `Diagram`). Wh
 ## Draw
 
 `Draw has <name>` is a test of one draw. Every condition reads with one; which may hold it is its reader's to say. A
-switch or a piece refuses it (`tests_draw`), and a layer or a pass takes it joined to the rest by `and` alone, never under
+switch or a piece takes none (`tests_draw`), and a layer or a pass takes it joined to the rest by `and` alone, never under
 a `not` or an `or` (`parted`).
 
 ## How one is spelled

@@ -91,7 +91,7 @@ impl Controls {
             let key = intent.key(at);
             let said = said(intent, at);
             let worn = match (self.switch_called(key), self.by_key.contains_key(&key.to_ascii_lowercase())) {
-                (None, true) => Err(Wrong::LeftOut(key.to_string())),
+                (None, true) => Err(Wrong::Stuck(key.to_string())),
                 (None, false) => Err(Wrong::NoSwitch(key.to_string())),
                 (Some(switch), _) => match switch.choice(&said) {
                     Some(choice) => Ok((switch.variable.clone(), choice.value)),

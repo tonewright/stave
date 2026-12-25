@@ -11,7 +11,7 @@ use stave_doc::Tree;
 #[derive(Debug, Clone, Default)]
 pub struct Given {
     identities: BTreeMap<String, Identity>,
-    figures: Vec<String>,
+    figures: Option<Vec<String>>,
     forms: Vec<FormNames>,
 }
 
@@ -23,9 +23,10 @@ pub struct Identity {
 }
 
 impl Given {
-    /// With the `figures` of the mod's object, in its table's order, and the `forms` its game ships of it.
+    /// With the `figures` of the mod's object, in its table's order, and the `forms` its game ships of it: every other name a
+    /// condition compares `Figure` with is told, so all of them where the object has none.
     pub fn figured(self, figures: Vec<String>, forms: Vec<FormNames>) -> Given {
-        Given { figures, forms, ..self }
+        Given { figures: Some(figures), forms, ..self }
     }
 
     /// With `identity` what the export says of the option `key`, whatever its case, unless it is told already.
@@ -52,12 +53,12 @@ impl Given {
     }
 
     pub(crate) fn tells_figures(&self) -> bool {
-        !self.figures.is_empty() || !self.forms.is_empty()
+        self.figures.is_some()
     }
 
     pub(crate) fn told(&self, words: &mut Choices) {
-        if !self.figures.is_empty() {
-            words.figures(self.figures.iter().map(String::as_str));
+        if let Some(figures) = self.figures.as_ref().filter(|figures| !figures.is_empty()) {
+            words.figures(figures.iter().map(String::as_str));
         }
         if !self.forms.is_empty() {
             words.forms(self.forms.iter().cloned());

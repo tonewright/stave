@@ -28,15 +28,6 @@ impl Default for Binding {
     }
 }
 
-/// A `key` or `back` as a description writes `chords`: one as a text, several as a list.
-pub fn chords(chords: &[Key]) -> String {
-    let said: Vec<String> = chords.iter().map(|chord| stave_doc::quote(&xxmi_key::printed(chord))).collect();
-    match said.as_slice() {
-        [one] => one.clone(),
-        all => format!("[{}]", all.join(", ")),
-    }
-}
-
 impl Controls {
     pub(crate) fn bound(&mut self, intent: &Intent<'_>, binding: &mut Binding, at: Id) {
         match intent.key(at) {

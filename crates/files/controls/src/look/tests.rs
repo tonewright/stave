@@ -55,7 +55,7 @@ fn a_look_s_steps_are_its_whole_answer_and_what_is_no_step_is_told() {
 }
 
 #[test]
-fn a_look_that_wears_a_switch_left_out_says_so() {
+fn a_look_that_wears_a_switch_nothing_moves_says_so() {
     let read = read("[option.cape]\nchoices = [1, \"Long\"]\n[look.A]\nCape = 1\n");
-    assert_eq!(read.faults.iter().map(|fault| fault.wrong.clone()).collect::<Vec<_>>(), [Wrong::Mixed, Wrong::LeftOut(String::from("Cape"))]);
+    assert_eq!(read.faults.iter().map(|fault| fault.wrong.clone()).collect::<Vec<_>>(), [Wrong::Mixed, Wrong::Stuck(String::from("Cape"))]);
 }

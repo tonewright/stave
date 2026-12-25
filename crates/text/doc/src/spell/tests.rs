@@ -30,3 +30,15 @@ fn a_name_reads_back_from_either_spelling_of_a_key_and_one_of_backslashes_stays_
     }
     assert_eq!(super::key_of(r"\chixia\master"), r"'\chixia\master'");
 }
+
+#[test]
+fn a_key_of_one_text_or_a_list_reads_back_as_the_texts_it_was_written_of() {
+    let spelled = |texts: &[&str]| crate::quoted(texts);
+    assert_eq!((spelled(&["a \"b\""]), spelled(&["Up", "Ctrl+F6"]), spelled(&[])), (String::from(r#""a \"b\"""#), String::from(r#"["Up", "Ctrl+F6"]"#), String::from("[]")));
+    for texts in [&["a \"b\""][..], &["Up", "Ctrl+F6"], &[]] {
+        let text = format!("key = {}\n", spelled(texts));
+        let doc = crate::Document::parse(&text);
+        let tree = crate::Tree::of(&doc);
+        assert_eq!(tree.texts(tree.get(tree.root(), "key").unwrap()), texts);
+    }
+}

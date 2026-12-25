@@ -37,7 +37,7 @@ pub use edit::Edits;
 pub use escape::unescaped;
 pub use header::{Header, Segments};
 pub use out::{entry, table, Line, Out};
-pub use spell::{escaped, float, key_into, key_of, line_end, literal, quote, quote_into, toml_key};
+pub use spell::{escaped, float, key_into, key_of, line_end, literal, quote, quote_into, quoted, toml_key};
 pub use uncommented::{said, uncommented, Said};
 pub use tree::{Children, Fault, FaultKind, Id, Made, Place, Shape, Tree};
 pub use value::Value;

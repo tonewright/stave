@@ -57,19 +57,24 @@ fn what_a_slider_cannot_take_is_told_and_moves_nothing() {
     assert_eq!(wrong("range = [0, 1, 2]"), [Wrong::NoRange]);
     assert_eq!(wrong("range = [0, inf]"), [Wrong::NoRange]);
     assert_eq!(wrong("range = 3"), [Wrong::NoRange]);
-    assert_eq!(wrong("rate = nan\nstops = [1, inf]"), [Wrong::NotNumber, Wrong::NotNumber]);
+    assert_eq!(wrong("rate = nan\nstops = [inf]"), [Wrong::NotNumber, Wrong::NotNumber]);
+    assert_eq!(read("[slider.a]\nstops = [0, \"half\", 1]\n").sliders[0].stops, [0.0, 1.0]);
     assert_eq!(wrong("drives = [{ pull = [\"Sock\", 3] }]"), [Wrong::NotText]);
     assert_eq!(wrong("default = \"big\""), [Wrong::NotNumber]);
     assert_eq!(wrong("key = [\"F6\", \"F7\"]"), [Wrong::SecondKey]);
     assert_eq!(wrong("drives = [{ pull = [] }, { mesh_scale = false }, 3]"), [Wrong::NoDrive, Wrong::NoDrive, Wrong::NoDrive]);
-    assert_eq!(wrong("drives = [{ pull = \"Sock\", side = \"up\" }]"), [Wrong::NotAmong(SIDES)]);
-    assert_eq!(wrong("drives = [{ pull = \"Sock\", from = \"wrist\" }]"), [Wrong::NotAmong(ENDS)]);
+    assert_eq!(wrong("drives = [{ pull = \"Sock\", side = \"up\" }]"), [Wrong::NotAmong { said: String::from("up"), words: SIDES }]);
+    assert_eq!(wrong("drives = [{ pull = \"Sock\", from = \"wrist\" }]"), [Wrong::NotAmong { said: String::from("wrist"), words: ENDS }]);
 }
 
 #[test]
 fn a_slider_drives_each_thing_once_in_one_order_and_reads_no_key_beside_it() {
-    let read = read("[slider.\"@a\"]\n[slider.b]\ndrives = [{ mesh_scale = true, pull = \"Sock\" }, { shapekey = \"B\", side = \"left\" }, { mesh_scale = true }]\n");
+    let text = "[slider.\"@a\"]\n[slider.b]\ndrives = [{ mesh_scale = true, pull = \"Sock\" }, { shapekey = \"B\", side = \"left\" }, { mesh_scale = true }]\n";
+    let read = read(text);
     assert_eq!(read.sliders.len(), 1);
     assert_eq!(read.sliders[0].drives, [Drive::ShapeKey("B".into()), Drive::MeshScale]);
+    let intent = Intent::read(text);
+    let first = intent.tree.path(intent.tree.root(), &["slider", "b", "drives"]).and_then(|all| intent.tree.children(all).next());
+    assert_eq!(first.and_then(|at| Drive::read(&intent, at)), Some(Drive::MeshScale));
     assert_eq!(read.faults.iter().map(|fault| fault.wrong.clone()).collect::<Vec<_>>(), [Wrong::OwnName(String::from("@a")), Wrong::Unread, Wrong::Unread]);
 }

@@ -41,16 +41,21 @@ fn a_choice_stands_for_its_export_s_value_else_its_number_else_its_place() {
 }
 
 #[test]
-fn choices_that_stand_for_nothing_leave_the_switch_out_and_are_told() {
-    let mixed = read("[option.hair]\nchoices = [1, \"Long\"]\n");
-    assert!(mixed.switches.is_empty());
-    assert_eq!(wrongs(&mixed), [&Wrong::Mixed]);
+fn a_switch_whose_choices_stand_for_nothing_is_told_once_and_stands_at_its_default_for_every_condition() {
+    let mixed = read("[option.hair]\nchoices = [0, \"Long\", 1]\ndefault = \"Long\"\nkey = \"F6\"\nnames = 3\nalso = [{ variable = \"b\", values = [5, 6] }]\n[option.hat]\nwhen = \"hair is Long or b is 6\"\n[option.wig]\nchoices = []\n");
+    assert_eq!((mixed.switches.len(), wrongs(&mixed)), (1, vec![&Wrong::Mixed, &Wrong::NoChoices]));
+    let [hair, _] = mixed.stuck.as_slice() else { panic!("{:?}", mixed.stuck) };
+    assert_eq!((hair.values().collect::<Vec<_>>(), hair.default), (vec![0, 2, 1], 2));
+    let when = mixed.switches[0].when.as_ref().unwrap();
+    assert!(when.holds(&[(String::from("hair"), 2)].into()) && !when.holds(&[(String::from("hair"), 1)].into()));
     assert_eq!(wrongs(&read("[option.hair]\nchoices = []\n")), [&Wrong::NoChoices]);
     assert_eq!(wrongs(&read("[option.\"@opacity\"]\n")), [&Wrong::OwnName(String::from("@opacity"))]);
-    let lacking = exported("[option.hair]\nchoices = [\"Short\", \"Long\"]\n", "[option.hair]\nvalues = { Short = 0 }\n");
+    let lacking = exported("[option.hair]\nchoices = [\"Short\", \"Long\"]\n", "[option.hair]\nvalues = { Short = 3 }\n");
     assert_eq!(wrongs(&lacking), [&Wrong::Unexported(String::from("Long"))]);
+    assert_eq!((lacking.stuck[0].default, lacking.stuck[0].choice("Long").map(|one| one.value)), (3, Some(0)));
     assert_eq!(wrongs(&exported("[option.hat]\n", "[option.hat]\nvalues = { up = 1 }\n")), [&Wrong::NotOnOff(String::from("`up`"))]);
-    assert_eq!(wrongs(&read("[option.hair]\nchoices = \"Short\"\n")), [&Wrong::NotList]);
+    let unlisted = read("[option.hair]\nchoices = \"Short\"\n");
+    assert_eq!((wrongs(&unlisted), unlisted.stuck[0].choice("Short").map(|one| one.value)), (vec![&Wrong::NotList], Some(0)));
     assert_eq!(wrongs(&read("[option.hair]\nchoices = [\"Short\", true]\n")), [&Wrong::NoName]);
 }
 
@@ -67,18 +72,17 @@ fn a_switch_rests_at_its_default_whether_or_not_a_press_reaches_it() {
 fn what_moves_a_switch_is_its_kind_or_whether_a_key_does() {
     let kind = |rest: &str| read(&format!("[option.hat]\n{rest}\n")).switches[0].kind;
     assert_eq!([kind("key = \"F6\""), kind(""), kind("back = \"F6\""), kind("kind = \"detected\"\nkey = \"F6\"")], [Kind::Cycle, Kind::Menu, Kind::Menu, Kind::Detected]);
-    assert_eq!(wrongs(&read("[option.hat]\nkind = \"slide\"\n"))[0].to_string(), "it is not one of cycle, toggle, menu, detected");
+    assert_eq!(wrongs(&read("[option.hat]\nkind = \"slide\"\n"))[0].to_string(), "`slide` is none of `cycle`, `toggle`, `menu`, `detected`");
 }
 
 #[test]
 fn a_switch_s_keys_steps_and_riders_are_read_and_what_is_none_is_told() {
     let read = read("[option.hat]\nkey = [\"Ctrl+F6\", \"Banana\", 3]\nback = \"up\"\nwrap = false\nsmart = 1\ndrawn = [\"Cape\"]\nalso = [{ variable = \"$b\", values = [1, 2], default = 2 }, { variable = \"$c\" }]\nfollows = [\"Other\"]\ndoes = [\"hides\", \"sings\"]\n");
     let hat = &read.switches[0];
-    assert_eq!(crate::chords(&hat.binding.forward), "\"Ctrl+F6\"");
-    assert_eq!(crate::chords(&[hat.binding.back[0], hat.binding.forward[0]]), "[\"Up\", \"Ctrl+F6\"]");
+    assert_eq!(xxmi_key::printed(&hat.binding.forward[0]), "Ctrl+F6");
     assert_eq!((hat.binding.wrap, hat.binding.smart, &hat.binding.drawn, &hat.follows, &hat.does), (false, true, &vec![String::from("Cape")], &vec![String::from("Other")], &vec![String::from("hides")]));
-    assert_eq!(hat.also, [Rider { variable: String::from("$b"), values: vec![1, 2], default: 2 }]);
-    assert_eq!(wrongs(&read), [&Wrong::NoKey(String::from("Banana")), &Wrong::NoKey(String::from("3")), &Wrong::NotBoolean, &Wrong::Lacks("values"), &Wrong::NotAmong(&["drives", "hides"])]);
+    assert_eq!(hat.also, [Rider { variable: String::from("$b"), values: vec![1, 2], default: 2 }, Rider { variable: String::from("$c"), values: vec![0], default: 0 }]);
+    assert_eq!(wrongs(&read), [&Wrong::NoKey(String::from("Banana")), &Wrong::NoKey(String::from("3")), &Wrong::NotBoolean, &Wrong::Lacks("values"), &Wrong::NotAmong { said: String::from("sings"), words: &["drives", "hides"] }]);
 }
 
 #[test]
@@ -118,12 +122,12 @@ fn a_name_that_is_no_text_or_no_table_is_told_where_it_stands() {
 }
 
 #[test]
-fn a_rider_steps_with_its_switch_and_one_with_a_place_missing_is_left_out() {
-    let read = read("[option.hair]\nchoices = [0, 1, 2]\nalso = [{ variable = \"b\", values = [5, 6] }, { variable = \"@c\", values = [1] }, { variable = \"d\", values = [1, \"a\"] }, { variable = \"e\", values = [1], defualt = 3 }, 4]\n");
+fn a_rider_steps_with_its_switch_and_one_with_a_place_missing_stays_at_its_default() {
+    let read = read("[option.hair]\nchoices = [0, 1, 2]\nalso = [{ variable = \"b\", values = [5, 6] }, { variable = \"@c\", values = [1] }, { variable = \"d\", values = [1, \"a\"], default = 4 }, { variable = \"e\", values = [1], defualt = 3 }, 4]\n");
     let hair = &read.switches[0];
     let values: Vec<i32> = hair.values().collect();
     let stepped = hair.stepped(&values);
-    assert_eq!((stepped.variable, stepped.values, stepped.also), ("hair", &[0, 1, 2][..], vec![("b", &[5, 6][..]), ("e", &[1][..])]));
+    assert_eq!((stepped.variable, stepped.values, stepped.also), ("hair", &[0, 1, 2][..], vec![("b", &[5, 6][..]), ("d", &[4][..]), ("e", &[1][..])]));
     assert_eq!(read.words.values("hair"), Some(&[0, 1, 2][..]));
     assert_eq!(wrongs(&read), [&Wrong::OwnName(String::from("@c")), &Wrong::NotNumber, &Wrong::Unread, &Wrong::NotTable]);
 }
@@ -138,6 +142,8 @@ fn a_condition_names_a_switch_by_its_key_and_a_figure_the_caller_gives() {
     let hat = read.switches[0].when.as_ref().unwrap();
     assert_eq!((hat.variables(), spell(hat, &read.words).as_deref()), (vec!["$swap", "@figure"], Some("hair is Long and Figure is Ice")));
     assert_eq!(wrongs(&read), [&Wrong::Figure, &Wrong::NoFigure(String::from("Nonsense")), &Wrong::NegatedFigure]);
+    let unknown = |given: Given| Controls::read(&Intent::read("[option.hat]\nwhen = \"Figure is Ice\"\n"), &given).faults.len();
+    assert_eq!((unknown(Given::default()), unknown(Given::default().figured(Vec::new(), Vec::new()))), (0, 1));
 }
 
 #[test]

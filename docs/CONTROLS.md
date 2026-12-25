@@ -1,6 +1,6 @@
 # Controls
 
-**Status:** built, 2026-12-24. What a player changes in a mod, as its description states it: switches, sliders and looks, the values behind a choice's name, and what is told when one does not read.
+**Status:** built, 2026-12-25. What a player changes in a mod, as its description states it: switches, sliders and looks, the values behind a choice's name, and what is told when one does not read.
 
 `stave-controls` reads them all at once (`Controls::read`), as a switch's `when` may name any other. It says what is
 stated. What a press then does to a running mod, and what a choice draws, is its host's.
@@ -10,7 +10,7 @@ stated. What a press then does to a running mod, and what a choice draws, is its
 | Given | Without it |
 | :--- | :--- |
 | the mod's export, which holds each switch's variable and the value of each named choice | a key is its own variable, and a choice stands for what the next section says |
-| the figures of the mod's object, and the forms its game ships | a condition's `Figure` reads as a record's does ([CONDITIONS](CONDITIONS.md#figure)) |
+| the figures of the mod's object, and the forms its game ships; none of either says the object has none | a condition's `Figure` reads as a record's does, and no name of it is told ([CONDITIONS](CONDITIONS.md#figure)) |
 
 ## A switch's choices
 
@@ -18,15 +18,17 @@ stated. What a press then does to a running mod, and what a choice draws, is its
 2. Named choices stand for the values the export gives them; with none given, for their places from 0, but `on` for 1 and
    `off` for 0 where those are the two.
 3. A switch that states no choices is one of `on` and `off`.
-4. Numbers and names do not mix. Such a switch, one of no choices, and one an export gives no value for a choice, is left
-   out for the first of these told of it, and nothing else of its table is read.
+4. Numbers and names do not mix. Such a switch, one of no choices, and one an export gives no value for a choice, is
+   `stuck`: the first of these is told of it, and nothing else of its table is. Its choices stand for their numbers and
+   the export's values, and any other for a value none of them has, so a condition that names it reads. A host holds it
+   at its `default`: no press, screen or saved value moves it, and the rest of the mod draws as it says there.
 5. `default` is a choice or any number, as a mod may start where no press returns. Unstated, it is `on` for a switch that
    states no choices, else the first choice.
 
 The rest of its keys: `kind` is what moves it in the mod, and where none is stated a switch with a `key` cycles and any
 other is the mod's menu's. `names` calls a named choice by its name alone, and one of numbers, or of `on` and `off`, by its
 number too. `also` are the variables the same press moves, a shorter list holding its last value; as a value stands for its
-place, a rider with one that does not read is left out.
+place, a rider with one that does not read stays at its `default`, where a condition that names it reads.
 
 ## Keys
 
@@ -48,14 +50,17 @@ hold alone.
 ## What is told
 
 1. **Whatever a control states that is not read as written is a `Fault`**: its place in the text and what is wrong. The
-   rest of the control reads on without it.
+   rest of the control reads on without it, and what means nothing in part is left out whole: a pull of pieces with a
+   `side`, a `from` or a piece that does not read, a `range`, a switch, rider or slider named with an `@`.
 2. **What reads and was likely not meant is one too**: a figure the object lacks, a condition that holds at the figures it
-   is not, a switch called `Figure`.
+   is not, a switch called `Figure`, a look's choice beside its `steps`. `Wrong::is_read` tells the two kinds apart.
 3. **A key its block does not take, and a block that is no table, is in `Intent::unread`**, as for every other block, so a
    host shows both lists.
 4. A condition that does not read leaves its `when` as if unstated, so a host that would sooner draw nothing than press
    where it should not looks at the faults first.
-5. Three things need more than the description, and are a host's to tell: a picture that is not in the mod, two controls
+5. **A host that writes a description again from what it read** loses what did not read. One with a fault that is not of the
+   second kind is changed in place, or left.
+6. Three things need more than the description, and are a host's to tell: a picture that is not in the mod, two controls
    on one key, and a loadout naming a choice that is gone.
 
 ## What holds it

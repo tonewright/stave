@@ -31,7 +31,7 @@ use stave_doc::Id;
 use stave_intent::Intent;
 use tacet::Condition;
 
-pub use binding::{chords, Binding};
+pub use binding::Binding;
 pub use fault::{Fault, Wrong};
 pub use given::{Given, Identity};
 pub use look::{Look, Piece, Step};
@@ -42,6 +42,9 @@ pub use switch::{Choice, Kind, Rider, Switch};
 #[derive(Debug, Clone, Default)]
 pub struct Controls {
     pub switches: Vec<Switch>,
+    /// The switches whose choices stand for no values, each told of: a condition that names one reads, and its `when` is not
+    /// read. A host holds one at its `default`, where no press, screen or saved value moves it.
+    pub stuck: Vec<Switch>,
     pub sliders: Vec<Slider>,
     pub looks: Vec<Look>,
     /// The words the description's conditions are written in: its switches and their choices, and the figures given.
@@ -62,9 +65,8 @@ impl Controls {
         for option in &intent.options {
             out.switch(intent, option, given);
         }
-        for at in 0..out.switches.len() {
-            let riders: Vec<(String, Vec<i32>)> = out.switches[at].also.iter().map(|rider| (rider.variable.clone(), rider.values.clone())).collect();
-            riders.into_iter().for_each(|(variable, values)| out.words.steps(&variable, values));
+        for rider in out.switches.iter().chain(&out.stuck).flat_map(|switch| &switch.also) {
+            out.words.steps(&rider.variable, rider.values.iter().copied());
         }
         given.told(&mut out.words);
         for &at in &intent.named {

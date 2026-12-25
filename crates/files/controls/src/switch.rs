@@ -36,7 +36,7 @@ pub struct Switch {
     /// `when`: where a press of it is taken; none for everywhere.
     pub when: Option<Condition>,
     pub binding: Binding,
-    /// `also`: the variables the same press moves beside its own.
+    /// `also`: the variables the same press moves beside its own; one whose `values` do not read stays at its default.
     pub also: Vec<Rider>,
     /// `follows`: the folders of other mods that move it too.
     pub follows: Vec<String>,
@@ -101,10 +101,28 @@ impl Switch {
         self.choices.iter().map(|choice| choice.value)
     }
 
+    /// Whether each of its choices has a name of its own, so is neither a number nor `on` and `off`.
+    pub fn is_called(&self) -> bool {
+        self.on.is_none() && !self.is_numbered()
+    }
+
+    fn is_numbered(&self) -> bool {
+        self.choices.iter().all(|choice| number(&choice.spelled).is_some())
+    }
+
     /// The choice a description spells `said`, by its name or its number.
     pub fn choice(&self, said: &str) -> Option<&Choice> {
         let value = choice_value(said, self.choices.iter().map(|choice| (choice.spelled.as_str(), choice.value)))?;
         self.choices.iter().find(|choice| choice.value == value)
+    }
+
+    /// The value of the choice each key of `names` is for: a choice as it is spelled, or by its number where it
+    /// [has no name of its own](Self::is_called). Asked of all the keys at once, as the choices are gone through once.
+    pub fn named(&self) -> impl Fn(&str) -> Option<i32> + '_ {
+        let numbered = !self.is_called();
+        let spelled: BTreeMap<&str, i32> = self.choices.iter().rev().map(|choice| (choice.spelled.as_str(), choice.value)).collect();
+        let values: BTreeSet<i32> = self.values().filter(|_| numbered).collect();
+        move |key| spelled.get(key).copied().or_else(|| number(key).filter(|value| values.contains(value)))
     }
 
     /// It as a [`stave_condition::Space`] reads it, `values` holding [`Self::values`].
@@ -125,20 +143,15 @@ impl Controls {
         if is_reserved(&key) {
             self.fault(option.table, Wrong::Figure);
         }
-        let choices = match valued(intent, option.choices, identity) {
-            Ok(choices) => choices,
-            Err((at, wrong)) => return self.fault(at.unwrap_or(option.table), wrong),
-        };
-        let numbered = choices.iter().all(|choice| number(&choice.spelled).is_some());
+        let read = valued(intent, option.choices, identity);
+        let stuck = read.is_err();
+        let choices = read.unwrap_or_else(|(at, wrong)| {
+            self.fault(at.unwrap_or(option.table), wrong);
+            placed(intent, option.choices, identity)
+        });
+        let told = self.faults.len();
         let on = choices.iter().find(|choice| option.choices.is_none() && choice.spelled == "on").map(|choice| choice.value);
-        let Some(first) = choices.first().map(|choice| choice.value) else {
-            return self.fault(option.table, Wrong::NoChoices);
-        };
-        self.words.alias(&key, &variable);
-        match numbered {
-            true => self.words.steps(&variable, choices.iter().map(|choice| choice.value)),
-            false => self.words.insert(&variable, choices.iter().map(|choice| (choice.spelled.clone(), choice.value)).collect()),
-        }
+        let first = choices.first().map_or(0, |choice| choice.value);
         let mut out = Switch {
             table: option.table,
             key,
@@ -154,6 +167,11 @@ impl Controls {
             follows: Vec::new(),
             does: Vec::new(),
         };
+        self.words.alias(&out.key, &out.variable);
+        match out.is_numbered() {
+            true => self.words.steps(&out.variable, out.values()),
+            false => self.words.insert(&out.variable, out.choices.iter().map(|choice| (choice.spelled.clone(), choice.value)).collect()),
+        }
         if let Some(at) = option.default {
             let said = said(intent, at);
             match choice_value(&said, out.choices.iter().map(|choice| (choice.spelled.as_str(), choice.value))) {
@@ -161,21 +179,16 @@ impl Controls {
                 None => self.fault(at, Wrong::NoChoice { switch: out.key.clone(), said }),
             }
         }
-        let mut spelled = Spelled::default();
-        for choice in &out.choices {
-            spelled.0.entry(choice.spelled.clone()).or_insert(choice.value);
-        }
-        let values: BTreeSet<i32> = out.values().collect();
         let mut kind = None;
         for &at in &option.stated {
             match intent.key(at) {
                 "name" => out.name = self.wording(intent, at),
-                "names" => self.names(intent, &mut out, at, |key| spelled.named(key).or_else(|| number(key).filter(|value| (numbered || on.is_some()) && values.contains(value)))),
+                "names" => self.names(intent, &mut out, at),
                 "also" => out.also = self.list(intent, at).unwrap_or_default().into_iter().filter_map(|one| self.rider(intent, one)).collect(),
                 "kind" => {
                     kind = intent.string(at).and_then(|word| Kind::of_word(&word));
                     if kind.is_none() {
-                        self.fault(at, Wrong::NotAmong(Kind::WORDS));
+                        self.fault(at, Wrong::NotAmong { said: said(intent, at), words: Kind::WORDS });
                     }
                 }
                 "follows" => out.follows = self.texts(intent, at),
@@ -184,7 +197,11 @@ impl Controls {
             }
         }
         out.kind = kind.unwrap_or(if out.binding.forward.is_empty() { Kind::Menu } else { Kind::Cycle });
-        self.shown(intent, &mut out, option, |key| number(key).filter(|value| values.contains(value)).or_else(|| spelled.named(key)));
+        self.shown(intent, &mut out, option);
+        if stuck {
+            self.faults.truncate(told);
+            return self.stuck.push(out);
+        }
         self.by_key.insert(out.key.to_ascii_lowercase(), Some(self.switches.len()));
         self.switches.push(out);
     }
@@ -195,31 +212,35 @@ impl Controls {
         for one in self.list(intent, at).unwrap_or_default() {
             match intent.string(one).filter(|word| DOES.contains(&word.as_ref())) {
                 Some(word) => out.push(word.into_owned()),
-                None => self.fault(one, Wrong::NotAmong(DOES)),
+                None => self.fault(one, Wrong::NotAmong { said: said(intent, one), words: DOES }),
             }
         }
         out
     }
 
-    fn names(&mut self, intent: &Intent<'_>, switch: &mut Switch, at: Id, of: impl Fn(&str) -> Option<i32>) {
+    fn names(&mut self, intent: &Intent<'_>, switch: &mut Switch, at: Id) {
         if !intent.tree.is_table(at) {
             return self.fault(at, Wrong::NotTable);
         }
         let mut said: BTreeMap<i32, Wording> = BTreeMap::new();
+        let named = switch.named();
         for (key, one) in intent.tree.entries(at) {
-            match of(key) {
+            match named(key) {
                 Some(value) => first(&mut said, value, self.wording(intent, one)),
                 None => self.fault(one, Wrong::NoChoice { switch: switch.key.clone(), said: key.to_string() }),
             }
         }
+        drop(named);
         switch.choices.iter_mut().for_each(|choice| choice.name = said.get(&choice.value).cloned().unwrap_or_default());
     }
 
-    fn shown(&mut self, intent: &Intent<'_>, switch: &mut Switch, option: &Opt, of: impl Fn(&str) -> Option<i32>) {
+    fn shown(&mut self, intent: &Intent<'_>, switch: &mut Switch, option: &Opt) {
         let (mut pictures, mut hints): (BTreeMap<i32, String>, BTreeMap<i32, Wording>) = Default::default();
+        let spelled: BTreeMap<&str, i32> = switch.choices.iter().rev().map(|choice| (choice.spelled.as_str(), choice.value)).collect();
+        let values: BTreeSet<i32> = switch.values().collect();
         for content in &option.content {
             let key = intent.key(content.table);
-            let Some(value) = of(key) else {
+            let Some(value) = number(key).filter(|value| values.contains(value)).or_else(|| spelled.get(key).copied()) else {
                 self.fault(content.table, Wrong::NoChoice { switch: switch.key.clone(), said: key.to_string() });
                 continue;
             };
@@ -239,8 +260,8 @@ impl Controls {
     fn rider(&mut self, intent: &Intent<'_>, at: Id) -> Option<Rider> {
         let tree = &intent.tree;
         self.table(intent, at, &["variable", "values", "default"])?;
-        let (Some(variable), Some(values)) = (tree.get(at, "variable"), tree.get(at, "values")) else {
-            self.fault(at, Wrong::Lacks(if tree.get(at, "variable").is_none() { "variable" } else { "values" }));
+        let Some(variable) = tree.get(at, "variable") else {
+            self.fault(at, Wrong::Lacks("variable"));
             return None;
         };
         let name = self.text(intent, variable)?;
@@ -248,22 +269,18 @@ impl Controls {
             self.fault(variable, Wrong::OwnName(name));
             return None;
         }
-        let stepped = self.every(intent, values, |out, one| out.whole(intent, one))?;
-        if stepped.is_empty() {
-            self.fault(values, Wrong::NoChoices);
-            return None;
-        }
         let default = tree.get(at, "default").and_then(|at| self.whole(intent, at)).unwrap_or(0);
-        Some(Rider { variable: name, values: stepped, default })
-    }
-}
-
-#[derive(Default)]
-struct Spelled(BTreeMap<String, i32>);
-
-impl Spelled {
-    fn named(&self, key: &str) -> Option<i32> {
-        self.0.get(key).copied()
+        let stepped = match tree.get(at, "values") {
+            Some(values) => self.every(intent, values, |out, one| out.whole(intent, one)).filter(|stepped| !stepped.is_empty() || {
+                self.fault(values, Wrong::NoChoices);
+                false
+            }),
+            None => {
+                self.fault(at, Wrong::Lacks("values"));
+                None
+            }
+        };
+        Some(Rider { variable: name, values: stepped.unwrap_or_else(|| vec![default]), default })
     }
 }
 
@@ -289,6 +306,9 @@ fn valued(intent: &Intent<'_>, listed: Option<Id>, identity: Option<&Identity>) 
     };
     if intent.tree.shape(listed) != Shape::Array {
         return Err((Some(listed), Wrong::NotList));
+    }
+    if intent.tree.is_empty(listed) {
+        return Err((Some(listed), Wrong::NoChoices));
     }
     let mut numbers: Vec<i32> = Vec::new();
     let mut names: Vec<(Id, String)> = Vec::new();
@@ -320,6 +340,22 @@ fn valued(intent: &Intent<'_>, listed: Option<Id>, identity: Option<&Identity>) 
         one(name, value)
     };
     Ok(names.into_iter().zip(0..).map(placed).collect())
+}
+
+fn placed(intent: &Intent<'_>, listed: Option<Id>, identity: Option<&Identity>) -> Vec<Choice> {
+    let spelled: Vec<String> = match listed {
+        None => ON_OFF.iter().map(|(name, _)| name.to_string()).collect(),
+        Some(one) if intent.tree.shape(one) != Shape::Array => vec![said(intent, one)],
+        Some(all) => intent.tree.children(all).map(|one| said(intent, one)).collect(),
+    };
+    let on_off = ON_OFF.iter().filter(|_| listed.is_none()).copied();
+    let exported = identity.into_iter().flat_map(|identity| &identity.values).map(|(name, value)| (name.as_str(), *value));
+    let known: Vec<(&str, i32)> = exported.chain(on_off).collect();
+    let stands = |name: &str| known.iter().find(|(held, _)| *held == name).map(|(_, value)| *value).or_else(|| number(name));
+    let taken: BTreeSet<i32> = known.iter().map(|(_, value)| *value).chain(spelled.iter().filter_map(|name| stands(name))).collect();
+    let mut free = (0..).filter(|value| !taken.contains(value));
+    let one = |spelled: String| Choice { value: stands(&spelled).or_else(|| free.next()).unwrap_or_default(), spelled, name: Wording::default(), picture: None, hint: Wording::default() };
+    spelled.into_iter().map(one).collect()
 }
 
 #[cfg(test)]

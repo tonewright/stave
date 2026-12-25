@@ -14,6 +14,14 @@ pub fn quote(s: &str) -> String {
     out
 }
 
+/// `texts` as a key that takes one text or a list of them writes them: one [quoted](quote), more or none as a list.
+pub fn quoted<S: AsRef<str>>(texts: &[S]) -> String {
+    match texts {
+        [one] => quote(one.as_ref()),
+        all => format!("[{}]", all.iter().map(|one| quote(one.as_ref())).collect::<Vec<_>>().join(", ")),
+    }
+}
+
 /// [`quote`] written onto the end of `out`.
 pub fn quote_into(out: &mut String, s: &str) {
     out.push('"');

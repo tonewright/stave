@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use stave_condition::words::is_own_name;
-use stave_doc::{key_of, quote, Id, Out};
+use stave_doc::{key_of, quote, quoted, Id, Out};
 use stave_intent::Intent;
 use stave_wording::Wording;
 use xxmi_key::Key;
@@ -109,14 +109,18 @@ impl Slider {
 }
 
 impl Drive {
+    /// The one stated at `at`, one of a slider's `drives`; none where it is none a slider has.
+    pub fn read(intent: &Intent<'_>, at: Id) -> Option<Drive> {
+        Controls::default().drive(intent, at)
+    }
+
     /// It as one of a slider's `drives` is written.
     pub fn spelled(&self) -> String {
         match self {
             Drive::ShapeKey(name) => format!("{{ shapekey = {} }}", quote(name)),
             Drive::MeshScale => String::from("{ mesh_scale = true }"),
             Drive::Pull(pull) => {
-                let pieces: Vec<String> = pull.pieces.iter().map(|name| quote(name)).collect();
-                let pieces = if let [one] = pieces.as_slice() { one.clone() } else { format!("[{}]", pieces.join(", ")) };
+                let pieces = quoted(&pull.pieces);
                 let side = pull.side.map(|side| format!(", side = {}", quote(side.word()))).unwrap_or_default();
                 let from = if pull.from_end { format!(", from = {}", quote(ENDS[0])) } else { String::new() };
                 format!("{{ pull = {pieces}{side}{from} }}")
@@ -137,7 +141,7 @@ impl Controls {
             match key {
                 "range" => out.range = self.range(intent, at),
                 "default" => default = self.number(intent, at),
-                "stops" => out.stops = self.every(intent, at, |out, one| out.number(intent, one)).unwrap_or_default(),
+                "stops" => out.stops = self.list(intent, at).unwrap_or_default().into_iter().filter_map(|one| self.number(intent, one)).collect(),
                 "drives" => out.drives = self.drives(intent, at),
                 "key" => out.key = self.one_chord(intent, at),
                 "back" => out.back = self.one_chord(intent, at),
@@ -198,7 +202,7 @@ impl Controls {
         let Some(at) = at else { return Some(None) };
         let said = intent.string(at).and_then(|said| words.iter().find(|word| **word == said).copied());
         if said.is_none() {
-            self.fault(at, Wrong::NotAmong(words));
+            self.fault(at, Wrong::NotAmong { said: crate::shape::said(intent, at), words });
         }
         said.map(Some)
     }

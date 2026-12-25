@@ -236,6 +236,12 @@ impl<'a> Tree<'a> {
         (slot.shape == Shape::String).then(|| parse::string(slot.span.of(self.src))).flatten()
     }
 
+    /// Every text of a key that takes one text or a list of them, in order; what is no text is left out.
+    pub fn texts(&self, id: Id) -> Vec<String> {
+        let one = self.string(id).into_iter();
+        one.chain(self.children(id).filter_map(|at| self.string(at))).map(Cow::into_owned).collect()
+    }
+
     pub fn integer(&self, id: Id) -> Option<i64> {
         let slot = self.slot(id);
         (slot.shape == Shape::Integer).then(|| parse::integer(slot.span.of(self.src))).flatten()
