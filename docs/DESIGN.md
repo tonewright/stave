@@ -40,6 +40,13 @@ independent reference in tests. Stave tolerates some nonstandard input to suppor
 nested keys, limits and patterns without maintaining a second set of validation rules. Syntax
 faults remain available even if a caller skips schema validation.
 
+**Incremental checks.** A text range alone cannot identify everything an edit affects. A new
+option can change the meaning of a condition elsewhere. `Author::recheck` rebuilds controls,
+compares their vocabulary and named definitions, and reuses expression results by decoded text.
+It never reuses a byte offset. Schema checks compare keys, order, shapes and literal values.
+Unchanged valid subtrees can be skipped. Invalid nodes and changed alternatives are checked
+again. Only the current snapshot owns cached results.
+
 **Names.** A text search for a choice can also find a caption or a choice on another switch.
 `Author` indexes typed references on the first lookup. Repeated lookups reuse the index.
 [Renames](CONTROLS.md#editing-a-description) can update a description and its export together.

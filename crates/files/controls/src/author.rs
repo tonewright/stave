@@ -35,7 +35,7 @@ pub struct Author<'t, 'a> {
     given: Given,
     export: Option<(Document<'a>, Tree<'a>)>,
     controls: Controls,
-    findings: std::sync::OnceLock<Vec<Finding>>,
+    findings: std::sync::OnceLock<diagnostics::Checked<'t, 'a>>,
     index: std::sync::OnceLock<references::Index>,
 }
 

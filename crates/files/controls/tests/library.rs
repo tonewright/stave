@@ -141,6 +141,11 @@ fn authoring_is_lossless_for_published_descriptions() {
         let a = Author::read(&it, &Given::default(), export.as_deref());
         let saved = path.parent().is_some_and(|p| p.ends_with(".overtone/base"));
         let findings = a.diagnostics();
+        let shifted = format!("# edit\n{text}");
+        let revised = Intent::read(&shifted);
+        let next = a.recheck(&revised, &Given::default(), export.as_deref());
+        let fresh = Author::read(&revised, &Given::default(), export.as_deref());
+        assert_eq!(next.findings(), fresh.findings(), "{}", path.display());
         for f in findings.into_iter().chain(a.audit()) {
             if f.issue == Issue::UnusedMaterial {
                 unused[usize::from(saved)] += 1;

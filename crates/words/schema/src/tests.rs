@@ -170,3 +170,31 @@ fn strict_validation_checks_required_fields_bounds_and_collection_types() {
     assert!(errors.iter().any(|e| matches!(e.expected, Expected::Type(_)) && tree.text(e.at) == "3"));
     assert!(errors.iter().any(|e| matches!(e.expected, Expected::Alternative("anyOf", _))));
 }
+
+#[test]
+fn rechecking_matches_a_full_validation_after_structural_and_value_edits() {
+    use crate::{Validation, validate};
+    use stave_doc::{Document, Tree};
+    let versions = [
+        "format=98\n[option.x]\nchoices=['A','B']\nA.show=['X']\n[mesh.a]\nscale=1\n",
+        "format=98\n[mesh.a]\nscale=1\n[option.x]\nchoices=['A','B']\nA.show=['X']\n",
+        "format=98\n[option.y]\n[option.x]\nchoices=['A','B']\nA.show=[0]\n[mesh.a]\nscale=1\n",
+        "format=98\n[option.x]\nchoices=[]\nA.show=[0]\n[mesh.a]\nscale=1\n",
+        "format=98\n[option.x]\nchoices=[]\nA.show=[0]\n[mesh.a]\nscale='bad'\n",
+        "format=97\n[option.x]\nchoices=['A',3]\nA.show=[0]\n",
+        "format=98\n[option.x]\nchoices=[1,2]\n[option.x]\nchoices=[0]\n",
+        "format=98\noption={x={choices=['A','B']}}\n",
+        "format=98\n[[rule]]\nwhen='x'\n[[rule]]\nwhen=5\n",
+        "format=98\n[[rule]]\nwhen=5\n[[rule]]\nwhen='x'\n",
+        "[option.x]\nchoices=['A','B']\nA.show=['X']\n",
+    ];
+    let trees: Vec<_> = versions.iter().map(|s| Tree::of(&Document::parse(s))).collect();
+    for a in &trees {
+        let old = Validation::new(a);
+        for b in &trees {
+            let new = old.recheck(b);
+            assert_eq!(new.violations(), validate(b), "{} to {}", a.source(), b.source());
+            assert_eq!(new.recheck(a).violations(), old.violations());
+        }
+    }
+}

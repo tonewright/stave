@@ -14,7 +14,7 @@ mod shapes;
 mod check;
 mod values;
 
-pub use check::{validate, Violation, Expected};
+pub use check::{validate, Expected, Validation, Violation};
 
 pub use values::{correction, DOES, ENDS, KINDS, RIDER, SIDES};
 

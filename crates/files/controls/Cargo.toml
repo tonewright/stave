@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Index decoded expressions without sorting or copying their text.
+fx-hash.workspace = true
 # The language a control's conditions are written in.
 stave-condition.workspace = true
 # The tree a description is read from, and how TOML spells a value.

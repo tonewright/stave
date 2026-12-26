@@ -43,7 +43,13 @@ fn missing_facts_are_unchecked_and_a_supplied_empty_figure_list_is_a_fact() {
     assert_eq!(list.iter().map(|f| &f.issue).collect::<Vec<_>>(), [&Issue::UncheckedValues, &Issue::UncheckedFigure]);
     assert!(list.iter().all(|f| !f.risks_loss()));
     let export = "[option.hair]\nvalues = { Short = 3, Long = 7 }\n";
-    let checked = Author::read(&it, &Given::default().figured(vec![], vec![]), Some(export)).diagnostics();
+    let supplied = Given::default().figured(vec![], vec![]);
+    let checked = Author::read(&it, &supplied, Some(export)).diagnostics();
+    let view = Author::read(&it, &Given::default(), None);
+    assert_eq!(view.findings(), list);
+    let revised = view.recheck(&it, &supplied, Some(export));
+    assert_eq!(revised.findings(), checked);
+    assert_eq!(revised.recheck(&it, &Given::default(), None).findings(), list);
     assert_eq!(checked.len(), 1);
     assert!(matches!(checked[0].issue, Issue::Condition(Wrong::NoFigure(_))));
 }
@@ -290,4 +296,35 @@ fn material_use_follows_both_links_from_description_and_export_roots() {
     assert!(unused(&worn, exported).is_empty());
     let local = "[material.Top]\nlike='own'\nover='neutral'\n[material.own]\n[material.neutral]\n";
     assert_eq!(unused(local, exported), ["neutral"]);
+}
+
+#[test]
+fn rechecking_uses_the_new_spans_vocabulary_names_and_game_facts() {
+    let source = "[option.hat]\n[when]\nready='hat'\n[piece.Blue]\nwhen='ready and hta'\ncut='Figure is Ice'\n";
+    let it = Intent::read(source);
+    let unknown = Given::default();
+    let given = Given::default().figured(vec![], vec![]);
+    let before = Author::read(&it, &unknown, None);
+    let moved = format!("# longer\n{}", source.replace("'ready and hta'", r#""ready and \u0068ta""#));
+    let next = Intent::read(&moved);
+    let fresh = Author::read(&next, &unknown, None);
+    assert_eq!(before.recheck(&next, &unknown, None).findings(), fresh.findings());
+    assert_eq!(before.findings()[0].span.of(source), "hta");
+    let updated = before.recheck(&next, &unknown, None);
+    assert_eq!(updated.findings()[0].span.of(&moved), r"\u0068ta");
+    assert_eq!(updated.findings(), fresh.findings());
+    for (text, facts) in [
+        (source.to_string(), &given),
+        (source.replace("[option.hat]", "[option.hta]"), &unknown),
+        (source.replace("ready='hat'", "other='hat'"), &unknown),
+        (source.replace("ready='hat'", "ready='missing'"), &unknown),
+        (source.replace("hta", "hat"), &unknown),
+        (source.replace("[piece.Blue]", "[piece.Blue]\n[piece.Blue]"), &unknown),
+    ] {
+        let revised = Intent::read(&text);
+        let incremental = updated.recheck(&revised, facts, None);
+        let full = Author::read(&revised, facts, None);
+        assert_eq!(incremental.findings(), full.findings(), "{text}");
+        assert_eq!(incremental.audit(), full.audit(), "{text}");
+    }
 }

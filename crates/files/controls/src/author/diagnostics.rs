@@ -1,12 +1,15 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::borrow::Cow;
+
+use fx_hash::FxMap;
 use stave_doc::{FaultKind, Id, Span};
-use stave_intent::Site;
+use stave_intent::{Intent, Site};
 use stave_schema::correction;
 
 use super::Author;
-use crate::Wrong;
+use crate::{Given, Wrong};
 
 /// What a reader found at one place, without conflating a future word with a misspelling.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,7 +56,49 @@ impl Finding {
     }
 }
 
-impl Author<'_, '_> {
+pub(super) struct Checked<'t, 'a> {
+    schema: stave_schema::Validation<'t, 'a>,
+    conditions: FxMap<Cow<'a, str>, Expression>,
+    findings: Vec<Finding>,
+}
+
+#[derive(Clone)]
+struct Expression {
+    wrongs: Box<[Wrong]>,
+    unchecked: bool,
+}
+
+impl<'t, 'a> Author<'t, 'a> {
+    /// Check a new snapshot, reusing valid subtrees and condition results where their inputs still match.
+    /// A cold view or damaged syntax falls back to fresh checks. Findings refer only to the new source.
+    ///
+    /// ```
+    /// use stave_controls::{Author, Given};
+    /// use stave_intent::Intent;
+    /// let given = Given::default();
+    /// let first = Intent::read("format=98\n[option.hat]\n");
+    /// let view = Author::read(&first, &given, None);
+    /// assert!(view.findings().is_empty());
+    /// let next = Intent::read("format=98\n[option.hat]\nchoicse=[]\n");
+    /// let revised = view.recheck(&next, &given, None);
+    /// assert_eq!(revised.findings()[0].suggestion.as_deref(), Some("choices"));
+    /// ```
+    pub fn recheck<'n, 's>(&self, intent: &'n Intent<'s>, given: &Given, export: Option<&'s str>) -> Author<'n, 's> {
+        let next = Author::read(intent, given, export);
+        let previous = self.findings.get().filter(|_| self.intent.tree.faults().is_empty() && intent.tree.faults().is_empty());
+        next.findings.get_or_init(|| next.check(previous.map(|checked| (self, checked))));
+        next
+    }
+
+    fn same_language(&self, other: &Author<'_, '_>) -> bool {
+        fn definitions<'i>(it: &'i Intent<'_>) -> impl Iterator<Item = (&'i str, &'i str)> {
+            it.named.iter().map(|&at| (it.key(at), it.text(at)))
+        }
+        self.given.tells_figures() == other.given.tells_figures() &&
+            self.controls.words.same_vocabulary(&other.controls.words) &&
+            definitions(self.intent).eq(definitions(other.intent))
+    }
+
     /// Findings in source order. Missing facts leave references unchecked. Suggestions never change the text.
     pub fn diagnostics(&self) -> Vec<Finding> {
         self.findings().to_vec()
@@ -61,10 +106,10 @@ impl Author<'_, '_> {
 
     /// Borrow the findings of this immutable view. Only the first call checks the file.
     pub fn findings(&self) -> &[Finding] {
-        self.findings.get_or_init(|| self.check())
+        &self.findings.get_or_init(|| self.check(None)).findings
     }
 
-    fn check(&self) -> Vec<Finding> {
+    fn check(&self, previous: Option<(&Author<'_, '_>, &Checked<'_, '_>)>) -> Checked<'t, 'a> {
         let it = self.intent;
         let tree = &it.tree;
         let mut out = Vec::new();
@@ -85,6 +130,8 @@ impl Author<'_, '_> {
         for fault in &self.controls.faults {
             out.push(self.problem(fault.at, &fault.wrong, true));
         }
+        let past = previous.filter(|(author, _)| self.same_language(author)).map(|(_, checked)| &checked.conditions);
+        let mut conditions = FxMap::default();
         for (site, at) in it.condition_sites() {
             let Some(text) = it.string(at) else {
                 if site == Site::Other {
@@ -92,12 +139,22 @@ impl Author<'_, '_> {
                 }
                 continue;
             };
-            if site == Site::Other {
-                crate::checked(&text, &self.controls.words, &self.controls.named, &self.given, |wrong| {
-                    out.push(self.problem(at, &wrong, false));
+            let mentions = |s: &str| !self.given.tells_figures() && stave_condition::figure::mentions(s, &self.controls.words);
+            let unchecked = if site == Site::Other {
+                let checked = conditions.entry(text).or_insert_with_key(|text| {
+                    if let Some(found) = past.and_then(|m| m.get(text.as_ref())) {
+                        return found.clone();
+                    }
+                    let mut wrongs = Vec::new();
+                    crate::checked(text, &self.controls.words, &self.controls.named, &self.given, |why| wrongs.push(why));
+                    Expression { wrongs: wrongs.into_boxed_slice(), unchecked: mentions(text) }
                 });
-            }
-            if !self.given.tells_figures() && stave_condition::figure::mentions(&text, &self.controls.words) {
+                out.extend(checked.wrongs.iter().map(|why| self.problem(at, why, false)));
+                checked.unchecked
+            } else {
+                mentions(&text)
+            };
+            if unchecked {
                 out.push(Finding::new(tree.span(at), Issue::UncheckedFigure, None));
             }
         }
@@ -107,7 +164,11 @@ impl Author<'_, '_> {
             }
         }
         let reported: std::collections::BTreeSet<_> = out.iter().map(|f| f.span.from).collect();
-        for fault in stave_schema::validate(tree) {
+        let schema = match previous {
+            Some((_, checked)) => checked.schema.recheck(tree),
+            None => stave_schema::Validation::new(tree),
+        };
+        for fault in schema.violations() {
             use stave_schema::Expected;
             let at = fault.at;
             if at == tree.root() && fault.expected == Expected::Required("format") {
@@ -127,10 +188,10 @@ impl Author<'_, '_> {
                 Expected::Key(s) => s,
                 _ => None,
             };
-            out.push(Finding::new(span, Issue::Schema(fault.expected), suggestion));
+            out.push(Finding::new(span, Issue::Schema(fault.expected.clone()), suggestion));
         }
         out.sort_by_key(|finding| finding.span.from);
-        out
+        Checked { schema, conditions, findings: out }
     }
 
     fn condition_suggestion(&self, at: Id, fault: &stave_condition::Fault) -> Option<&str> {

@@ -38,7 +38,7 @@ OVERTONE_LIBRARY=../my-library cargo test --locked --release --no-fail-fast \
 | `stave-intent` | Descriptions parse without unread keys or syntax faults. |
 | `stave-controls` | Conditions retain their meaning after parsing, spelling and reparsing. |
 | `stave-controls` | Sliders round-trip. The test reports control faults for review. |
-| `stave-controls` | Valid format 98 descriptions expand unchanged. Diagnostic and reference spans are valid source ranges. |
+| `stave-controls` | Valid format 98 descriptions expand unchanged. Spans are valid. Incremental and fresh findings agree after a prefix edit. |
 | `stave-records` | Export, state, import and profile views read successfully and empty edit batches preserve the original bytes. |
 
 ## Interpret failures
@@ -51,6 +51,7 @@ values even when their names match.
 The traversal includes saved import bases under `.overtone/base`. These are historical inputs to a
 merge. Separate them from current descriptions when counting affected mods. A base and the current
 description can both declare the same unused material. An unused declaration is a review candidate.
+The audit follows material dependencies and counts current descriptions and saved bases separately.
 Check the paired export, then run the audit again after any proposed removal.
 
 Logs can contain private paths and identifiers. Keep them local. Reproduce parser defects with

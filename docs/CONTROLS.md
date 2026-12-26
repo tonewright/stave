@@ -115,6 +115,32 @@ paired export. It follows both `like` and `over`. Each declaration it cannot rea
 before deleting anything. Stave never removes declarations automatically.
 `Finding::risks_loss` flags cases where rewriting from the parsed facts could discard information.
 
+### Recheck after an edit
+
+Keep the previous view until the new one has been checked. Pass the current game facts and
+export each time. The new view borrows the new description and export. You can drop the old
+view as soon as `recheck` returns.
+
+```rust
+use stave_controls::{Author, Given};
+use stave_intent::Intent;
+
+let given = Given::default();
+let old = Intent::read("format=98\n[option.hat]\n");
+let view = Author::read(&old, &given, None);
+assert!(view.findings().is_empty());
+
+let text = "format=98\n[option.hat]\nchoicse=[]\n";
+let next = Intent::read(text);
+let updated = view.recheck(&next, &given, None);
+assert_eq!(updated.findings()[0].span.of(text), "choicse");
+```
+
+Stave reads the new text and rebuilds controls. It skips valid, unchanged schema subtrees
+and reuses checks of expressions outside controls when their vocabulary and named conditions
+still match. It computes locations and suggestions against the new text. A cold view or syntax
+errors in either version trigger a full check. Call `audit()` separately for reference checks.
+
 ### Rename a symbol
 
 `rename` supports conditions, named choices, switches, pieces, materials and meshes.

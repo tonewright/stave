@@ -23,7 +23,7 @@ pub struct Choices {
     formerly: Vec<(NameKey, i32)>,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 struct Known {
     declared: Option<String>,
     key: Option<String>,
@@ -33,6 +33,12 @@ struct Known {
 }
 
 impl Choices {
+    /// Whether both vocabularies resolve condition words and variable ranks identically.
+    pub fn same_vocabulary(&self, other: &Self) -> bool {
+        self.options == other.options && self.by_variable == other.by_variable && self.by_key == other.by_key
+            && self.ranks == other.ranks && self.formerly == other.formerly
+    }
+
     /// Choices that only step, with no names: how a record or a message spells a condition over a mod's variables
     /// within what its switches reach.
     pub fn stepping<'a>(steps: impl IntoIterator<Item = (&'a str, &'a [i32])>) -> Self {
