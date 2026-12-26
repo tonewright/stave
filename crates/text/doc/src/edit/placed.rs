@@ -17,11 +17,10 @@ impl Edits<'_, '_> {
         for (table, key) in std::mem::take(&mut self.copies) {
             self.place_copy(table, &key);
         }
-        let pushes = std::mem::take(&mut self.pushes);
-        let arrays: std::collections::BTreeSet<Id> = pushes.iter().map(|(array, ..)| *array).collect();
-        for array in arrays {
-            let items: Vec<(&str, &str)> = pushes.iter().filter(|(of, ..)| *of == array).map(|(_, value, note)| (value.as_str(), note.as_str())).collect();
-            self.place_pushed(array, &items);
+        let mut pushes = std::mem::take(&mut self.pushes);
+        pushes.sort_by_key(|item| item.0);
+        for items in pushes.chunk_by(|a, b| a.0 == b.0) {
+            self.place_pushed(items[0].0, items);
         }
         self.place_opened();
     }
@@ -89,11 +88,11 @@ impl Edits<'_, '_> {
         self.after_node(lines.last().copied().unwrap_or(node), Rank::Table, copy);
     }
 
-    fn place_pushed(&mut self, array: Id, items: &[(&str, &str)]) {
+    fn place_pushed(&mut self, array: Id, items: &[(Id, String, String)]) {
         let (src, nl) = (self.doc.source(), self.nl);
         let span = self.tree.span(array);
         let (open, close) = (span.from as usize, (span.to as usize).saturating_sub(1));
-        let lines = |indent: &str| items.iter().map(|(value, note)| format!("{indent}{value},{note}{nl}")).collect::<String>();
+        let lines = |indent: &str| items.iter().map(|(_, value, note)| format!("{indent}{value},{note}{nl}")).collect::<String>();
         let Some(last) = self.tree.children(array).filter(|item| !self.removed.contains(item)).last() else {
             if !inline::commented(src, span) {
                 self.cuts.retain(|(container, _)| *container != array);
@@ -114,7 +113,7 @@ impl Edits<'_, '_> {
                 }
                 self.splice(Span::new(end + 1, end + 1), Rank::Line, lines(&src[start..from]));
             }
-            _ => self.splice(Span::new(to, to), Rank::Line, items.iter().map(|(value, _)| format!(", {value}")).collect()),
+            _ => self.splice(Span::new(to, to), Rank::Line, items.iter().map(|(_, value, _)| format!(", {value}")).collect()),
         }
     }
 

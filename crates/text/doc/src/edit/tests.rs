@@ -158,10 +158,11 @@ fn an_item_added_to_an_array_written_a_line_an_item_gets_a_line_of_its_own_endin
         e.push_noted(at(tree, &["b"]), "1", "one");
         e.push(at(tree, &["c"]), "1");
         e.push_noted(at(tree, &["d"]), "3", "lost on a line of several");
+        e.push_noted(at(tree, &["b"]), "2", "two");
     });
     assert_eq!(
         out,
-        "a = [\n  { id = \"x\" }, # x\n  { id = \"w\" }, # new\n  { id = \"y\" }, # y\n  { id = \"z\" },\n]\nb = [\n  1, # one\n]\nc = [\n  # none yet\n  1,\n]\nd = [1, 2, 3]\n"
+        "a = [\n  { id = \"x\" }, # x\n  { id = \"w\" }, # new\n  { id = \"y\" }, # y\n  { id = \"z\" },\n]\nb = [\n  1, # one\n  2, # two\n]\nc = [\n  # none yet\n  1,\n]\nd = [1, 2, 3]\n"
     );
 }
 

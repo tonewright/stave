@@ -238,9 +238,10 @@ fn a_batch_orders_new_keys_shares_headers_and_refuses_a_bad_last_change() {
     use crate::edit::{batch, Change::*, Failure};
     use stave_doc::Conflict;
     let it = Intent::read("format = 98\r\n[mesh.a]\r\nscale = 1 # keep\r\n");
-    let changes = [Preamble("author", Some("'A'")), Preamble("name", Some("'N'")), Mesh("b", "scale", "2"), Mesh("b", "when", "'hat'")];
+    let changes = [Preamble("author", Some("'A'")), Preamble("name", Some("'N'")), Mesh("z", "scale", "3"),
+        Mesh("b", "scale", "2"), Mesh("z", "when", "'hat'")];
     let out = batch(&it, &changes).unwrap();
-    assert_eq!(out, "format = 98\r\nname   = 'N'\r\nauthor = 'A'\r\n[mesh.a]\r\nscale = 1 # keep\r\n\r\n[mesh.b]\r\nscale = 2\r\nwhen = 'hat'\r\n");
+    assert_eq!(out, "format = 98\r\nname   = 'N'\r\nauthor = 'A'\r\n[mesh.a]\r\nscale = 1 # keep\r\n\r\n[mesh.z]\r\nscale = 3\r\nwhen = 'hat'\r\n\r\n[mesh.b]\r\nscale = 2\r\n");
     assert!(matches!(batch(&it, &[Mesh("a", "scale", "1")]), Ok(std::borrow::Cow::Borrowed(_))));
     assert_eq!(batch(&it, &[Remove(&["mesh", "a"]), Mesh("b", "scale", "[")]), Err(Failure::At(1, Conflict::InvalidValue)));
     assert_eq!(batch(&it, &[Preamble("name", None), Remove(&["name"])]), Err(Failure::Missing(1)));

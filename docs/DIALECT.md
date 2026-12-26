@@ -79,6 +79,10 @@ assert_eq!(edits.try_apply().unwrap(), "[option.cap]\nkey = 'F7' # toggle\n");
 | `duplicate` | Copy a header block, or copy a dotted or inline table as an inline value without comments. Nested headers prevent duplication. |
 | `push` | Append array items, matching line breaks where possible. |
 
+Repeated calls to `append_entry` share one header per table, in order of first use. A `set`
+that creates a table can place it later, even if you called `set` first. Items pushed to the
+same array keep their insertion order.
+
 Array insertions accept bracketed values such as `items = [1, 2]`. Other targets, including
 arrays of tables written as `[[items]]`, return `Conflict::Blocked` when you apply the batch.
 
