@@ -18,8 +18,8 @@ Your application opens files, coordinates writes and saves the text Stave return
 
 ## Add the crates
 
-Add the crates you need to `Cargo.toml`. Use `stave-intent` and `stave-schema` for the description
-examples and `stave-records` for the other four files. Run each snippet inside `fn main()`.
+Add the crates you need to `Cargo.toml`. The description examples use `stave-intent` and
+`stave-schema`. The other four files use `stave-records`. Run each snippet inside `fn main()`.
 
 ```toml
 [dependencies]
@@ -27,6 +27,10 @@ stave-intent = { git = "https://github.com/tonewright/stave" }
 stave-schema = { git = "https://github.com/tonewright/stave" }
 stave-records = { git = "https://github.com/tonewright/stave" }
 ```
+
+The other guides use the same Git URL. For [controls](CONTROLS.md), add `stave-controls` and
+`stave-intent`. For [conditions](CONDITIONS.md), add `stave-condition`. For [TOML edits](DIALECT.md),
+add `stave-doc`.
 
 Use the default branch for a public build. The `v0.2.0` and `v0.3.0` tags still depend on
 private crates from Clef. Current builds use [Lexicon](../CONTRIBUTING.md#lexicon-metronome-and-tacet).

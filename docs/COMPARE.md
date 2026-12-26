@@ -10,8 +10,9 @@ named by `OVERTONE_LIBRARY` and leave the files unchanged.
 
 Use a library with more than 100 descriptions and more than 1,000 condition sites.
 A missing environment variable can cause a test to return early, so verify the counts in the output.
-Replace `../my-library` with the path to your library.
-The commands run the tests sequentially and continue if one test target fails.
+Run from the workspace root and replace `../my-library` with the path to your library.
+The commands resolve it to an absolute path because Cargo starts each test in its crate's
+directory. Tests run sequentially and continue if one test target fails.
 
 ### PowerShell
 
@@ -23,7 +24,8 @@ cargo test --locked --release --no-fail-fast -p stave-doc -p stave-intent -p sta
 ### Bash
 
 ```sh
-OVERTONE_LIBRARY=../my-library cargo test --locked --release --no-fail-fast \
+library=$(cd -- "../my-library" && pwd -P) &&
+OVERTONE_LIBRARY="$library" cargo test --locked --release --no-fail-fast \
   -p stave-doc -p stave-intent -p stave-controls -p stave-records \
   -- --ignored --nocapture --test-threads=1
 ```

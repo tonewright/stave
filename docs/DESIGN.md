@@ -1,6 +1,6 @@
 # Stave design decisions
 
-**Status:** partly built, 2026-12-26. The design covers five files. Overtone uses steps 1–3. The APIs for steps 4–6 are ready for integration testing.
+**Status:** design, 2026-12-26. Stave reads and edits all five mod files. Overtone has adopted steps 1–3.
 
 ## Scope
 
@@ -122,7 +122,9 @@ file access rules.
 
 ## Steps
 
-A step is complete once the host uses the implementation and the compatibility check passes.
+A step is complete once Overtone uses the implementation and the compatibility check passes.
+Other tools can already use the [file readers and editors](FILES.md#add-the-crates) and
+[authoring APIs](CONTROLS.md#editing-a-description) in steps 4–6.
 
 | Step | Scope | Compatibility check | State |
 | --- | --- | --- | --- |

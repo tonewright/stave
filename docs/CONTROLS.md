@@ -57,9 +57,12 @@ the switch. Overtone holds it at its default.
 
 ## Keys
 
-`key` and `back` accept a keyboard chord or a list of chords. The first is the display binding.
-Examples include `Ctrl+F6` and `Numpad7`. The reader also accepts loader spellings such as
-`NO_CTRL VK_UP`. The writer uses keyboard names. A slider accepts one binding in each direction.
+Switches and looks accept one chord or a list of chords in `key` and `back`. The first chord
+is the display binding. A slider accepts one chord in each direction.
+
+Format 98 uses keyboard names such as `Ctrl+F6` and `Numpad7`. Use `-` for the main keyboard's
+minus key and `Subtract` for the numeric keypad. Stave also reads legacy spellings such as
+`NO_CTRL VK_UP` and `CTRL VK_F6`. The slider writer prints `CTRL VK_F6` as `Ctrl+F6`.
 
 ## Sliders
 
