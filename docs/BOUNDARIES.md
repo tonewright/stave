@@ -41,7 +41,7 @@ the host has adopted.
 
 ## Shared types
 
-Stave uses `tacet` and `fx-hash` from Tacet, and `xxmi-key` and `texture-words` from [Lexicon](https://github.com/tonewright/lexicon).
+Stave uses `tacet` and `fx-hash` from Tacet, and `key-chord` and `texture-words` from [Lexicon](https://github.com/tonewright/lexicon).
 Some of their types appear in Stave's public API. Two Git revisions of the same crate produce
 distinct Rust types. Keep shared revisions aligned across callers. See
 [dependency updates](../CONTRIBUTING.md#lexicon-metronome-and-tacet).

@@ -13,7 +13,7 @@
 //! let controls = Controls::read(&intent, &Given::default());
 //! let hair = &controls.switches[0];
 //! assert_eq!(hair.choices.iter().map(|one| one.spelled.as_str()).collect::<Vec<_>>(), ["Short", "Long"]);
-//! assert_eq!(xxmi_key::printed(&hair.binding.forward[0]), "F6");
+//! assert_eq!(key_chord::printed(&hair.binding.forward[0]), "F6");
 //! assert_eq!(stave_condition::spell(hair.when.as_ref().unwrap(), &controls.words).as_deref(), Some("hat"));
 //! assert!(controls.faults.is_empty());
 //! ```

@@ -76,10 +76,18 @@ fn what_moves_a_switch_is_its_kind_or_whether_a_key_does() {
 }
 
 #[test]
+fn format_98_keeps_display_keys_distinct_from_loader_aliases() {
+    let controls = read("format = 98\n[option.hat]\nkey = ['-', 'Subtract', 'CTRL VK_F6']\n");
+    assert!(controls.faults.is_empty());
+    let keys = &controls.switches[0].binding.forward;
+    assert_eq!(keys.iter().map(key_chord::printed).collect::<Vec<_>>(), ["-", "Subtract", "Ctrl+F6"]);
+}
+
+#[test]
 fn a_switch_s_keys_steps_and_riders_are_read_and_what_is_none_is_told() {
     let read = read("[option.hat]\nkey = [\"Ctrl+F6\", \"Banana\", 3]\nback = \"up\"\nwrap = false\nsmart = 1\ndrawn = [\"Cape\"]\nalso = [{ variable = \"$b\", values = [1, 2], default = 2 }, { variable = \"$c\" }]\nfollows = [\"Other\"]\ndoes = [\"hides\", \"sings\"]\n");
     let hat = &read.switches[0];
-    assert_eq!(xxmi_key::printed(&hat.binding.forward[0]), "Ctrl+F6");
+    assert_eq!(key_chord::printed(&hat.binding.forward[0]), "Ctrl+F6");
     assert_eq!((hat.binding.wrap, hat.binding.smart, &hat.binding.drawn, &hat.follows, &hat.does), (false, true, &vec![String::from("Cape")], &vec![String::from("Other")], &vec![String::from("hides")]));
     assert_eq!(hat.also, [Rider { variable: String::from("$b"), values: vec![1, 2], default: 2 }, Rider { variable: String::from("$c"), values: vec![0], default: 0 }]);
     assert_eq!(wrongs(&read), [&Wrong::NoKey(String::from("Banana")), &Wrong::NoKey(String::from("3")), &Wrong::NotBoolean, &Wrong::Lacks("values"), &Wrong::NotAmong { said: String::from("sings"), words: &["drives", "hides"] }]);

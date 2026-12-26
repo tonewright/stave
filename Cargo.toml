@@ -26,6 +26,7 @@ blake3-digest = { path = "crates/base/blake3-digest" }
 contained = { path = "crates/base/contained" }
 file-version = { path = "crates/base/file-version" }
 fx-hash = { git = "https://github.com/tonewright/tacet", rev = "4843acbe1b3225cca2bb4a8ad490ec5c792dd27d" }
+key-chord = { git = "https://github.com/tonewright/lexicon", rev = "e68bb672b3be987ebc1716f772505715d948c92c", features = ["serde"] }
 metronome = { git = "https://github.com/tonewright/metronome", rev = "4c1a1518ff43f6b4b81552bd6724cf0be7280388" }
 stave-condition = { path = "crates/words/condition" }
 stave-controls = { path = "crates/files/controls" }
@@ -38,8 +39,7 @@ stave-schema = { path = "crates/words/schema" }
 stave-table = { path = "crates/text/table" }
 stave-wording = { path = "crates/words/wording" }
 tacet = { git = "https://github.com/tonewright/tacet", rev = "4843acbe1b3225cca2bb4a8ad490ec5c792dd27d" }
-texture-words = { git = "https://github.com/tonewright/lexicon", rev = "cc7ec27b02359fa1a99c3f3e3fd999e6a34a3f5b" }
-xxmi-key = { git = "https://github.com/tonewright/lexicon", rev = "cc7ec27b02359fa1a99c3f3e3fd999e6a34a3f5b", features = ["serde"] }
+texture-words = { git = "https://github.com/tonewright/lexicon", rev = "e68bb672b3be987ebc1716f772505715d948c92c" }
 
 [profile.dev.package."*"]
 opt-level = 1

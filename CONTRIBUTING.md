@@ -57,7 +57,7 @@ identifiers, machine paths and run output outside the repository.
 
 Stave and Clef share two crates through [Lexicon](https://github.com/tonewright/lexicon).
 `stave-intent` and `stave-schema` use `texture-words` to recognize texture names and suggest
-corrections. `stave-controls` uses `xxmi-key` to parse and print key bindings such as `Ctrl+F6`.
+corrections. `stave-controls` uses `key-chord` to parse and print key bindings such as `Ctrl+F6`.
 This keeps the same names valid in imported mods and hand-written descriptions.
 `stave-records` and `stave-doc` work without Lexicon. No Stave crate depends on Clef.
 

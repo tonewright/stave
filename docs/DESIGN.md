@@ -16,8 +16,9 @@ without installing a game.
 Stave reads keyboard chords and texture names through [Lexicon](BOUNDARIES.md#shared-types).
 Keeping copies here would let the importer and editor accept different spellings. Taking these
 crates from Clef required access to the evaluator repository to build a description editor.
-Stave enables serialization for public keys. It reads legacy key names without the INI writer,
-browser event mapping or press handling.
+Stave enables only the `serde` feature of `key-chord` for public keys. Its display parser
+accepts legacy key names in format 98 without the `xxmi` feature. Using the INI parser for
+descriptions would change the meaning of keys such as `-`.
 
 ## Preserve the original text
 

@@ -129,6 +129,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "key-chord"
+version = "0.1.0"
+source = "git+https://github.com/tonewright/lexicon?rev=e68bb672b3be987ebc1716f772505715d948c92c#e68bb672b3be987ebc1716f772505715d948c92c"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -276,6 +284,7 @@ name = "stave-controls"
 version = "0.3.0"
 dependencies = [
  "fx-hash",
+ "key-chord",
  "stave-condition",
  "stave-doc",
  "stave-intent",
@@ -283,7 +292,6 @@ dependencies = [
  "stave-schema",
  "stave-wording",
  "tacet",
- "xxmi-key",
 ]
 
 [[package]]
@@ -377,7 +385,7 @@ dependencies = [
 [[package]]
 name = "texture-words"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/lexicon?rev=cc7ec27b02359fa1a99c3f3e3fd999e6a34a3f5b#cc7ec27b02359fa1a99c3f3e3fd999e6a34a3f5b"
+source = "git+https://github.com/tonewright/lexicon?rev=e68bb672b3be987ebc1716f772505715d948c92c#e68bb672b3be987ebc1716f772505715d948c92c"
 
 [[package]]
 name = "tinyvec"
@@ -444,14 +452,6 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
-
-[[package]]
-name = "xxmi-key"
-version = "0.1.0"
-source = "git+https://github.com/tonewright/lexicon?rev=cc7ec27b02359fa1a99c3f3e3fd999e6a34a3f5b#cc7ec27b02359fa1a99c3f3e3fd999e6a34a3f5b"
-dependencies = [
- "serde",
-]
 
 [[package]]
 name = "zmij"

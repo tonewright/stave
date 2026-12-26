@@ -22,7 +22,7 @@ stave-schema.workspace = true
 # A control's names, by language.
 stave-wording.workspace = true
 # A key as a keyboard prints it, read and spelled.
-xxmi-key.workspace = true
+key-chord.workspace = true
 # What a condition is once read.
 tacet.workspace = true
 

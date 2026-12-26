@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use key_chord::Key;
 use stave_doc::{Id, Shape};
 use stave_intent::Intent;
-use xxmi_key::Key;
 
 use crate::{Controls, Wrong};
 
@@ -52,7 +52,7 @@ impl Controls {
 
     fn chord(&mut self, intent: &Intent<'_>, at: Id) -> Option<Key> {
         let said = intent.string(at);
-        let key = said.as_deref().and_then(xxmi_key::read);
+        let key = said.as_deref().and_then(key_chord::read);
         if key.is_none() {
             self.fault(at, Wrong::NoKey(said.map_or_else(|| intent.text(at).to_string(), |said| said.into_owned())));
         }

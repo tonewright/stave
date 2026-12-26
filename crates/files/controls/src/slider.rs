@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use key_chord::Key;
 use stave_condition::words::is_own_name;
 use stave_doc::{key_of, quote, quoted, Id, Out};
 use stave_intent::Intent;
 use stave_schema::{ENDS, SIDES};
 use stave_wording::Wording;
-use xxmi_key::Key;
 
 use crate::{Controls, Wrong};
 
@@ -92,7 +92,7 @@ impl Slider {
         }
         for (key, chord) in [("key    ", &self.key), ("back   ", &self.back)] {
             if let Some(chord) = chord {
-                out.line(key, &quote(&xxmi_key::printed(chord)));
+                out.line(key, &quote(&key_chord::printed(chord)));
             }
         }
         if let Some(rate) = self.rate {
