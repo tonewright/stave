@@ -110,8 +110,8 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "fx-hash"
-version = "0.2.0"
-source = "git+https://github.com/tonewright/tacet?rev=4843acbe1b3225cca2bb4a8ad490ec5c792dd27d#4843acbe1b3225cca2bb4a8ad490ec5c792dd27d"
+version = "0.2.1"
+source = "git+https://github.com/tonewright/tacet?rev=9f21c6be231d7b249ba30eb8a24cf6a7f127d2e9#9f21c6be231d7b249ba30eb8a24cf6a7f127d2e9"
 
 [[package]]
 name = "hashbrown"
@@ -382,8 +382,8 @@ dependencies = [
 
 [[package]]
 name = "tacet"
-version = "0.2.0"
-source = "git+https://github.com/tonewright/tacet?rev=4843acbe1b3225cca2bb4a8ad490ec5c792dd27d#4843acbe1b3225cca2bb4a8ad490ec5c792dd27d"
+version = "0.2.1"
+source = "git+https://github.com/tonewright/tacet?rev=9f21c6be231d7b249ba30eb8a24cf6a7f127d2e9#9f21c6be231d7b249ba30eb8a24cf6a7f127d2e9"
 dependencies = [
  "fx-hash",
  "smallvec",
