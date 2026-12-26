@@ -103,8 +103,8 @@ checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
 name = "fx-hash"
-version = "0.1.0"
-source = "git+https://github.com/tonewright/tacet?rev=764c544efc4351ff5cc1d0b185f3debdc78d0bd2#764c544efc4351ff5cc1d0b185f3debdc78d0bd2"
+version = "0.2.0"
+source = "git+https://github.com/tonewright/tacet?rev=4843acbe1b3225cca2bb4a8ad490ec5c792dd27d#4843acbe1b3225cca2bb4a8ad490ec5c792dd27d"
 
 [[package]]
 name = "hashbrown"
@@ -364,8 +364,8 @@ dependencies = [
 
 [[package]]
 name = "tacet"
-version = "0.1.0"
-source = "git+https://github.com/tonewright/tacet?rev=764c544efc4351ff5cc1d0b185f3debdc78d0bd2#764c544efc4351ff5cc1d0b185f3debdc78d0bd2"
+version = "0.2.0"
+source = "git+https://github.com/tonewright/tacet?rev=4843acbe1b3225cca2bb4a8ad490ec5c792dd27d#4843acbe1b3225cca2bb4a8ad490ec5c792dd27d"
 dependencies = [
  "fx-hash",
  "smallvec",
@@ -374,7 +374,7 @@ dependencies = [
 [[package]]
 name = "texture-words"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/clef?rev=b4ee88508c77c4e570c84305c771f33a3f0d6dc2#b4ee88508c77c4e570c84305c771f33a3f0d6dc2"
+source = "git+https://github.com/tonewright/clef?rev=8cea4e8452cd644f7b1d49b4bc789bf831add95d#8cea4e8452cd644f7b1d49b4bc789bf831add95d"
 
 [[package]]
 name = "tinyvec"
@@ -445,7 +445,7 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 [[package]]
 name = "xxmi-key"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/clef?rev=b4ee88508c77c4e570c84305c771f33a3f0d6dc2#b4ee88508c77c4e570c84305c771f33a3f0d6dc2"
+source = "git+https://github.com/tonewright/clef?rev=8cea4e8452cd644f7b1d49b4bc789bf831add95d#8cea4e8452cd644f7b1d49b4bc789bf831add95d"
 dependencies = [
  "serde",
 ]
