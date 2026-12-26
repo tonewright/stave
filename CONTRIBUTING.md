@@ -58,7 +58,7 @@ identifiers, machine paths and run output outside the repository.
 ## Clef, Metronome and Tacet
 
 [Clef](https://github.com/tonewright/clef) supplies keyboard and texture vocabulary.
-[Tacet 0.2.0](https://github.com/tonewright/tacet/tree/v0.2.0) supplies condition logic and hashing.
+[Tacet 0.2.0](https://github.com/tonewright/tacet) supplies condition logic and hashing.
 [Metronome](https://github.com/tonewright/metronome) checks repository rules.
 Tacet is public. Clef and Metronome require read access. Cargo uses the Git CLI for authentication.
 If fetching fails, verify that Git can read each repository with your current account.

@@ -41,7 +41,7 @@ See [project boundaries](docs/BOUNDARIES.md) for the division of responsibilitie
 
 ## Get started
 
-Stave 0.2.0 supports description format 98. You need [rustup](https://rustup.rs/), Git and read access to
+Stave 0.3.0 supports description format 98. You need [rustup](https://rustup.rs/), Git and read access to
 [Clef and Metronome](CONTRIBUTING.md#clef-metronome-and-tacet).
 Run these commands from the repository root. Rustup selects the [pinned toolchain](rust-toolchain.toml).
 
@@ -54,8 +54,15 @@ To use the example in another project, pin the release in `Cargo.toml`.
 
 ```toml
 [dependencies]
-stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.2.0" }
+stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
 ```
+
+## Upgrading from 0.2.0
+
+Format 98 files need no migration. If you use Clef or Tacet directly, match the
+[shared revisions](docs/BOUNDARIES.md#shared-types) in [Cargo.toml](Cargo.toml).
+Editors can [recheck a description](docs/CONTROLS.md#recheck-after-an-edit) after a change
+or [reuse a parsed file](docs/FILES.md#choosing-a-reader) when checking an edit.
 
 ## Contributing
 
