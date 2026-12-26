@@ -47,12 +47,15 @@ alone would let a control point to the wrong node after an insertion, so IDs mus
 The new view can outlive the old one.
 
 When an option changes, the reader compares each option table and reuses matching switches.
-It rebuilds the vocabulary before resolving dependent conditions and looks. Faults in the
-previous controls or several tables contributing to one switch make that shortcut unsafe.
 `recheck` keeps the old view usable. `into_recheck` gives up the old view so an editor can
 move its switches without changing the public `Vec<Switch>` or sharing mutable state.
-A single edit that preserves the vocabulary, switch condition and other controls can
-replace one switch in place.
+
+**Choice edits.** Rebuilding the whole vocabulary repeats every name lookup. For one changed
+switch with the same key, variable and riders, `Choices::replace_steps` can replace that
+variable's choices and preserve its rank and aliases. The reader checks dependent conditions
+and looks again. A switch sharing its variable with another switch or rider requires the
+combined steps, so Stave rebuilds the vocabulary. Faults in the previous controls or several
+tables contributing to one switch also prevent individual replacement.
 
 **Incremental checks.** A new option can change the meaning of a condition elsewhere.
 Stave reuses expression results by decoded text only when the vocabulary and named
@@ -85,7 +88,8 @@ Diagnostics use the same parser as evaluation. With up to four single-variable t
 are at most 16 truth assignments, so validation can skip the diagram. A named condition
 can expand beyond those limits, and figure warnings depend on meaning. Both use full
 evaluation. When a caller needs the diagram, the vocabulary caches each toggle test on
-first use. Changing the choice names or values invalidates the cache.
+first use. Changing a variable's steps discards its cached test and the set of reachable
+states. The other tests remain available.
 
 Tacet represents the states in which a condition holds as a decision diagram. Enumerating
 all combinations of alternatives joined by `and` can grow exponentially. The parser limits

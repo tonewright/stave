@@ -24,7 +24,10 @@ editor can highlight them.
 Use `stave_condition::read` when you need to evaluate or spell the condition. For diagnostics
 alone, `stave_condition::check` returns the same errors and figure warnings as `read_doubted`
 without returning a condition. Reuse the same `Choices` for expressions in one description
-so repeated references to a toggle share its test.
+so repeated references to a toggle share its test. `Choices::replace_steps` replaces all
+names and values of one variable from a second vocabulary. It returns `false` if either
+side has no values. Use [`Author::recheck`](CONTROLS.md#recheck-after-an-edit) for a file
+edit so Stave can account for variables that several switches move.
 
 ## Syntax and limits
 

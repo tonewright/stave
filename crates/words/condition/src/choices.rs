@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::borrow::Cow;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use fx_hash::FxMap;
 use stave_table::NameKey;
@@ -21,7 +21,7 @@ pub struct Choices {
     by_key: FxMap<String, String>,
     toggles: OnceLock<Vec<OnceLock<Diagram<bool>>>>,
     ranks: usize,
-    space: OnceLock<Space>,
+    space: OnceLock<Arc<Space>>,
     formerly: Vec<(NameKey, i32)>,
 }
 
@@ -62,22 +62,44 @@ impl Choices {
     /// The option whose variable is `variable` has the choices `named`, each a name and the value it stands for. One whose
     /// name reads as something else (another choice's, a number, one holding a quote) is spelled by its value.
     pub fn insert(&mut self, variable: &str, named: Vec<(String, i32)>) {
-        self.steps(variable, named.iter().map(|(_, value)| *value));
-        self.known(variable).names = Some(named);
-        self.toggles.take();
+        let known = self.extend(variable, named.iter().map(|(_, value)| *value));
+        known.names = Some(named);
     }
 
     /// An option, or a rider of one, steps `variable` among `values` too.
     pub fn steps(&mut self, variable: &str, values: impl IntoIterator<Item = i32>) {
-        let next = self.ranks;
-        let known = self.known(variable);
+        self.extend(variable, values);
+    }
+
+    fn extend(&mut self, variable: &str, values: impl IntoIterator<Item = i32>) -> &mut Known {
+        self.space.take();
+        let at = self.position(variable);
+        let known = &mut self.options[at];
         known.declared.get_or_insert_with(|| variable.to_string());
         known.values.extend(values);
         if known.rank.is_none() {
-            known.rank = Some(next);
+            known.rank = Some(self.ranks);
             self.ranks += 1;
         }
-        self.space = OnceLock::new();
+        known
+    }
+
+    /// Replace all steps and names of one variable from `source`, preserving its rank and aliases.
+    /// Returns false without changes if either vocabulary lacks steps for the variable.
+    pub fn replace_steps(&mut self, variable: &str, source: &Self) -> bool {
+        let Some(&at) = self.by_variable.get(folded(variable).as_ref()) else { return false };
+        let Some(next) = source.find(variable) else { return false };
+        let old = &mut self.options[at];
+        if old.values.is_empty() || next.values.is_empty() {
+            return false;
+        }
+        old.values.clone_from(&next.values);
+        old.names.clone_from(&next.names);
+        if let Some(test) = self.toggles.get_mut().and_then(|tests| tests.get_mut(at)) {
+            test.take();
+        }
+        self.space.take();
+        true
     }
 
     /// A condition spells the option whose variable is `variable` as `key`.
@@ -90,7 +112,10 @@ impl Choices {
 
     /// What the options and their riders step, as one [`Space`].
     pub fn space(&self) -> &Space {
-        self.space.get_or_init(|| Space::new(self.options.iter().filter_map(|known| Some((known.declared.as_deref()?, known.values.as_slice())))))
+        self.space.get_or_init(|| {
+            let steps = self.options.iter().filter_map(|known| Some((known.declared.as_deref()?, known.values.as_slice())));
+            Arc::new(Space::new(steps))
+        })
     }
 
     /// The values of the option whose variable is `variable`, in its order; `None` where none steps it.
@@ -180,11 +205,22 @@ impl Choices {
     }
 
     fn known(&mut self, variable: &str) -> &mut Known {
+        let at = self.position(variable);
+        &mut self.options[at]
+    }
+
+    fn position(&mut self, variable: &str) -> usize {
         let at = *self.by_variable.entry(variable.to_ascii_lowercase()).or_insert_with(|| {
             self.options.push(Known::default());
+            if let Some(tests) = self.toggles.get_mut() {
+                tests.push(OnceLock::new());
+            }
             self.options.len() - 1
         });
-        &mut self.options[at]
+        if let Some(tests) = self.toggles.get_mut() {
+            tests[at].take();
+        }
+        at
     }
 }
 

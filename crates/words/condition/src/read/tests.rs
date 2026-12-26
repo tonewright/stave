@@ -114,6 +114,38 @@ fn changing_choices_replaces_the_cached_toggle_test() {
     choices.insert("hat", vec![("off".into(), 1), ("on".into(), 7)]);
     assert_ne!(read("hat", &choices, &named), Ok(before));
     assert_eq!(read("hat", &choices, &named), read("hat is 7", &choices, &named));
+    choices.steps("length", [0, 1]);
+    let mut source = Choices::default();
+    source.insert("length", vec![("on".into(), 6), ("off".into(), 7)]);
+    assert!(choices.replace_steps("length", &source));
+    assert_eq!(read("length", &choices, &named), read("length is 6", &choices, &named));
     choices.insert("coat", vec![("on".into(), 9), ("off".into(), 0)]);
     assert_eq!(read("coat", &choices, &named), read("coat is 9", &choices, &named));
+}
+
+#[test]
+fn replacing_steps_keeps_aliases_and_ranks_and_discards_obsolete_tests() {
+    let mut words = choices();
+    words.alias("Cap", "hat");
+    let named = Named::new();
+    let rank = words.rank("hat");
+    let _ = read("Cap", &words, &named).unwrap();
+    let _ = words.space();
+    let mut source = Choices::default();
+    source.insert("HAT", vec![("off".into(), 2), ("on".into(), 9)]);
+    assert!(!words.replace_steps("missing", &source));
+    source.steps("hair", []);
+    assert!(!words.replace_steps("hair", &source));
+    assert!(!source.replace_steps("hair", &words));
+    assert!(words.replace_steps("Hat", &source));
+    assert_eq!(words.rank("hat"), rank);
+    assert_eq!(words.variable("Cap"), "hat");
+    assert_eq!(words.values("hat").unwrap(), &[2, 9]);
+    assert_eq!(read("Cap", &words, &named), read("hat is 9", &words, &named));
+    let mut numbers = Choices::default();
+    numbers.steps("hat", [3, 5]);
+    assert!(words.replace_steps("hat", &numbers));
+    assert_eq!(words.names("hat"), None);
+    assert!(read("Cap", &words, &named).is_err());
+    assert_eq!(words.values("hat").unwrap(), &[3, 5]);
 }

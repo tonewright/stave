@@ -380,6 +380,8 @@ fn partial_rebuilds_refresh_dependent_switches_and_looks() {
         source.replace("'Cap','Hood'", "'Cap','Brim'"),
         source.replace("choices=['Cap','Hood']", "choices=[]"),
         source.replace("when='hat is Hood'", "when='hat is Cap'"),
+        source.replace("when='hat is Hood'", "when='ready'"),
+        source.replace("when='hat is Hood'", "when='missing'"),
         source.replace("ready='hat is Hood'", "ready='hat is Cap'"),
         source.replace("[option.coat]", "[option.belt]\n[option.coat]"),
         source.replace("[option.coat]", "[option.HAT]\nkey='F4'\n[option.coat]"),
@@ -420,4 +422,32 @@ fn consuming_a_view_moves_unchanged_switches_and_respects_other_owners() {
     let next = moved.into_recheck(&updated, &given, None);
     assert_eq!(next.controls().switches[0].default, 2);
     assert_eq!(shared.controls().switches[0].default, 0);
+}
+
+#[test]
+fn replacing_choices_preserves_other_sources_of_steps_and_rechecks_cached_expressions() {
+    let given = Given::default();
+    for (extra, export) in [
+        ("", "[option.a]\nvariable='mode'\n"),
+        ("", "[option.a]\nvariable='mode'\n[option.b]\nvariable='Mode'\n"),
+        ("also=[{variable='MODE',values=[4,5]}]\n", "[option.a]\nvariable='mode'\n"),
+    ] {
+        let source = format!("format=98\n[option.a]\nchoices=['Cap','Hood']\n[option.b]\nchoices=[0,7]\n{extra}\
+            [piece.one]\nwhen='a is Hood'\n");
+        let text = source.replace("Hood']", "Brim']");
+        let before = Intent::read(&source);
+        let after = Intent::read(&text);
+        let old = Author::read(&before, &given, Some(export));
+        let _ = old.findings();
+        let _ = old.controls().words.space();
+        let fresh = Author::read(&after, &given, Some(export));
+        let kept = old.recheck(&after, &given, Some(export));
+        assert_eq!(old.controls().words.value("mode", "Hood"), Some(1));
+        for next in [kept, old.into_recheck(&after, &given, Some(export))] {
+            assert!(next.controls().words.same_vocabulary(&fresh.controls().words));
+            assert_eq!(next.controls().words.values("mode"), fresh.controls().words.values("mode"));
+            assert_eq!(next.findings(), fresh.findings());
+            assert!(next.findings().iter().any(|f| matches!(f.issue, Issue::Condition(_))));
+        }
+    }
 }

@@ -104,8 +104,8 @@ fn updated_controls(before: &Intent<'_>, after: &Intent<'_>, given: &Given, old:
                 return Arc::clone(old);
             }
             if let [i] = changed.as_slice() {
-                if Arc::get_mut(old).is_some_and(|c| replace_switch(c, *i, before, after, given)) {
-                    return Arc::clone(old);
+                if let Some(updated) = replace_switch(old, *i, before, after, given) {
+                    return updated;
                 }
             }
         }
@@ -125,23 +125,49 @@ fn updated_controls(before: &Intent<'_>, after: &Intent<'_>, given: &Given, old:
     }))
 }
 
-fn replace_switch(controls: &mut Controls, i: usize, before: &Intent<'_>, after: &Intent<'_>, given: &Given) -> bool {
+fn replace_switch(
+    controls: &mut Arc<Controls>, i: usize, before: &Intent<'_>, after: &Intent<'_>, given: &Given,
+) -> Option<Arc<Controls>> {
     let (a, b) = (&before.options[i], &after.options[i]);
-    if a.choices.map(|at| before.text(at)) != b.choices.map(|at| after.text(at)) ||
-        a.when.map(|at| (before.tree.shape(at), before.text(at))) != b.when.map(|at| (after.tree.shape(at), after.text(at))) {
-        return false;
-    }
     let mut one = Controls::default();
     one.switch(after, b, given);
-    let Some(mut next) = one.switches.pop() else { return false };
-    let old = &mut controls.switches[i];
-    if !one.faults.is_empty() || old.key != next.key || old.also != next.also ||
-        !old.choices.iter().map(|c| (&c.spelled, c.value)).eq(next.choices.iter().map(|c| (&c.spelled, c.value))) {
-        return false;
+    let mut next = one.switches.pop()?;
+    let old = &controls.switches[i];
+    if !one.faults.is_empty() || old.key != next.key || old.variable != next.variable || old.also != next.also {
+        return None;
     }
-    next.when = old.when.take();
-    *old = next;
-    true
+    let same_choices = old.choices.iter().map(|c| (&c.spelled, c.value)).eq(next.choices.iter().map(|c| (&c.spelled, c.value)));
+    if same_choices {
+        let current = Arc::make_mut(controls);
+        next.when = if a.when.map(|at| (before.tree.shape(at), before.text(at))) ==
+            b.when.map(|at| (after.tree.shape(at), after.text(at))) {
+            current.switches[i].when.take()
+        } else {
+            let named = std::mem::take(&mut current.named);
+            let when = current.when(after, given, b.when, &named);
+            current.named = named;
+            when
+        };
+        current.switches[i] = next;
+        return Some(Arc::clone(controls));
+    }
+
+    // One variable may receive steps from several exported switches or riders.
+    if controls.switches.iter().enumerate().any(|(at, switch)| {
+        (i != at && switch.variable.eq_ignore_ascii_case(&next.variable)) ||
+            switch.also.iter().any(|rider| rider.variable.eq_ignore_ascii_case(&next.variable))
+    }) {
+        return None;
+    }
+    let mut updated = match Arc::get_mut(controls) {
+        Some(owned) => std::mem::take(owned),
+        None => (**controls).clone(),
+    };
+    if !updated.words.replace_steps(&next.variable, &one.words) {
+        return Some(Arc::new(Controls::read(after, given)));
+    }
+    updated.switches[i] = next;
+    Some(Arc::new(updated.finish(after, given)))
 }
 
 fn same_nodes(a: &Tree<'_>, b: &Tree<'_>, pending: &mut Vec<Id>) -> bool {

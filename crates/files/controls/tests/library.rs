@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use stave_condition::{read, spell};
-use stave_controls::{Controls, Given, Slider};
+use stave_controls::{Author, Controls, Given, Slider};
 use stave_doc::{Document, Tree};
 use stave_intent::Intent;
 
@@ -121,11 +121,12 @@ fn every_condition_in_a_real_library_reads_and_is_spelled_to_read_back_as_itself
 #[test]
 #[ignore = "needs OVERTONE_LIBRARY"]
 fn authoring_is_lossless_for_published_descriptions() {
-    use stave_controls::{Author, Issue};
+    use stave_controls::Issue;
     use std::collections::BTreeMap;
     let Some(found) = library() else { return };
     let mut files = 0;
     let mut refused = 0;
+    let mut swaps = 0;
     let mut counts = BTreeMap::new();
     let mut unused = [0; 2];
     for path in &found {
@@ -148,12 +149,8 @@ fn authoring_is_lossless_for_published_descriptions() {
         let revised = Intent::read(&shifted);
         let next = a.recheck(&revised, &Given::default(), export.as_deref());
         let fresh = Author::read(&revised, &Given::default(), export.as_deref());
-        assert_eq!(next.findings(), fresh.findings(), "{}", path.display());
-        let (reused, rebuilt) = (next.controls(), fresh.controls());
-        assert!(reused.switches == rebuilt.switches && reused.stuck == rebuilt.stuck
-            && reused.sliders == rebuilt.sliders && reused.looks == rebuilt.looks
-            && reused.faults == rebuilt.faults && reused.words.same_vocabulary(&rebuilt.words)
-            && reused.named == rebuilt.named, "{}", path.display());
+        compare(&next, &fresh, path);
+        drop(next);
         for f in findings.into_iter().chain(a.audit()) {
             if f.issue == Issue::UnusedMaterial {
                 unused[usize::from(saved)] += 1;
@@ -174,6 +171,33 @@ fn authoring_is_lossless_for_published_descriptions() {
                 assert!(text.get(r.span.from as usize..r.span.to as usize).is_some());
             }
         }
+        if let Some(changed) = swap_choices(&it, &text) {
+            let edited = Intent::read(&changed);
+            let fresh = Author::read(&edited, &Given::default(), export.as_deref());
+            compare(&a.recheck(&edited, &Given::default(), export.as_deref()), &fresh, path);
+            compare(&a.into_recheck(&edited, &Given::default(), export.as_deref()), &fresh, path);
+            swaps += 1;
+        }
     }
-    eprintln!("{files} format 98 descriptions, {refused} syntax refusals, findings {counts:?}, unused materials [current, base] {unused:?}");
+    eprintln!("{files} format 98 descriptions, {swaps} choice swaps, {refused} syntax refusals, findings {counts:?}, unused materials [current, base] {unused:?}");
+}
+
+fn compare(next: &Author<'_, '_>, fresh: &Author<'_, '_>, path: &Path) {
+    assert_eq!(next.findings(), fresh.findings(), "{}", path.display());
+    let (reused, rebuilt) = (next.controls(), fresh.controls());
+    assert!(reused.switches == rebuilt.switches && reused.stuck == rebuilt.stuck
+        && reused.sliders == rebuilt.sliders && reused.looks == rebuilt.looks
+        && reused.faults == rebuilt.faults && reused.words.same_vocabulary(&rebuilt.words)
+        && reused.named == rebuilt.named, "{}", path.display());
+}
+
+fn swap_choices(it: &Intent<'_>, text: &str) -> Option<String> {
+    let list = it.options.iter().filter_map(|o| o.choices)
+        .find(|&at| it.tree.shape(at) == stave_doc::Shape::Array && it.tree.len(at) >= 2)?;
+    let mut spans = it.tree.children(list).map(|id| it.tree.span(id));
+    let (a, b) = (spans.next()?, spans.next()?);
+    let mut changed = text.to_string();
+    changed.replace_range(b.from as usize..b.to as usize, a.of(text));
+    changed.replace_range(a.from as usize..a.to as usize, b.of(text));
+    Some(changed)
 }

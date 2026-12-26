@@ -138,7 +138,9 @@ assert_eq!(updated.findings()[0].span.of(text), "choicse");
 
 Read each revision with `Intent::read`. A mesh scale edit can reuse all controls. After an
 option edit, Stave reuses unchanged switches when their inputs and node IDs still match.
-It resolves dependent conditions and looks against the new choices.
+When one switch has its own variable, Stave can update just that variable's choices.
+It resolves dependent conditions and looks against the new choices. A change to `when`
+alone leaves the vocabulary intact.
 
 Use `view.into_recheck(&next, &given, None)` if you can give up the old view. This lets
 Stave move unchanged switches instead of copying them. A default change can update a

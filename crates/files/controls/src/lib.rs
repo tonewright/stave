@@ -78,22 +78,29 @@ impl Controls {
             out.words.steps(&rider.variable, rider.values.iter().copied());
         }
         given.told(&mut out.words);
+        out.finish(intent, given)
+    }
+
+    fn finish(mut self, intent: &Intent<'_>, given: &Given) -> Self {
+        self.named.clear();
+        self.sliders.clear();
+        self.looks.clear();
         for &at in &intent.named {
-            if let Some(when) = out.condition(intent, given, at, &Named::new()) {
-                out.named.insert(intent.key(at).to_string(), when);
+            if let Some(when) = self.condition(intent, given, at, &Named::new()) {
+                self.named.insert(intent.key(at).to_string(), when);
             }
         }
-        let named = std::mem::take(&mut out.named);
+        let named = std::mem::take(&mut self.named);
         let mut at = 0;
         for option in &intent.options {
-            if out.switches.get(at).is_some_and(|switch| switch.table == option.table) {
-                out.switches[at].when = out.when(intent, given, option.when, &named);
+            if self.switches.get(at).is_some_and(|switch| switch.table == option.table) {
+                self.switches[at].when = self.when(intent, given, option.when, &named);
                 at += 1;
             }
         }
-        intent.sliders.iter().for_each(|&table| out.slider(intent, table));
-        intent.looks.iter().for_each(|look| out.look(intent, given, look, &named));
-        Controls { named, ..out }
+        intent.sliders.iter().for_each(|&table| self.slider(intent, table));
+        intent.looks.iter().for_each(|look| self.look(intent, given, look, &named));
+        Controls { named, ..self }
     }
 
     /// The switch whose key is `key`, whatever its case.

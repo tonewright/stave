@@ -38,7 +38,7 @@ OVERTONE_LIBRARY=../my-library cargo test --locked --release --no-fail-fast \
 | `stave-intent` | Descriptions parse without unread keys or syntax faults. |
 | `stave-controls` | Condition checks agree with full reads. Spelling and reparsing preserve meaning. |
 | `stave-controls` | Sliders round-trip. The test reports control faults for review. |
-| `stave-controls` | Valid format 98 descriptions expand unchanged. Spans are valid. Rechecked controls and findings match a fresh read after a prefix edit. |
+| `stave-controls` | Valid format 98 descriptions expand unchanged. Spans are valid. Controls and findings match a fresh read after a prefix edit and a swap of two choices where available. |
 | `stave-records` | Export, state, import and profile views read successfully and empty edit batches preserve the original bytes. |
 
 ## Interpret failures
@@ -74,8 +74,9 @@ ten and 2,000 entries. Setup happens outside the measured loops. No timing thres
   `into_recheck`. Compare that with assigning the result of `recheck` on older versions.
 - Rename and audit reuse the source reference index. A state edit includes checking the result.
 
-Use the same toolchain, machine, build profile and input library for both revisions. Keep other
-workloads quiet, repeat runs and report the median. Record the input counts and separate elapsed
+Use the same toolchain, machine, build profile and input library for both revisions. On CPUs
+with different types of cores, run both executables on the same core. Keep other workloads
+quiet, alternate revisions and report the median. Record the input counts and separate elapsed
 time from the reader timings printed by the tests.
 
 For build performance, use a fresh `CARGO_TARGET_DIR` and `cargo build --locked --workspace --timings`.
