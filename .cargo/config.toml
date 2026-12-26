@@ -1,4 +1,4 @@
-# Use Git credentials for the private Lexicon and Metronome dependencies.
+# Use Git credentials for the private Metronome dependency.
 [net]
 git-fetch-with-cli = true
 

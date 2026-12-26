@@ -63,7 +63,7 @@ This keeps the same names valid in imported mods and hand-written descriptions.
 
 [Tacet 0.2.0](https://github.com/tonewright/tacet) supplies condition logic and hashing.
 [Metronome](https://github.com/tonewright/metronome) checks repository rules.
-Tacet is public. Lexicon and Metronome require read access. Cargo uses the Git CLI for authentication.
+Lexicon and Tacet are public. The workspace checks require read access to Metronome. Cargo uses the Git CLI for authentication.
 If fetching fails, verify that Git can read each repository with your current account.
 
 Pin revisions in the root [Cargo.toml](Cargo.toml). To test a local dependency change,
@@ -71,7 +71,7 @@ use a temporary Cargo `[patch]`. Commit the change in its own project, remove th
 update the pins in Stave, Clef and Overtone together where they share the dependency.
 
 CI uses the Tonewright Dependencies GitHub App. Maintainers grant the app read access to
-Lexicon and Metronome and configure `DEPENDENCIES_APP_CLIENT_ID` and `DEPENDENCIES_APP_PRIVATE_KEY` as a
+Metronome and configure `DEPENDENCIES_APP_CLIENT_ID` and `DEPENDENCIES_APP_PRIVATE_KEY` as a
 repository variable and secret respectively. The [fetch action](.github/actions/sisters/action.yml)
 limits the token to that step.
 
