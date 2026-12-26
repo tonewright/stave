@@ -27,8 +27,7 @@ mod shape;
 mod slider;
 mod switch;
 
-use std::collections::BTreeMap;
-
+use fx_hash::FxMap;
 use stave_condition::{Choices, Named};
 use stave_doc::Id;
 use stave_intent::Intent;
@@ -56,13 +55,14 @@ pub struct Controls {
     pub named: Named,
     /// Control errors and warnings in discovery order. See [`Intent::unread`] for unsupported keys and blocks.
     pub faults: Vec<Fault>,
-    by_key: BTreeMap<String, Option<usize>>,
+    by_key: FxMap<String, Option<usize>>,
 }
 
 impl Controls {
     /// Resolve the description's controls using the supplied facts. Invalid settings are reported in [`Self::faults`].
     pub fn read(intent: &Intent<'_>, given: &Given) -> Controls {
-        let mut out = Controls::default();
+        let mut out = Controls { switches: Vec::with_capacity(intent.options.len()), ..Controls::default() };
+        out.by_key.reserve(intent.options.len());
         for option in &intent.options {
             out.switch(intent, option, given);
         }
@@ -90,7 +90,12 @@ impl Controls {
 
     /// The switch whose key is `key`, whatever its case.
     pub fn switch_called(&self, key: &str) -> Option<&Switch> {
-        self.by_key.get(&key.to_ascii_lowercase()).copied().flatten().map(|at| &self.switches[at])
+        self.switch_entry(key).flatten()
+    }
+
+    fn switch_entry(&self, key: &str) -> Option<Option<&Switch>> {
+        let at = self.by_key.get(stave_condition::folded(key).as_ref())?;
+        Some(at.map(|i| &self.switches[i]))
     }
 
     fn fault(&mut self, at: Id, wrong: Wrong) {
@@ -114,16 +119,19 @@ impl Controls {
 }
 
 fn checked(text: &str, words: &Choices, named: &Named, given: &Given, mut report: impl FnMut(Wrong)) -> Option<Condition> {
-    match stave_condition::read_doubted(text, words, named) {
-        Ok((when, doubts)) => {
-            if given.tells_figures() {
-                doubts.unknown.into_iter().for_each(|name| report(Wrong::NoFigure(name)));
-                if doubts.negated {
-                    report(Wrong::NegatedFigure);
-                }
+    let result = if given.tells_figures() {
+        stave_condition::read_doubted(text, words, named).map(|(when, doubts)| {
+            doubts.unknown.into_iter().for_each(|name| report(Wrong::NoFigure(name)));
+            if doubts.negated {
+                report(Wrong::NegatedFigure);
             }
-            Some(when)
-        }
+            when
+        })
+    } else {
+        stave_condition::read(text, words, named)
+    };
+    match result {
+        Ok(when) => Some(when),
         Err(fault) => {
             report(Wrong::Condition(fault));
             None

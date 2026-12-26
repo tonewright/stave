@@ -136,10 +136,14 @@ let updated = view.recheck(&next, &given, None);
 assert_eq!(updated.findings()[0].span.of(text), "choicse");
 ```
 
-Stave reads the new text and rebuilds controls. It skips valid, unchanged schema subtrees
-and reuses checks of expressions outside controls when their vocabulary and named conditions
-still match. It computes locations and suggestions against the new text. A cold view or syntax
-errors in either version trigger a full check. Call `audit()` separately for reference checks.
+Read the new text with `Intent::read`. After an edit such as changing a mesh scale, `recheck`
+can reuse the controls if their inputs and node IDs still match. Changes to options, sliders,
+looks, named conditions or game facts can trigger a rebuild.
+
+If the previous view has findings cached, Stave skips valid, unchanged schema subtrees and
+reuses expression checks when the vocabulary and named conditions still match. Syntax errors
+in either version force a fresh check. Locations and suggestions always refer to the new text.
+Call `audit()` separately for reference checks.
 
 ### Rename a symbol
 

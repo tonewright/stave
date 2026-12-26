@@ -5,7 +5,7 @@ use std::fmt::Write;
 use std::hint::black_box;
 use std::time::Instant;
 
-use stave_controls::{Author, Given, Symbol};
+use stave_controls::{Author, Controls, Given, Symbol};
 use stave_doc::{Document, Edits, Tree};
 use stave_intent::{edit::{batch, Change}, Intent};
 use stave_records::{File, Kind};
@@ -46,6 +46,9 @@ fn editor(n: usize, repeats: u32) {
     let author = Author::read(&it, &given, Some("export=35\n"));
     let fresh = || Author::read(&next, &given, Some("export=35\n")).diagnostics();
     assert!(author.findings().is_empty() && fresh().is_empty());
+    let doc = Document::parse(&source);
+    measure("scan document", repeats, || Document::parse(black_box(&source)));
+    measure("build tree", repeats, || Tree::of(black_box(&doc)));
     measure("read description", repeats, || Intent::read(black_box(&source)));
     measure("fresh diagnostics", repeats, fresh);
     let update = || author.recheck(&next, &given, Some("export=35\n")).diagnostics();
@@ -72,6 +75,28 @@ fn editor(n: usize, repeats: u32) {
     let update = || prior.recheck(&current, &given, None).diagnostics();
     assert_eq!(update(), fresh());
     measure("incremental distinct", repeats, update);
+
+    let mut options = String::from("format=98\n");
+    for i in 0..n {
+        writeln!(options, "[option.key{i}]\nchoices=[0,1,2]\ndefault=1").unwrap();
+    }
+    options.push_str("[mesh.body]\nscale=1\n");
+    let adjusted = options.replace("scale=1", "scale=1.5");
+    let existing = Intent::read(&options);
+    let revised = Intent::read(&adjusted);
+    let view = Author::read(&existing, &given, None);
+    assert!(view.findings().is_empty());
+    assert_eq!(view.controls().switches.len(), n);
+    measure("read options", repeats, || Intent::read(black_box(&options)));
+    measure("build controls", repeats, || Controls::read(&revised, &given));
+    measure("fresh mesh with options", repeats, || {
+        let fresh = Author::read(&revised, &given, None);
+        black_box(fresh.findings());
+        fresh
+    });
+    let recheck = || view.recheck(&revised, &given, None);
+    assert_eq!(recheck().findings(), Author::read(&revised, &given, None).findings());
+    measure("recheck mesh with options", repeats, recheck);
 
     let graph = Intent::read(&materials);
     let view = Author::read(&graph, &given, Some("export=35\n"));

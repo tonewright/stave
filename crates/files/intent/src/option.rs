@@ -4,7 +4,7 @@
 use stave_doc::{Id, Tree};
 
 /// One `[option.<variable>]`, and the tables of its choices wherever they are written.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Opt {
     /// The option's table: its key is the variable. Where two spell one variable in different case, the first.
     pub table: Id,
@@ -17,7 +17,7 @@ pub struct Opt {
 }
 
 /// What one choice shows and wears.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Choice {
     /// The choice's table: its key is the choice as the file spells it.
     pub table: Id,
@@ -48,7 +48,12 @@ pub fn is_option_key(key: &str) -> bool {
 }
 
 pub(crate) fn read(tree: &Tree<'_>, options: Id, out: &mut Vec<Opt>, unread: &mut Vec<Id>) {
-    let mut positions = (tree.len(options) > 32).then(std::collections::BTreeMap::new);
+    out.reserve(tree.len(options));
+    let mut positions = (tree.len(options) > 32).then(|| {
+        let mut index = fx_hash::FxMap::default();
+        index.reserve(tree.len(options));
+        index
+    });
     for (variable, table) in tree.entries(options) {
         if !tree.is_table(table) {
             unread.push(table);
@@ -56,7 +61,7 @@ pub(crate) fn read(tree: &Tree<'_>, options: Id, out: &mut Vec<Opt>, unread: &mu
         }
         let existing = match &mut positions {
             Some(map) => {
-                let at = *map.entry(variable.to_ascii_lowercase()).or_insert(out.len());
+                let at = *map.entry(stave_condition::folded(variable)).or_insert(out.len());
                 (at < out.len()).then_some(at)
             }
             None => out.iter().position(|o| tree.key(o.table).eq_ignore_ascii_case(variable)),

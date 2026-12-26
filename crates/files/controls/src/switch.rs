@@ -133,10 +133,10 @@ impl Switch {
 impl Controls {
     pub(crate) fn switch(&mut self, intent: &Intent<'_>, option: &Opt, given: &Given) {
         let key = intent.key(option.table).to_string();
-        self.by_key.insert(key.to_ascii_lowercase(), None);
         let identity = given.identity(&key);
         let variable = identity.and_then(|identity| identity.variable.clone()).unwrap_or_else(|| key.clone());
         if is_own_name(&variable) {
+            self.by_key.insert(key.to_ascii_lowercase(), None);
             return self.fault(option.table, Wrong::OwnName(variable));
         }
         if is_reserved(&key) {
@@ -196,12 +196,14 @@ impl Controls {
             }
         }
         out.kind = kind.unwrap_or(if out.binding.forward.is_empty() { Kind::Menu } else { Kind::Cycle });
-        self.shown(intent, &mut out, option);
+        if !option.content.is_empty() {
+            self.shown(intent, &mut out, option);
+        }
+        self.by_key.insert(out.key.to_ascii_lowercase(), (!stuck).then_some(self.switches.len()));
         if stuck {
             self.faults.truncate(told);
             return self.stuck.push(out);
         }
-        self.by_key.insert(out.key.to_ascii_lowercase(), Some(self.switches.len()));
         self.switches.push(out);
     }
 

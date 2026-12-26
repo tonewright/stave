@@ -84,7 +84,7 @@ impl<'t, 'a> Author<'t, 'a> {
     /// assert_eq!(revised.findings()[0].suggestion.as_deref(), Some("choices"));
     /// ```
     pub fn recheck<'n, 's>(&self, intent: &'n Intent<'s>, given: &Given, export: Option<&'s str>) -> Author<'n, 's> {
-        let next = Author::read(intent, given, export);
+        let next = Author::snapshot(intent, given, export, Some(self));
         let previous = self.findings.get().filter(|_| self.intent.tree.faults().is_empty() && intent.tree.faults().is_empty());
         next.findings.get_or_init(|| next.check(previous.map(|checked| (self, checked))));
         next
@@ -93,6 +93,9 @@ impl<'t, 'a> Author<'t, 'a> {
     fn same_language(&self, other: &Author<'_, '_>) -> bool {
         fn definitions<'i>(it: &'i Intent<'_>) -> impl Iterator<Item = (&'i str, &'i str)> {
             it.named.iter().map(|&at| (it.key(at), it.text(at)))
+        }
+        if std::sync::Arc::ptr_eq(&self.controls, &other.controls) {
+            return true;
         }
         self.given.tells_figures() == other.given.tells_figures() &&
             self.controls.words.same_vocabulary(&other.controls.words) &&

@@ -328,3 +328,41 @@ fn rechecking_uses_the_new_spans_vocabulary_names_and_game_facts() {
         assert_eq!(incremental.audit(), full.audit(), "{text}");
     }
 }
+
+#[test]
+fn rechecks_share_controls_only_while_their_inputs_and_node_ids_match() {
+    let source = "format=98\n[option.Hat]\nchoices=['Cap','Hood']\ndefault='Cap'\n[when]\nready='Hat is Cap'\n\
+        [slider.size]\ndefault=0.25\n[look.Day]\nHat='Cap'\n[mesh.body]\nscale=1\n";
+    let given = Given::default();
+    let export = "export=35\n[option.Hat]\nvalues={Cap=3,Hood=7}\n";
+    let it = Intent::read(source);
+    let view = Author::read(&it, &given, Some(export));
+    let _ = view.findings();
+    let check = |text: &str, facts: &Given, paired: &str, shared| {
+        let it = Intent::read(text);
+        let next = view.recheck(&it, facts, Some(paired));
+        let full = Author::read(&it, facts, Some(paired));
+        assert_eq!(std::ptr::eq(view.controls(), next.controls()), shared, "{text}");
+        assert_eq!(next.controls().switches, full.controls().switches);
+        assert_eq!(next.controls().sliders, full.controls().sliders);
+        assert_eq!(next.controls().looks, full.controls().looks);
+        assert_eq!(next.controls().faults, full.controls().faults);
+        assert_eq!(next.findings(), full.findings());
+        assert_eq!(next.audit(), full.audit());
+    };
+    check(&format!("# moving the spans\n{source}"), &given, export, true);
+    check(&source.replace("scale=1", "scale=1.5"), &given, export, true);
+    check(source, &given, &format!("{export}[mesh.body]\n"), true);
+    for changed in [
+        source.replace("default='Cap'", "default='Hood'"),
+        source.replace("Hat is Cap", "Hat is Hood"),
+        source.replace("0.25", "0.75"),
+        source.replace("Hat='Cap'", "Hat='Hood'"),
+        format!("name='moved'\n{source}"),
+        format!("{source}scale=2\n"),
+    ] {
+        check(&changed, &given, export, false);
+    }
+    check(source, &given, &export.replace("Cap=3", "Cap=9"), false);
+    check(source, &Given::default().figured(vec![], vec![]), export, false);
+}

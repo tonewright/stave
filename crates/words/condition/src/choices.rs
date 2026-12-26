@@ -133,8 +133,12 @@ impl Choices {
 
     /// The values `on` and `off` stand for on the option whose variable is `variable`, where those are its two choices.
     pub fn toggle(&self, variable: &str) -> Option<(i32, i32)> {
-        self.names(variable).filter(|named| named.len() == 2)?;
-        Some((self.value(variable, "on")?, self.value(variable, "off")?))
+        let [(a, first), (b, second)] = self.names(variable)? else { return None };
+        match (a.as_str(), b.as_str()) {
+            ("on", "off") => Some((*first, *second)),
+            ("off", "on") => Some((*second, *first)),
+            _ => None,
+        }
     }
 
     pub(crate) fn rank(&self, variable: &str) -> usize {
@@ -176,7 +180,8 @@ pub fn choice_value<'n>(said: &str, named: impl IntoIterator<Item = (&'n str, i3
     number(said).or_else(|| named.into_iter().find(|(name, _)| *name == said).map(|(_, value)| value))
 }
 
-pub(crate) fn folded(name: &str) -> Cow<'_, str> {
+/// Lowercase ASCII letters in a switch or variable name. Borrow names already in that form.
+pub fn folded(name: &str) -> Cow<'_, str> {
     match name.bytes().any(|b| b.is_ascii_uppercase()) {
         true => Cow::Owned(name.to_ascii_lowercase()),
         false => Cow::Borrowed(name),

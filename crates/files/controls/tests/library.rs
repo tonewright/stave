@@ -146,6 +146,11 @@ fn authoring_is_lossless_for_published_descriptions() {
         let next = a.recheck(&revised, &Given::default(), export.as_deref());
         let fresh = Author::read(&revised, &Given::default(), export.as_deref());
         assert_eq!(next.findings(), fresh.findings(), "{}", path.display());
+        let (reused, rebuilt) = (next.controls(), fresh.controls());
+        assert!(reused.switches == rebuilt.switches && reused.stuck == rebuilt.stuck
+            && reused.sliders == rebuilt.sliders && reused.looks == rebuilt.looks
+            && reused.faults == rebuilt.faults && reused.words.same_vocabulary(&rebuilt.words)
+            && reused.named == rebuilt.named, "{}", path.display());
         for f in findings.into_iter().chain(a.audit()) {
             if f.issue == Issue::UnusedMaterial {
                 unused[usize::from(saved)] += 1;

@@ -91,8 +91,11 @@ impl Held {
 
 /// `each` joined in pairs, so a long run costs little more than its last join; what no term is joined to holds always.
 pub(crate) fn joined(mut each: Vec<Held>, join: impl Fn(&Held, &Held) -> Held) -> Result<Held, TooLarge> {
-    while each.len() > 1 {
+    while each.len() > 2 {
         each = each.chunks(2).map(|pair| if let [one, other] = pair { join(one, other).bounded() } else { Ok(pair[0].clone()) }).collect::<Result<_, _>>()?;
     }
-    Ok(each.pop().unwrap_or_else(|| Held::of(Diagram::always(), false)))
+    match each.as_slice() {
+        [one, other] => join(one, other).bounded(),
+        _ => Ok(each.pop().unwrap_or_else(|| Held::of(Diagram::always(), false))),
+    }
 }

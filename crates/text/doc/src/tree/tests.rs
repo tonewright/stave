@@ -122,6 +122,8 @@ fn a_line_nothing_reads_and_a_value_nothing_reads_are_faults() {
     assert_eq!(read("a = [1, 2\n").1, [FaultKind::BadValue]);
     assert_eq!(read("a..b = 1\n").1, [FaultKind::BadKey]);
     assert_eq!(read("a = 1 2\n").1, [FaultKind::BadValue]);
+    assert_eq!(read("a = 'first' 'second'\n").1, [FaultKind::BadValue]);
+    assert_eq!(read("a = \"first\" \"second\"\n").1, [FaultKind::BadValue]);
     assert_eq!(read("path = \"C:\\").1, [FaultKind::BadValue]);
     assert_eq!(read("a = [\"x\\").1, [FaultKind::BadValue, FaultKind::BadValue]);
     assert!(!read(&format!("a = {}", "[".repeat(100_000))).1.is_empty());

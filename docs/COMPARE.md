@@ -38,7 +38,7 @@ OVERTONE_LIBRARY=../my-library cargo test --locked --release --no-fail-fast \
 | `stave-intent` | Descriptions parse without unread keys or syntax faults. |
 | `stave-controls` | Conditions retain their meaning after parsing, spelling and reparsing. |
 | `stave-controls` | Sliders round-trip. The test reports control faults for review. |
-| `stave-controls` | Valid format 98 descriptions expand unchanged. Spans are valid. Incremental and fresh findings agree after a prefix edit. |
+| `stave-controls` | Valid format 98 descriptions expand unchanged. Spans are valid. Rechecked controls and findings match a fresh read after a prefix edit. |
 | `stave-records` | Export, state, import and profile views read successfully and empty edit batches preserve the original bytes. |
 
 ## Interpret failures
@@ -61,11 +61,14 @@ synthetic fixtures before adding a regression test.
 
 Run `cargo bench --locked -p stave-controls --bench editor` for a synthetic comparison. The
 benchmark reports median nanoseconds per operation across 11 samples after a warm-up. It uses
-ten and 2,000 entries. Setup happens outside the measured loops. Diagnostics start with a
-parsed description. Both incremental cases change one condition and check the result against
-a fresh pass. One uses a repeated expression. The other gives every piece a distinct expression.
-Rename and audit reuse the source reference index. A state edit includes checking the resulting
-file. No timing threshold affects tests.
+ten and 2,000 entries. Setup happens outside the measured loops. No timing threshold affects tests.
+
+- The two read timings cover `Intent::read` from text, once with pieces and once with options.
+  The scan and tree timings measure individual stages of the piece read.
+- Control construction and diagnostics start with a parsed description. The condition cases
+  change one expression among repeated or distinct expressions. The mesh case changes one
+  scale and leaves all switches untouched. Each recheck must agree with a fresh check.
+- Rename and audit reuse the source reference index. A state edit includes checking the result.
 
 Use the same toolchain, machine, build profile and input library for both revisions. Keep other
 workloads quiet, repeat runs and report the median. Record the input counts and separate elapsed

@@ -171,7 +171,8 @@ pub fn formed(state: &BTreeMap<String, i32>) -> bool {
 
 /// Whether the condition `text` names `Figure` among `choices`, whatever figure or form it names with it.
 pub fn mentions(text: &str, choices: &Choices) -> bool {
-    text.to_ascii_lowercase().contains("figure") && words(text).iter().any(|w| w.role == Role::Variable && is_figure(choices.variable(w.text)))
+    text.as_bytes().windows(FIGURE.len()).any(|s| s.eq_ignore_ascii_case(FIGURE.as_bytes())) &&
+        words(text).iter().any(|w| w.role == Role::Variable && is_figure(choices.variable(w.text)))
 }
 
 pub(crate) fn among(values: impl IntoIterator<Item = i32>) -> Diagram<bool> {

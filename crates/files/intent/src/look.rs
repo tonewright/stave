@@ -4,7 +4,7 @@
 use stave_doc::{Id, Tree};
 
 /// One `[look.<name>]`: a named set of choices worn together by a press, or the steps a press goes through.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Look {
     /// The look's table: its key is the look's name.
     pub table: Id,
@@ -23,7 +23,7 @@ pub struct Look {
 
 /// One step of a look's `steps`: a table of choices, an array of pieces, each such a table, the first whose `when`
 /// holds worn, or an array of such arrays, each group worn so.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
     pub table: Id,
     /// `when`: where landing on it applies it; of a piece, where it is the one worn.

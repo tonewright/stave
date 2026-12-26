@@ -298,6 +298,7 @@ dependencies = [
 name = "stave-intent"
 version = "0.2.0"
 dependencies = [
+ "fx-hash",
  "stave-condition",
  "stave-doc",
  "stave-schema",

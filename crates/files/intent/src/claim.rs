@@ -64,6 +64,7 @@ pub(crate) fn claims(tree: &Tree<'_>, all: Id, adjust: bool, out: &mut Vec<Claim
 }
 
 pub(crate) fn pieces(tree: &Tree<'_>, all: Id, out: &mut Vec<Piece>, unread: &mut Vec<Id>) {
+    out.reserve(tree.len(all));
     for (_, table) in tree.entries(all) {
         if !tree.is_table(table) {
             unread.push(table);
@@ -87,6 +88,7 @@ pub(crate) fn pieces(tree: &Tree<'_>, all: Id, out: &mut Vec<Piece>, unread: &mu
 }
 
 pub(crate) fn meshes(tree: &Tree<'_>, all: Id, out: &mut Vec<Mesh>, unread: &mut Vec<Id>) {
+    out.reserve(tree.len(all));
     for (_, table) in tree.entries(all) {
         if !tree.is_table(table) {
             unread.push(table);

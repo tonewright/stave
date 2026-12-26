@@ -46,7 +46,7 @@ pub(super) fn keys<'a>(src: &'a str, span: Span, out: &mut Vec<(Cow<'a, str>, Sp
     }
 }
 
-fn bare(c: u8) -> bool {
+pub(super) fn bare(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'_' || c == b'-' || c >= 0x80
 }
 
@@ -55,6 +55,9 @@ pub(super) type Keys<'a> = Vec<(Cow<'a, str>, Span)>;
 pub(super) fn value<'a>(tree: &mut Tree<'a>, keys: &mut Keys<'a>, span: Span, node: u32) -> u32 {
     let mut at = span.from as usize;
     let end = span.to as usize;
+    if matches!(tree.src.as_bytes().get(at), Some(b'\'' | b'"')) && checked(tree.src, at, end) == Shape::String {
+        return tree.push(Shape::String, Made::Inline, span, node);
+    }
     let v = one(tree, keys, &mut at, end, node, 0);
     skip(tree.src.as_bytes(), &mut at, end, true);
     if at < end {
@@ -286,6 +289,9 @@ fn scalar(text: &str) -> Shape {
 }
 
 pub(super) fn integer(text: &str) -> Option<i64> {
+    if let [digit @ b'0'..=b'9'] = text.as_bytes() {
+        return Some(i64::from(digit - b'0'));
+    }
     let (radix, digits) = match text.get(..2) {
         Some("0x") => (16, &text[2..]),
         Some("0o") => (8, &text[2..]),

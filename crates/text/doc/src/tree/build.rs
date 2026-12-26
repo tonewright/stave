@@ -70,6 +70,9 @@ pub(super) fn build<'a>(doc: &Document<'a>, watch: Option<FxMap<Id, Vec<Span>>>)
 
 fn trailing(tree: &mut Tree<'_>, node: &Node) {
     let (head, line) = (node.head.to as usize, node.span.to as usize);
+    if !node.double && matches!(&tree.src[head..line], "]\n" | "]\r\n" | "]") {
+        return;
+    }
     let Some(close) = tree.src[head..line].find(']') else { return };
     let after = head + close + if node.double { 2 } else { 1 };
     let rest = tree.src[after..line].trim();
@@ -174,6 +177,10 @@ fn descend<'a>(tree: &mut Tree<'a>, table: u32, key: &Cow<'a, str>, span: Span, 
 
 fn entry<'a>(tree: &mut Tree<'a>, keys: &mut parse::Keys<'a>, table: u32, node: &Node, at: u32) {
     let value = parse::value(tree, keys, node.tail, at);
+    let name = node.head.of(tree.src);
+    if !name.is_empty() && name.bytes().all(parse::bare) {
+        return tree.place(table, &[(Cow::Borrowed(name), node.head)], value, at);
+    }
     if !parse::keys(tree.src, node.head, keys) {
         tree.fault(node.head, FaultKind::BadKey);
         return;
@@ -192,7 +199,16 @@ impl<'a> Tree<'a> {
 
     fn index_from(&mut self, table: u32, child: u32) {
         let t = &self.slots[table as usize];
-        let mut at = if t.count == WALKED + 1 { t.first } else { child };
+        let mut at = if t.count == WALKED + 1 {
+            if self.index.is_empty() {
+                self.index.reserve((self.slots.capacity() / 4).clamp(t.count as usize, 4096));
+            } else {
+                self.index.reserve(t.count as usize);
+            }
+            t.first
+        } else {
+            child
+        };
         while at != NONE {
             let slot = &self.slots[at as usize];
             self.index.entry((table, slot.key.clone())).or_insert(at);

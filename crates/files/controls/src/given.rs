@@ -8,7 +8,7 @@ use stave_condition::Choices;
 use stave_doc::Tree;
 
 /// Optional facts from the mod's export and the game's figure and form tables.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Given {
     identities: BTreeMap<String, Identity>,
     figures: Option<Vec<String>>,
@@ -44,7 +44,10 @@ impl Given {
     }
 
     pub(crate) fn identity(&self, key: &str) -> Option<&Identity> {
-        self.identities.get(&key.to_ascii_lowercase())
+        if self.identities.is_empty() {
+            return None;
+        }
+        self.identities.get(stave_condition::folded(key).as_ref())
     }
 
     pub(crate) fn tells_figures(&self) -> bool {

@@ -43,8 +43,11 @@ pub fn read(text: &str, choices: &Choices, named: &Named) -> Result<Condition, F
 /// Parse as in [`read`] and report unknown or negated figure names.
 pub fn read_doubted(text: &str, choices: &Choices, named: &Named) -> Result<(Condition, Doubts), Fault> {
     let raw = parsed(text, choices, named)?;
+    if !figure::mentions(text, choices) {
+        return Ok((told(text, raw, choices)?, Doubts::default()));
+    }
     let when = told(text, raw.clone(), choices)?;
-    let doubts = if figure::mentions(text, choices) { figure::doubts(text, raw.meaning(), choices) } else { Doubts::default() };
+    let doubts = figure::doubts(text, raw.meaning(), choices);
     Ok((when, doubts))
 }
 
@@ -97,7 +100,11 @@ struct Level {
 impl Level {
     fn close(self) -> Result<Held, TooLarge> {
         let Level { mut any, all, .. } = self;
-        any.push(joined(all, Held::and)?);
+        let term = joined(all, Held::and)?;
+        if any.is_empty() {
+            return Ok(term);
+        }
+        any.push(term);
         joined(any, Held::or)
     }
 
