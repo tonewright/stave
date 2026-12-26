@@ -6,23 +6,42 @@ comments, spacing and line endings outside the text you change.
 
 [Stave 0.3.0](https://github.com/tonewright/stave/releases/tag/v0.3.0) · [File formats](docs/FILES.md) · [Contributing](CONTRIBUTING.md) · [GPL-3.0-or-later](LICENSE)
 
-## A format 98 example
+## Switch from a jacket to a raincoat
 
-This `overtone.mod.toml` gives the player a switch called `hood`. The `when`
-condition shows the hood only while the switch is on.
+In this format 98 example, the player starts in a jacket. Selecting the raincoat
+unlocks a hood switch. Pressing **F6** applies the [Rain look](docs/CONTROLS.md#looks),
+which selects the raincoat and raises the hood in one step.
 
 ```toml
 format = 98
+name = "Changing Weather"
+
+[option.outerwear]
+choices = ["Jacket", "Raincoat"]
+default = "Jacket"
 
 [option.hood]
 default = "off"
+when = "outerwear is Raincoat"
+
+[piece.Jacket]
+when = "outerwear is Jacket"
+
+[piece.Raincoat]
+when = "outerwear is Raincoat"
 
 [piece.Hood]
-when = "hood"
+when = "outerwear is Raincoat and hood"
+
+[look.Rain]
+key = "F6"
+outerwear = "Raincoat"
+hood = "on"
 ```
 
-The hood starts hidden. Overtone saves the player's choice in `.overtone/state.toml`,
-so turning the hood on leaves the author's default intact.
+The two hood conditions serve different purposes. On the [option](docs/CONTROLS.md#a-switchs-choices),
+`when` controls whether the switch is available. On the piece, it controls visibility.
+Switching back to the jacket hides the hood even if the player left the switch on.
 
 ## The five mod files
 
@@ -47,25 +66,29 @@ Add `stave-records` to your `Cargo.toml`. You need Git read access to Stave.
 stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
 ```
 
-Put this in `src/main.rs` and run `cargo run`. The example changes the saved value from
-`0` (off) to `1` (on) in memory. Your application decides when to write the result.
+Suppose the player has already selected the raincoat. In this example, `Jacket` maps to `0`
+and `Raincoat` to `1`. The hood is off. This edit turns it on in `.overtone/state.toml`
+without changing the defaults in `overtone.mod.toml`.
+
+Put this in `src/main.rs` and run `cargo run`.
 
 ```rust
 use stave_records::{File, Kind};
 
 fn main() {
-    let source = "[chosen]\nhood = 0 # rain gear\n";
+    let source = "[chosen]\nouterwear = 1 # Raincoat\nhood = 0\n";
     let state = File::read(Kind::State, source).unwrap();
     let updated = state.choose("hood", 1.0, None).unwrap();
     print!("{updated}");
 }
 ```
 
-The comment stays in place.
+Only the hood value changes. Stave returns the text and leaves saving it to your application.
 
 ```toml
 [chosen]
-hood = 1 # rain gear
+outerwear = 1 # Raincoat
+hood = 1
 ```
 
 ## Guides
