@@ -5,7 +5,8 @@
 ## Lines
 
 `Document::parse` borrows the input. It records spans for headers, entries and the text between them,
-including comments, blank lines and unrecognized lines. An entry can span several lines if brackets
+including comments, blank lines and unrecognized lines. Quoted keys can contain `=` or `]`
+without ending the key or header. An entry can span several lines if brackets
 remain open. The spans cover every byte. Until an edit occurs, `Document::render` returns the original
 string by reference, even for malformed input.
 

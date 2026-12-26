@@ -14,17 +14,7 @@ use crate::{Document, Kind, Span};
 // time: byte by byte it was 40% of building a description's tree at the release profile's opt-level (14.6 µs against
 // 1.4 µs on a 12.6 KB description).
 fn structural(b: &[u8]) -> usize {
-    const LOW: u64 = 0x7f7f_7f7f_7f7f_7f7f;
-    const ONES: u64 = 0x0101_0101_0101_0101;
-    let zero = |x: u64| !(((x & LOW) + LOW) | x | LOW) >> 7;
-    let (words, rest) = b.as_chunks::<8>();
-    let mut n = 0usize;
-    for word in words {
-        let w = u64::from_le_bytes(*word);
-        let hits = b",{[.".iter().map(|c| zero(w ^ (ONES * u64::from(*c)))).sum::<u64>();
-        n += (hits.wrapping_mul(ONES) >> 56) as usize;
-    }
-    n + rest.iter().filter(|c| matches!(c, b',' | b'{' | b'[' | b'.')).count()
+    crate::skip::count(b, b",{[.")
 }
 
 // Past this many keys a table is found through its index: walking a table and indexing it cross near 44 keys, measured.

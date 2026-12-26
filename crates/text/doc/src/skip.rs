@@ -6,6 +6,20 @@
 const ONES: u64 = 0x0101_0101_0101_0101;
 const HIGH: u64 = 0x8080_8080_8080_8080;
 
+#[inline]
+pub(crate) fn count<const N: usize>(b: &[u8], marks: &[u8; N]) -> usize {
+    const LOW: u64 = 0x7f7f_7f7f_7f7f_7f7f;
+    let zero = |x: u64| !(((x & LOW) + LOW) | x | LOW) >> 7;
+    let (words, rest) = b.as_chunks::<8>();
+    let mut n = 0usize;
+    for word in words {
+        let w = u64::from_le_bytes(*word);
+        let hits = marks.iter().map(|c| zero(w ^ (ONES * u64::from(*c)))).sum::<u64>();
+        n += (hits.wrapping_mul(ONES) >> 56) as usize;
+    }
+    n + rest.iter().filter(|c| marks.contains(c)).count()
+}
+
 /// The first of `marks` in `b` from `at`, or `b`'s end.
 #[inline]
 pub(crate) fn to<const N: usize>(b: &[u8], at: usize, marks: [u8; N]) -> usize {
@@ -49,6 +63,15 @@ fn closed(b: &[u8], at: usize, quote: u8) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn line_counts_include_adjacent_breaks_and_an_incomplete_last_word() {
+        let bytes = b"\n\nabc\r\n\n\n123456\n\n\n\n\n\n\n\n\nend";
+        for end in 0..=bytes.len() {
+            let input = &bytes[..end];
+            assert_eq!(count(input, b"\n"), input.iter().filter(|&&b| b == b'\n').count());
+        }
+    }
 
     #[test]
     fn the_first_mark_is_found_at_any_place_beside_any_byte() {

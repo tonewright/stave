@@ -107,44 +107,36 @@ pub(crate) fn scan(src: &str) -> Vec<Node> {
     nodes
 }
 
+#[inline]
+fn delimiter(b: &[u8], mut at: usize, stop: u8) -> Option<usize> {
+    loop {
+        at = to(b, at, [stop, b'\n', b'\'', b'"']);
+        match b.get(at)? {
+            b'\'' => at = literal(b, at),
+            b'"' => at = basic(b, at),
+            b'\n' => return None,
+            _ => return Some(at),
+        }
+    }
+}
+
 fn header(b: &[u8], start: usize, at: usize, i: &mut usize) -> Option<Node> {
     let double = b.get(at + 1) == Some(&b'[');
     let open = at + if double { 2 } else { 1 };
 
-    let mut j = open;
-    while j < b.len() && b[j] != b'\n' {
-        match b[j] {
-            b'\'' => j = literal(b, j),
-            b'"' => j = basic(b, j),
-            b']' => break,
-            _ => j += 1,
-        }
-    }
-    if j >= b.len() || b[j] != b']' {
-        return None;
-    }
+    let j = delimiter(b, open, b']')?;
     if double && b.get(j + 1) != Some(&b']') {
         return None;
     }
 
     let name = trimmed(b, open, j);
-    *i = line_end(b, j);
+    let end = j + 1 + usize::from(double);
+    *i = if b.get(end) == Some(&b'\n') { end + 1 } else { line_end(b, end) };
     Some(Node::header(Span::new(start, *i), name, double))
 }
 
 fn entry(b: &[u8], start: usize, at: usize, i: &mut usize) -> Option<Node> {
-    let mut j = at;
-    while j < b.len() && b[j] != b'\n' {
-        match b[j] {
-            b'\'' => j = literal(b, j),
-            b'"' => j = basic(b, j),
-            b'=' => break,
-            _ => j += 1,
-        }
-    }
-    if j >= b.len() || b[j] != b'=' {
-        return None;
-    }
+    let j = delimiter(b, at, b'=')?;
     let key = trimmed(b, at, j);
     if key.is_empty() {
         return None;
@@ -205,7 +197,7 @@ fn value(b: &[u8], start: usize) -> (usize, usize) {
 }
 
 fn lines(b: &[u8]) -> usize {
-    b.iter().filter(|c| **c == b'\n').count() + 1
+    crate::skip::count(b, b"\n") + 1
 }
 
 fn line_end(b: &[u8], at: usize) -> usize {
@@ -282,6 +274,23 @@ mod tests {
         let nodes = scan(src);
         assert_eq!(nodes[0].kind, Kind::Header);
         assert_eq!(nodes[0].head.of(src), "mesh.component.0.sheets.when.'a]b'");
+    }
+
+    #[test]
+    fn delimiters_across_word_boundaries_ignore_quoted_bytes_and_stop_at_line_ends() {
+        for n in 0..24 {
+            let prefix = "x".repeat(n);
+            let name = format!("{prefix}.'a]b'.\"c\\\"=d\"");
+            let src = format!("[[{name}]]\r\n{name} = '\u{e9}'\n[{prefix} # incomplete\nbare\nlast=2");
+            let nodes = scan(&src);
+            assert!(nodes[0].double);
+            assert_eq!(nodes[0].head.of(&src), name);
+            assert_eq!(nodes[1].head.of(&src), name);
+            assert_eq!(nodes[1].tail.of(&src), "'\u{e9}'");
+            assert_eq!(nodes[2].kind, Kind::Trivia);
+            assert_eq!(nodes[3].kind, Kind::Trivia);
+            assert_eq!(nodes[4].head.of(&src), "last");
+        }
     }
 
     #[test]
