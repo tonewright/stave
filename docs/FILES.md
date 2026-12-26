@@ -28,9 +28,9 @@ stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
 stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
 ```
 
-You need Git read access to Stave. The description reader and schema also depend on
-[Clef](../CONTRIBUTING.md#clef-metronome-and-tacet). If you use Clef or Tacet directly,
-match the [shared revisions](BOUNDARIES.md#shared-types) in [Cargo.toml](../Cargo.toml).
+You need Git read access to Stave. The `v0.3.0` description reader and schema fetch texture
+names from Clef. The current workspace gets them from [Lexicon](../CONTRIBUTING.md#lexicon-metronome-and-tacet).
+When combining libraries, match the [shared revisions](BOUNDARIES.md#shared-types) of the version you use.
 
 ## Edit a description
 

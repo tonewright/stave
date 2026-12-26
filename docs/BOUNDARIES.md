@@ -13,7 +13,8 @@ the file contents and game data. It decides when to write files and how to apply
 | Description keys, allowed values, localization and condition syntax | Stave `words` |
 | Description, export, import, profile and state views | Stave `files` |
 | Switches, sliders, looks, references and paired edits | Stave `files` |
-| XXMI INI semantics, keyboard names and texture vocabulary | Clef |
+| Keyboard chords, key names and texture vocabulary | Lexicon |
+| XXMI INI evaluation and key activation | Clef |
 | Condition evaluation and equivalence | Tacet |
 | Object layouts, forms and game-specific expressions | Each game's repository |
 | Importing INIs, merging changes and rendering | Overtone |
@@ -40,10 +41,10 @@ the host has adopted.
 
 ## Shared types
 
-Stave uses `tacet` and `fx-hash` from Tacet, and `xxmi-key` and `texture-words` from Clef.
+Stave uses `tacet` and `fx-hash` from Tacet, and `xxmi-key` and `texture-words` from [Lexicon](https://github.com/tonewright/lexicon).
 Some of their types appear in Stave's public API. Two Git revisions of the same crate produce
 distinct Rust types. Keep shared revisions aligned across callers. See
-[dependency updates](../CONTRIBUTING.md#clef-metronome-and-tacet).
+[dependency updates](../CONTRIBUTING.md#lexicon-metronome-and-tacet).
 
 Tacet normalizes conditions by meaning. It lowercases variable names and can remove a variable
 when a condition is always true. Expanding clauses across variables can multiply the work.

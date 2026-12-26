@@ -377,7 +377,7 @@ dependencies = [
 [[package]]
 name = "texture-words"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/clef?rev=8cea4e8452cd644f7b1d49b4bc789bf831add95d#8cea4e8452cd644f7b1d49b4bc789bf831add95d"
+source = "git+https://github.com/tonewright/lexicon?rev=5fe835c9ac71d21a651d2a6e120b7f3e4ed4870e#5fe835c9ac71d21a651d2a6e120b7f3e4ed4870e"
 
 [[package]]
 name = "tinyvec"
@@ -448,7 +448,7 @@ checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 [[package]]
 name = "xxmi-key"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/clef?rev=8cea4e8452cd644f7b1d49b4bc789bf831add95d#8cea4e8452cd644f7b1d49b4bc789bf831add95d"
+source = "git+https://github.com/tonewright/lexicon?rev=5fe835c9ac71d21a651d2a6e120b7f3e4ed4870e#5fe835c9ac71d21a651d2a6e120b7f3e4ed4870e"
 dependencies = [
  "serde",
 ]

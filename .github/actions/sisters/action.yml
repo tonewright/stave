@@ -1,5 +1,5 @@
-name: Fetch Clef, Metronome and Tacet
-description: Fetch pinned Cargo dependencies using app access for Clef and Metronome.
+name: Fetch Lexicon, Metronome and Tacet
+description: Fetch pinned Cargo dependencies using app access for Lexicon and Metronome.
 inputs:
   client-id:
     required: true
@@ -17,7 +17,7 @@ runs:
         private-key: ${{ inputs.private-key }}
         owner: tonewright
         repositories: |
-          clef
+          lexicon
           metronome
         permission-contents: read
     - shell: bash
@@ -29,6 +29,6 @@ runs:
         echo "::add-mask::$header"
         unset SISTERS_TOKEN
         export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2
-        export GIT_CONFIG_KEY_0=http.https://github.com/tonewright/clef.extraheader GIT_CONFIG_VALUE_0="$header"
+        export GIT_CONFIG_KEY_0=http.https://github.com/tonewright/lexicon.extraheader GIT_CONFIG_VALUE_0="$header"
         export GIT_CONFIG_KEY_1=http.https://github.com/tonewright/metronome.extraheader GIT_CONFIG_VALUE_1="$header"
         cargo fetch --locked

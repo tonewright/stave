@@ -4,7 +4,7 @@
 
 Install [rustup](https://rustup.rs/) and Git. Rustup reads [rust-toolchain.toml](rust-toolchain.toml)
 when you run Cargo from the repository root. Configure Git access to the
-[private dependencies](#clef-metronome-and-tacet) before the first build.
+[private dependencies](#lexicon-metronome-and-tacet) before the first build.
 
 ```sh
 cargo fetch --locked
@@ -53,17 +53,17 @@ The code is formatted by hand. Keep diffs focused and leave unrelated formatting
 Add a regression test for each fix. Use synthetic data for committed tests. Keep real mod files,
 identifiers, machine paths and run output outside the repository.
 
-## Clef, Metronome and Tacet
+## Lexicon, Metronome and Tacet
 
-Stave shares two crates with the importer through [Clef](https://github.com/tonewright/clef).
+Stave and Clef share two crates through [Lexicon](https://github.com/tonewright/lexicon).
 `stave-intent` and `stave-schema` use `texture-words` to recognize texture names and suggest
 corrections. `stave-controls` uses `xxmi-key` to parse and print key bindings such as `Ctrl+F6`.
 This keeps the same names valid in imported mods and hand-written descriptions.
-`stave-records` and `stave-doc` work without Clef.
+`stave-records` and `stave-doc` work without Lexicon. No Stave crate depends on Clef.
 
 [Tacet 0.2.0](https://github.com/tonewright/tacet) supplies condition logic and hashing.
 [Metronome](https://github.com/tonewright/metronome) checks repository rules.
-Tacet is public. Clef and Metronome require read access. Cargo uses the Git CLI for authentication.
+Tacet is public. Lexicon and Metronome require read access. Cargo uses the Git CLI for authentication.
 If fetching fails, verify that Git can read each repository with your current account.
 
 Pin revisions in the root [Cargo.toml](Cargo.toml). To test a local dependency change,
@@ -71,7 +71,7 @@ use a temporary Cargo `[patch]`. Commit the change in its own project, remove th
 update the pins in Stave, Clef and Overtone together where they share the dependency.
 
 CI uses the Tonewright Dependencies GitHub App. Maintainers grant the app read access to
-Clef and Metronome and configure `DEPENDENCIES_APP_CLIENT_ID` and `DEPENDENCIES_APP_PRIVATE_KEY` as a
+Lexicon and Metronome and configure `DEPENDENCIES_APP_CLIENT_ID` and `DEPENDENCIES_APP_PRIVATE_KEY` as a
 repository variable and secret respectively. The [fetch action](.github/actions/sisters/action.yml)
 limits the token to that step.
 

@@ -1,4 +1,4 @@
-# Use Git credentials for the private Clef and Metronome dependencies.
+# Use Git credentials for the private Lexicon and Metronome dependencies.
 [net]
 git-fetch-with-cli = true
 

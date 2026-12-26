@@ -11,6 +11,14 @@ without installing a game.
 [File formats](FILES.md) lists the supported versions and APIs.
 [Project boundaries](BOUNDARIES.md) identifies which project owns each operation.
 
+## Shared names
+
+Stave reads keyboard chords and texture names through [Lexicon](BOUNDARIES.md#shared-types).
+Keeping copies here would let the importer and editor accept different spellings. Taking these
+crates from Clef required access to the evaluator repository to build a description editor.
+Stave enables serialization for public keys. It reads legacy key names without the INI writer,
+browser event mapping or press handling.
+
 ## Preserve the original text
 
 A typed model alone loses comments, unknown keys and the user's spelling. Stave keeps three views

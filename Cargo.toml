@@ -38,8 +38,8 @@ stave-schema = { path = "crates/words/schema" }
 stave-table = { path = "crates/text/table" }
 stave-wording = { path = "crates/words/wording" }
 tacet = { git = "https://github.com/tonewright/tacet", rev = "4843acbe1b3225cca2bb4a8ad490ec5c792dd27d" }
-texture-words = { git = "https://github.com/tonewright/clef", rev = "8cea4e8452cd644f7b1d49b4bc789bf831add95d" }
-xxmi-key = { git = "https://github.com/tonewright/clef", rev = "8cea4e8452cd644f7b1d49b4bc789bf831add95d" }
+texture-words = { git = "https://github.com/tonewright/lexicon", rev = "5fe835c9ac71d21a651d2a6e120b7f3e4ed4870e" }
+xxmi-key = { git = "https://github.com/tonewright/lexicon", rev = "5fe835c9ac71d21a651d2a6e120b7f3e4ed4870e", features = ["serde"] }
 
 [profile.dev.package."*"]
 opt-level = 1

@@ -17,5 +17,5 @@
 | [Contributing](CONTRIBUTING.md) | Setup, checks, dependencies and commit conventions |
 | [Repository rules](CLAUDE.md) | Layering, style, compatibility and review requirements |
 | [Testing a library](docs/COMPARE.md) | Optional read-only checks against real files |
-| [Project boundaries](docs/BOUNDARIES.md) | Ownership across Stave, Overtone, Clef and Tacet |
+| [Project boundaries](docs/BOUNDARIES.md) | Ownership across Stave, Overtone, Lexicon, Clef and Tacet |
 | [Design decisions](docs/DESIGN.md) | Implementation choices, alternatives and stages of host adoption |
