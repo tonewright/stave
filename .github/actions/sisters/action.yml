@@ -1,5 +1,5 @@
 name: Fetch Clef, Metronome and Tacet
-description: Fetch the pinned private crates of the sister projects for Cargo.
+description: Fetch pinned Cargo dependencies using app access for Clef and Metronome.
 inputs:
   client-id:
     required: true
@@ -19,7 +19,6 @@ runs:
         repositories: |
           clef
           metronome
-          tacet
         permission-contents: read
     - shell: bash
       env:
@@ -29,8 +28,7 @@ runs:
         header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SISTERS_TOKEN" | base64 | tr -d '\n')"
         echo "::add-mask::$header"
         unset SISTERS_TOKEN
-        export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=3
+        export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2
         export GIT_CONFIG_KEY_0=http.https://github.com/tonewright/clef.extraheader GIT_CONFIG_VALUE_0="$header"
-        export GIT_CONFIG_KEY_1=http.https://github.com/tonewright/tacet.extraheader GIT_CONFIG_VALUE_1="$header"
-        export GIT_CONFIG_KEY_2=http.https://github.com/tonewright/metronome.extraheader GIT_CONFIG_VALUE_2="$header"
+        export GIT_CONFIG_KEY_1=http.https://github.com/tonewright/metronome.extraheader GIT_CONFIG_VALUE_1="$header"
         cargo fetch --locked

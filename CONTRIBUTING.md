@@ -58,17 +58,17 @@ identifiers, machine paths and run output outside the repository.
 ## Clef, Metronome and Tacet
 
 [Clef](https://github.com/tonewright/clef) supplies keyboard and texture vocabulary.
-[Tacet](https://github.com/tonewright/tacet) supplies condition logic and hashing.
+[Tacet 0.2.0](https://github.com/tonewright/tacet/tree/v0.2.0) supplies condition logic and hashing.
 [Metronome](https://github.com/tonewright/metronome) checks repository rules.
-All three repositories are private. Cargo uses the Git CLI for authentication.
+Tacet is public. Clef and Metronome require read access. Cargo uses the Git CLI for authentication.
 If fetching fails, verify that Git can read each repository with your current account.
 
 Pin revisions in the root [Cargo.toml](Cargo.toml). To test a local dependency change,
 use a temporary Cargo `[patch]`. Commit the change in its own project, remove the patch and
 update the pins in Stave, Clef and Overtone together where they share the dependency.
 
-CI uses the Tonewright Dependencies GitHub App. Maintainers grant the app read access to the three
-repositories and configure `DEPENDENCIES_APP_CLIENT_ID` and `DEPENDENCIES_APP_PRIVATE_KEY` as a
+CI uses the Tonewright Dependencies GitHub App. Maintainers grant the app read access to
+Clef and Metronome and configure `DEPENDENCIES_APP_CLIENT_ID` and `DEPENDENCIES_APP_PRIVATE_KEY` as a
 repository variable and secret respectively. The [fetch action](.github/actions/sisters/action.yml)
 limits the token to that step.
 

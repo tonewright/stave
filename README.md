@@ -42,7 +42,7 @@ See [project boundaries](docs/BOUNDARIES.md) for the division of responsibilitie
 ## Get started
 
 Stave 0.2.0 supports description format 98. You need [rustup](https://rustup.rs/), Git and read access to
-[three private dependencies](CONTRIBUTING.md#clef-metronome-and-tacet).
+[Clef and Metronome](CONTRIBUTING.md#clef-metronome-and-tacet).
 Run these commands from the repository root. Rustup selects the [pinned toolchain](rust-toolchain.toml).
 
 ```sh
