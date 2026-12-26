@@ -28,3 +28,7 @@ tacet.workspace = true
 
 [lints]
 workspace = true
+
+[[bench]]
+name = "editor"
+harness = false

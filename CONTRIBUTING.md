@@ -30,6 +30,7 @@ Choose the shortest check that exercises your change while you work.
 | Run one test or a group by name | `cargo test --locked -p stave-controls rename` |
 | Run the workspace unit and integration tests | `cargo test --locked --workspace --lib --tests` |
 | Check the examples for one crate | `cargo test --locked -p stave-intent --doc` |
+| Measure common editor operations | `cargo bench --locked -p stave-controls --bench editor` |
 | Check repository rules | `cargo test --locked -p checks` |
 
 Before committing, run the full suite including documentation examples.

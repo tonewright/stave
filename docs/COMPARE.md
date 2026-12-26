@@ -59,6 +59,14 @@ synthetic fixtures before adding a regression test.
 
 ## Measure a change
 
+Run `cargo bench --locked -p stave-controls --bench editor` for a synthetic comparison. The
+benchmark reports median nanoseconds per operation across 11 samples after a warm-up. It uses
+ten and 2,000 entries. Setup happens outside the measured loops. Diagnostics start with a
+parsed description. Both incremental cases change one condition and check the result against
+a fresh pass. One uses a repeated expression. The other gives every piece a distinct expression.
+Rename and audit reuse the source reference index. A state edit includes checking the resulting
+file. No timing threshold affects tests.
+
 Use the same toolchain, machine, build profile and input library for both revisions. Keep other
 workloads quiet, repeat runs and report the median. Record the input counts and separate elapsed
 time from the reader timings printed by the tests.
