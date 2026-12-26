@@ -12,7 +12,7 @@
 | `.overtone/state.toml` | `File::read(Kind::State, text)` | `version = 1`, also the default |
 | `overtone.profile.toml` | `File::read(Kind::Profile, text)` | `version = 2`, also the default |
 
-Stave 0.3.0 reads the same file versions as 0.2.0. No migration is needed.
+Stave 0.3.1 reads the same file versions as 0.2.0 and 0.3.0. No migration is needed.
 Your application opens files, coordinates writes and saves the text Stave returns.
 [Host integration](DESIGN.md#steps) tracks which readers Overtone uses.
 
@@ -23,19 +23,19 @@ Add the crates you need to `Cargo.toml`. The description examples use `stave-int
 
 ```toml
 [dependencies]
-stave-intent = { git = "https://github.com/tonewright/stave" }
-stave-schema = { git = "https://github.com/tonewright/stave" }
-stave-records = { git = "https://github.com/tonewright/stave" }
+stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.3.1" }
+stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.3.1" }
+stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.3.1" }
 ```
 
-The other guides use the same Git URL. For [controls](CONTROLS.md), add `stave-controls` and
+Use the same Git URL and tag for each crate. For [controls](CONTROLS.md), add `stave-controls` and
 `stave-intent`. For [conditions](CONDITIONS.md), add `stave-condition`. For [TOML edits](DIALECT.md),
 add `stave-doc`.
 
-Use the default branch for a public build. The `v0.2.0` and `v0.3.0` tags still depend on
-private crates from Clef. Current builds use [Lexicon](../CONTRIBUTING.md#lexicon-metronome-and-tacet).
-For reproducible builds, commit your application's `Cargo.lock` or set the same `rev` for every
-Stave crate. Match [shared types](BOUNDARIES.md#shared-types) across libraries.
+Stave 0.3.1 uses [Lexicon](../CONTRIBUTING.md#lexicon-metronome-and-tacet) for keyboard
+and texture names. Earlier tags require private crates from Clef. If your application uses
+`xxmi-key` directly with Stave, switch to `key-chord` at the [revision Stave uses](../Cargo.toml)
+so the [shared types](BOUNDARIES.md#shared-types) match.
 
 ## Edit a description
 

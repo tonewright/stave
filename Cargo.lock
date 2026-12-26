@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "blake3-digest"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "blake3",
 ]
@@ -55,7 +55,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "checks"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "key-chord",
  "metronome",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "contained"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "unicode-normalization",
 ]
@@ -100,7 +100,7 @@ checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
 name = "file-version"
-version = "0.3.0"
+version = "0.3.1"
 
 [[package]]
 name = "find-msvc-tools"
@@ -279,7 +279,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "stave-condition"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "fx-hash",
  "stave-table",
@@ -288,7 +288,7 @@ dependencies = [
 
 [[package]]
 name = "stave-controls"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "fx-hash",
  "key-chord",
@@ -303,7 +303,7 @@ dependencies = [
 
 [[package]]
 name = "stave-doc"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "file-version",
  "fx-hash",
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "stave-intent"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "fx-hash",
  "stave-condition",
@@ -323,18 +323,18 @@ dependencies = [
 
 [[package]]
 name = "stave-locale"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "stave-piece-names"
-version = "0.3.0"
+version = "0.3.1"
 
 [[package]]
 name = "stave-records"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contained",
  "file-version",
@@ -343,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "stave-schema"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "regex",
  "serde_json",
@@ -354,7 +354,7 @@ dependencies = [
 
 [[package]]
 name = "stave-table"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "blake3-digest",
  "file-version",
@@ -363,7 +363,7 @@ dependencies = [
 
 [[package]]
 name = "stave-wording"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "stave-doc",
  "stave-locale",

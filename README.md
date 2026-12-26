@@ -60,12 +60,12 @@ See [supported versions](docs/FILES.md#choosing-a-reader) and
 
 ## Change a saved choice in Rust
 
-Add `stave-records` to your `Cargo.toml`. Use the default branch for a public build.
-[Earlier tags](docs/FILES.md#add-the-crates) require private dependencies for some crates.
+Add `stave-records` to your `Cargo.toml`. [Stave 0.3.1](https://github.com/tonewright/stave/releases/tag/v0.3.1)
+is the first release you can build entirely from public dependencies.
 
 ```toml
 [dependencies]
-stave-records = { git = "https://github.com/tonewright/stave" }
+stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.3.1" }
 ```
 
 Suppose the player has already selected the raincoat. In this example, `Jacket` maps to `0`
