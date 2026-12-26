@@ -55,7 +55,12 @@ identifiers, machine paths and run output outside the repository.
 
 ## Clef, Metronome and Tacet
 
-[Clef](https://github.com/tonewright/clef) supplies keyboard and texture vocabulary.
+Stave shares two crates with the importer through [Clef](https://github.com/tonewright/clef).
+`stave-intent` and `stave-schema` use `texture-words` to recognize texture names and suggest
+corrections. `stave-controls` uses `xxmi-key` to parse and print key bindings such as `Ctrl+F6`.
+This keeps the same names valid in imported mods and hand-written descriptions.
+`stave-records` and `stave-doc` work without Clef.
+
 [Tacet 0.2.0](https://github.com/tonewright/tacet) supplies condition logic and hashing.
 [Metronome](https://github.com/tonewright/metronome) checks repository rules.
 Tacet is public. Clef and Metronome require read access. Cargo uses the Git CLI for authentication.
