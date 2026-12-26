@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use stave_condition::words::{words, Role};
 use stave_doc::{Id, Made, Span};
@@ -339,9 +339,9 @@ impl Author<'_, '_> {
                 }
             }
         }
-        let mut meshes = std::collections::BTreeSet::new();
-        let mut materials = std::collections::BTreeSet::new();
-        let mut worn = std::collections::BTreeSet::new();
+        let mut meshes = BTreeSet::new();
+        let mut materials = BTreeSet::new();
+        let mut worn = BTreeSet::new();
         let mut complete = false;
         if let Some(tree) = exported {
             let export = stave_records::Export::from_tree(tree);
@@ -352,23 +352,36 @@ impl Author<'_, '_> {
                 worn.extend(mesh.worn(tree).into_iter().filter_map(|id| tree.string(id)));
             }
         }
-        let local: std::collections::BTreeSet<_> = self.intent.materials.iter().map(|m| t.key(m.table)).collect();
-        materials.extend(&local);
-        let like: std::collections::BTreeSet<_> = self.intent.materials.iter().filter_map(|m| m.like).collect();
+        let local: BTreeMap<_, _> = self.intent.materials.iter().enumerate().map(|(i, m)| (t.key(m.table), i)).collect();
+        materials.extend(local.keys().copied());
+        let mut links = BTreeMap::new();
+        let edges: Vec<_> = self.intent.materials.iter().map(|m| {
+            [m.over, m.like].map(|id| {
+                let at = id?;
+                links.insert(at, m.like == id);
+                let name = t.string(at)?;
+                if id == m.over && matches!(name.as_ref(), "game" | "neutral" | "own") {
+                    return None;
+                }
+                Some((at, *local.get(name.as_ref())?))
+            })
+        }).collect();
+        let mut roots = Vec::new();
         for (space, valid) in [(Space::Material, &materials), (Space::Mesh, &meshes)] {
             let Some(entries) = index.names.get(&space) else { continue };
             for (name, e) in entries {
-                if space == Space::Material && complete && !worn.contains(name.as_str()) {
-                    if let Some(at) = e.declaration {
-                        if e.found.iter().all(|r| r.at == at) {
-                            out.push(Finding::new(t.key_span(at), Issue::UnusedMaterial, None));
+                if space == Space::Material && complete {
+                    if let Some(&i) = local.get(name.as_str()) {
+                        let direct = e.found.iter().any(|r| Some(r.at) != e.declaration && !links.contains_key(&r.at));
+                        if direct || worn.contains(name.as_str()) {
+                            roots.push(i);
                         }
                     }
                 }
                 let mut suggestion = None;
                 for r in &e.found {
                     let issue = match space {
-                        Space::Material if like.contains(&r.at) && !local.contains(name.as_str()) => Issue::MissingMaterial,
+                        Space::Material if links.get(&r.at) == Some(&true) && !local.contains_key(name.as_str()) => Issue::MissingMaterial,
                         _ if valid.contains(name.as_str()) => continue,
                         Space::Material if matches!(name.as_str(), "game" | "neutral") || name == "own" && t.key(r.at) == "over" => continue,
                         Space::Material if !complete => Issue::UncheckedMaterial,
@@ -381,27 +394,34 @@ impl Author<'_, '_> {
                 }
             }
         }
-        for over in [true, false] {
-            let mut edges = BTreeMap::new();
-            for m in &self.intent.materials {
-                let Some(at) = (if over { m.over } else { m.like }) else { continue };
-                let Some(target) = t.string(at) else { continue };
-                if !matches!(target.as_ref(), "game" | "own" | "neutral") {
-                    edges.insert(t.key(m.table), (at, target.into_owned()));
+        if complete {
+            let mut used = vec![false; edges.len()];
+            while let Some(i) = roots.pop() {
+                if !used[i] {
+                    used[i] = true;
+                    roots.extend(edges[i].iter().flatten().map(|&(_, next)| next));
                 }
             }
-            while let Some(mut name) = edges.keys().next().copied() {
-                let mut path = BTreeMap::new();
-                while let Some((at, next)) = edges.remove(name) {
-                    path.insert(name.to_owned(), at);
-                    if let Some(&first) = path.get(&next) {
+            for (material, used) in self.intent.materials.iter().zip(used) {
+                if !used {
+                    out.push(Finding::new(t.key_span(material.table), Issue::UnusedMaterial, None));
+                }
+            }
+        }
+        for relation in 0..2 {
+            let mut seen = vec![None; edges.len()];
+            for &start in local.values() {
+                let mut i = start;
+                while seen[i].is_none() {
+                    seen[i] = Some(start);
+                    let Some((at, next)) = edges[i][relation] else { break };
+                    if seen[next] == Some(start) {
                         let mut finding = Finding::new(t.span(at), Issue::CircularMaterial, None);
-                        finding.first = Some(t.span(first));
+                        finding.first = edges[next][relation].map(|(first, _)| t.span(first));
                         out.push(finding);
                         break;
                     }
-                    let Some((&key, _)) = edges.get_key_value(next.as_str()) else { break };
-                    name = key;
+                    i = next;
                 }
             }
         }

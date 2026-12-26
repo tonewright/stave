@@ -109,8 +109,10 @@ also run `stave_schema::validate(&intent.tree)`.
 If the export contains unread blocks, the audit can confirm references it finds. It leaves unresolved
 export targets unchecked and skips unused material warnings.
 
-An unused material has no known direct reference. Removing one may expose other unused materials
-through `like` or `over`. Check the paired export and review each finding before deleting anything.
+The audit starts from materials used by parts, pieces, adjustments, layers, wear targets and the
+paired export. It follows both `like` and `over`. Each declaration it cannot reach receives an
+`UnusedMaterial` advisory, including members of isolated chains and cycles. Review the findings
+before deleting anything. Stave never removes declarations automatically.
 `Finding::risks_loss` flags cases where rewriting from the parsed facts could discard information.
 
 ### Rename a symbol

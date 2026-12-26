@@ -39,6 +39,10 @@ faults remain available even if a caller skips schema validation.
 `Author` indexes typed references on the first lookup. Repeated lookups reuse the index.
 [Renames](CONTROLS.md#editing-a-description) can update a description and its export together.
 
+**Material use.** A reference count misses chains and cycles that no part or exported run uses.
+The audit follows both material links from known uses. It checks each kind of cycle separately
+because the two links resolve different properties. An incomplete export cannot prove absence.
+
 **Shorthand.** An editor can [expand a draft](FILES.md#shorter-drafts) into format 98 before
 saving. An immediate format change would require all existing readers to upgrade. Expansion
 keeps the order explicit and leaves ordinary descriptions unchanged.

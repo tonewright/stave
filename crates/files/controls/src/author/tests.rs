@@ -198,8 +198,11 @@ fn the_audit_separates_missing_facts_from_missing_targets_and_finds_cycles() {
         [&Issue::UnusedCondition, &Issue::CircularMaterial, &Issue::UncheckedMaterial, &Issue::UncheckedMesh]);
     assert!(list[1].first.is_some());
     let view = Author::read(&it, &Given::default(), Some("export=35\n[mesh.main]\n"));
-    assert_eq!(view.audit()[2].issue, Issue::MissingMaterial);
-    assert_eq!(view.audit()[3].issue, Issue::MissingMesh);
+    let list = view.audit();
+    assert_eq!(list.iter().map(|f| &f.issue).collect::<Vec<_>>(), [
+        &Issue::UnusedCondition, &Issue::UnusedMaterial, &Issue::CircularMaterial, &Issue::UnusedMaterial,
+        &Issue::MissingMaterial, &Issue::MissingMesh,
+    ]);
 }
 
 #[test]
@@ -265,4 +268,26 @@ fn the_index_includes_reopened_parent_keys_in_nested_headers() {
         assert_eq!(uses.len(), source.matches("option.Hat").count());
         assert!(uses.iter().all(|r| r.span.of(source) == "Hat"));
     }
+}
+
+#[test]
+fn material_use_follows_both_links_from_description_and_export_roots() {
+    let source = "[material.Leaf]\n[material.Middle]\nover='Leaf'\n[material.Top]\nlike='Middle'\n\
+        [material.Side]\nlike='Leaf'\n[material.Fork]\nlike='Side'\nover='Middle'\n";
+    let exported = "export=35\n[mesh.m.component.0]\nruns=[{material='Top'}]\n";
+    let unused = |s: &str, e| {
+        let it = Intent::read(s);
+        let a = Author::read(&it, &Given::default(), Some(e));
+        a.audit().iter().filter(|f| f.issue == Issue::UnusedMaterial).map(|f| {
+            assert!(!f.risks_loss());
+            f.span.of(s).to_string()
+        }).collect::<Vec<_>>()
+    };
+    assert_eq!(unused(source, "export=35\n"), ["Leaf", "Middle", "Top", "Side", "Fork"]);
+    assert_eq!(unused(source, exported), ["Side", "Fork"]);
+    let worn = format!("{source}[[rule]]\nwear.Hat={{over='Fork'}}\n");
+    assert_eq!(unused(&worn, "export=35\n"), ["Top"]);
+    assert!(unused(&worn, exported).is_empty());
+    let local = "[material.Top]\nlike='own'\nover='neutral'\n[material.own]\n[material.neutral]\n";
+    assert_eq!(unused(local, exported), ["neutral"]);
 }

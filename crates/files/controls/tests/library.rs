@@ -124,6 +124,7 @@ fn authoring_is_lossless_for_published_descriptions() {
     let mut files = 0;
     let mut refused = 0;
     let mut counts = BTreeMap::new();
+    let mut unused = [0; 2];
     for path in &found {
         let text = std::fs::read_to_string(path).unwrap();
         let it = Intent::read(&text);
@@ -138,7 +139,12 @@ fn authoring_is_lossless_for_published_descriptions() {
         assert!(it.expand().unwrap() == text);
         let export = export(path);
         let a = Author::read(&it, &Given::default(), export.as_deref());
-        for f in a.diagnostics().into_iter().chain(a.audit()) {
+        let saved = path.parent().is_some_and(|p| p.ends_with(".overtone/base"));
+        let findings = a.diagnostics();
+        for f in findings.into_iter().chain(a.audit()) {
+            if f.issue == Issue::UnusedMaterial {
+                unused[usize::from(saved)] += 1;
+            }
             assert!(text.get(f.span.from as usize..f.span.to as usize).is_some());
             let kind = match f.issue {
                 Issue::Schema(_) => "schema",
@@ -156,5 +162,5 @@ fn authoring_is_lossless_for_published_descriptions() {
             }
         }
     }
-    eprintln!("{files} format 98 descriptions, {refused} syntax refusals, findings {counts:?}");
+    eprintln!("{files} format 98 descriptions, {refused} syntax refusals, findings {counts:?}, unused materials [current, base] {unused:?}");
 }
