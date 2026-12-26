@@ -1,4 +1,4 @@
-# Clef and Tacet are private: Git holds the access to them, and Cargo's own client would not ask it.
+# Use Git credentials for the private Clef and Metronome dependencies.
 [net]
 git-fetch-with-cli = true
 

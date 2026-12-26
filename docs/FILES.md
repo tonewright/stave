@@ -1,6 +1,6 @@
 # Reading and editing mod files
 
-**Status:** built, 2026-12-26. Stave's text APIs for companion records and opt-in authoring drafts. Host adoption is tracked in [DESIGN](DESIGN.md#steps).
+**Status:** built, 2026-12-26. Supported file versions, Rust examples for all five files and shorthand for format 98 descriptions.
 
 ## Choosing a reader
 
@@ -12,19 +12,73 @@
 | `.overtone/state.toml` | `File::read(Kind::State, text)` | `version = 1`, also the default |
 | `overtone.profile.toml` | `File::read(Kind::Profile, text)` | `version = 2`, also the default |
 
-Import `File` and `Kind` from `stave_records`. A `File` borrows the original text.
-Use node IDs from a typed view with `file.tree()` to inspect values or show their source spans.
-`File::read` rejects syntax errors and unsupported versions. Calling `profile()` on a state file,
-for example, returns `Error::WrongKind`. Use `stave_doc` directly to repair syntax errors.
-The host owns file paths, locks and writes.
+Stave 0.3.0 reads the same file versions as 0.2.0. No migration is needed.
+Your application opens files, coordinates writes and saves the text Stave returns.
+[Host integration](DESIGN.md#steps) tracks which readers Overtone uses.
+
+## Add the crates
+
+Add the crates you need to `Cargo.toml`. Use `stave-intent` and `stave-schema` for the description
+examples and `stave-records` for the other four files. Run each snippet inside `fn main()`.
+
+```toml
+[dependencies]
+stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
+stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
+stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
+```
+
+You need Git read access to Stave. The description reader and schema also depend on
+[Clef](../CONTRIBUTING.md#clef-metronome-and-tacet). If you use Clef or Tacet directly,
+match the [shared revisions](BOUNDARIES.md#shared-types) in [Cargo.toml](../Cargo.toml).
+
+## Edit a description
+
+This edit changes one mesh scale and preserves the author's comment.
+
+```rust
+use stave_intent::{edit::{batch, Change}, Intent};
+
+let source = "format = 98\n[mesh.coat]\nscale = 1.0 # fit\n";
+let intent = Intent::read(source);
+assert!(intent.tree.faults().is_empty());
+assert!(stave_schema::validate(&intent.tree).is_empty());
+
+let updated = batch(&intent, &[Change::Mesh("coat", "scale", "1.25")]).unwrap();
+assert_eq!(updated, "format = 98\n[mesh.coat]\nscale = 1.25 # fit\n");
+```
+
+`Intent::read` returns partial results even for damaged text. Check `tree.faults()` for syntax errors
+and `stave_schema::validate` for missing or invalid fields. For spelling suggestions and source
+locations, use [`Author::findings`](CONTROLS.md#editing-a-description). An editor can
+[recheck the next revision](CONTROLS.md#recheck-after-an-edit) after each change.
+
+## Read a companion file
+
+`File::read` checks syntax, version and the import's `derive` number. It borrows the source text.
+Choose the matching view for the record. Calling `profile()` on a state file returns `Error::WrongKind`.
+Use `file.tree()` with a view's node IDs to locate values in the source.
+Use [`stave_doc`](DIALECT.md) directly to repair syntax errors.
 
 If you already have a `stave_doc::Parsed`, pass it to `Intent::from_parsed(parsed)` or
 `File::from_parsed(kind, parsed)`. Both run the same checks as their `read` methods without parsing the text again.
 
+`File::edit` applies one [edit batch](DIALECT.md#edits) and checks the resulting syntax, header
+and version. Callers changing raw values choose their TOML types. Use `Kind::header` to start a new
+record. Editing an older import preserves its original version. Hosts handle migrations.
+
+### Inspect an export
+
+A mesh component has runs that associate a range with a piece. This edit renames the piece
+on the first run. To rename a symbol across both files, use a [paired edit](CONTROLS.md#rename-a-symbol).
+
 ```rust
 use stave_records::{File, Kind};
 
-let source = "export=35\n[mesh.coat.component.0]\nruns=[{piece='Collar',at=[0,3]}] # first\n";
+let source = "export = 35
+[mesh.coat.component.0]
+runs = [{ piece = 'Collar', at = [0, 3] }] # first
+";
 let file = File::read(Kind::Export, source).unwrap();
 let export = file.export().unwrap();
 let run = &export.only().unwrap().components[0].runs[0];
@@ -32,19 +86,64 @@ let changed = file.edit(|edits| edits.replace(run.piece.unwrap(), "'Lapel'")).un
 assert_eq!(changed, source.replace("Collar", "Lapel"));
 ```
 
-`File::edit` applies one [edit batch](DIALECT.md#edits) and checks the resulting syntax, header
-and version. Callers changing raw values choose their TOML types. Use `Kind::header` to start a new
-record. Editing an older import preserves its original version. Hosts handle migrations.
+`export()` also exposes buffers, remaps, palettes, shape keys, skeletons, passes, resources,
+materials, options and shaders. Check `unread` for unknown blocks or malformed structures.
+[Supply the export](CONTROLS.md#what-a-caller-gives) to resolve option variables and values.
 
-- `export()` gives meshes, components, ranges, runs, buffers, sources, remaps, palettes, shape keys,
-  skeletons, passes, resources, materials, options and shaders. `options` is also the reader used by
-  `stave_controls::Given`. `unread` lists unrecognised top-level blocks and malformed block structures.
-- `import()` gives provenance, picks and conflicts. The original nodes hold digest, mask, pass, word,
-  grouping and composition evidence. Incomplete picks and conflicts appear in `unread`.
-- `state()` stores numeric choices and list positions under ASCII-lowercase names. `choose` changes a choice and
-  sets or clears its list position. It refuses to overwrite an ambiguous spelling or a nonnumeric subtree.
-- `profile()` gives selections, presets, groups, hidden entries, mixes, faces, expressions and slots.
-  The first entry for a mod wins within a list. A saved look takes precedence over saved state.
+### Inspect an import
+
+Read the evidence behind a texture assignment or inspect both sides of a merge conflict.
+
+```rust
+use stave_records::{File, Kind};
+
+let source = "version = 24
+derive = 7
+[picks]
+slots = [{ mesh = 'coat', place = 'cloth', replaces = [1, 2] }]
+";
+let file = File::read(Kind::Import, source).unwrap();
+let import = file.import().unwrap();
+assert_eq!(import.picks[0].mesh, "coat");
+assert!(import.conflicts.is_empty());
+```
+
+Incomplete picks and conflicts appear in `unread`. The original nodes hold digests, masks,
+passes, grouping and composition data.
+
+### Change a saved choice
+
+`state()` looks up variables by lowercase ASCII spelling. `choose` keeps the spelling in the file.
+Pass a list position as the last argument, or `None` to clear a previous position.
+
+```rust
+use stave_records::{File, Kind};
+
+let file = File::read(Kind::State, "[chosen]\nHood = 0\n").unwrap();
+assert_eq!(file.state().unwrap().chosen["hood"], 0.0);
+assert_eq!(file.choose("hood", 1.0, None).unwrap(), "[chosen]\nHood = 1\n");
+```
+
+`choose` refuses ambiguous spellings and nonnumeric values.
+
+### Read a profile
+
+`drawn` lists the active mods. The first entry for a mod wins within a list.
+A saved look takes precedence over saved state.
+
+```rust
+use stave_records::{File, Kind, Keeps};
+
+let source = "version = 2
+[drawn]
+selected = [{ id = 'coat', look = 'Rain' }]
+";
+let file = File::read(Kind::Profile, source).unwrap();
+let profile = file.profile().unwrap();
+assert_eq!(profile.drawn[0].keeps, Keeps::Look("Rain".into()));
+```
+
+`profile()` also gives access to presets, groups, hidden entries, mixes, faces, expressions and slots.
 
 ## Shorter drafts
 

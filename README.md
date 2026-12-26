@@ -1,74 +1,77 @@
 # Stave
 
-**Status:** partly built, 2026-12-26. Private Rust workspace for Overtone mod files. The APIs are under development. The companion file readers are available for testing before host adoption.
+Stave is a Rust library for Overtone’s TOML mod format. Use it to validate a mod
+description, inspect an export or change a player’s saved choices. Edits preserve
+comments, spacing and line endings outside the text you change.
 
-Stave lets editors and command-line tools inspect, validate and edit Overtone mod files. It works on
-strings. An unchanged document round-trips byte for byte. An edit preserves unrelated text, including
-comments, whitespace and line endings.
+[Stave 0.3.0](https://github.com/tonewright/stave/releases/tag/v0.3.0) · [File formats](docs/FILES.md) · [Contributing](CONTRIBUTING.md) · [GPL-3.0-or-later](LICENSE)
 
-## Read and edit a description
+## A format 98 example
 
-This example changes a mesh scale and keeps the author's comment.
+This `overtone.mod.toml` gives the player a switch called `hood`. The `when`
+condition shows the hood only while the switch is on.
 
-```rust
-use stave_intent::{edit::{batch, Change}, Intent};
+```toml
+format = 98
 
-let source = "format = 98\n[mesh.coat]\nscale = 1.0 # fit\n";
-let intent = Intent::read(source);
-assert!(intent.tree.faults().is_empty());
+[option.hood]
+default = "off"
 
-let updated = batch(&intent, &[Change::Mesh("coat", "scale", "1.25")]).unwrap();
-assert_eq!(updated, "format = 98\n[mesh.coat]\nscale = 1.25 # fit\n");
+[piece.Hood]
+when = "hood"
 ```
 
-`Intent::read` keeps partial results for damaged files. Check `intent.tree.faults()` for syntax errors.
-Use `stave_schema::validate(&intent.tree)` for a complete format 98 description, or
-[`Author::findings`](docs/CONTROLS.md#editing-a-description) for editor diagnostics with source locations.
+The hood starts hidden. Overtone saves the player's choice in `.overtone/state.toml`,
+so turning the hood on leaves the author's default intact.
 
-## Choose a crate
+## The five mod files
 
-| Task | Start with | Guide |
+| File | What it stores | Rust API |
 | --- | --- | --- |
-| Read `overtone.mod.toml`, edit keys or expand shorthand | `stave-intent` | [File formats](docs/FILES.md) |
-| Check types, limits and allowed keys | `stave-schema` | [JSON schema](crates/words/schema/overtone.mod.schema.json) |
-| Find references, rename symbols or inspect switches, sliders and looks | `stave-controls` | [Controls and editing](docs/CONTROLS.md) |
-| Parse, compare or write conditions | `stave-condition` | [Condition syntax](docs/CONDITIONS.md) |
-| Edit an export, import record, state or profile | `stave-records` | [Versions and APIs](docs/FILES.md#choosing-a-reader) |
-| Work directly with TOML nodes and source spans | `stave-doc` | [TOML and edits](docs/DIALECT.md) |
+| [`overtone.mod.toml`](docs/FILES.md#edit-a-description) | Pieces, materials, options and conditions | `Intent::read` |
+| [`.overtone/export.toml`](docs/FILES.md#inspect-an-export) | Meshes, buffers and how pieces map to them | `File::export` |
+| [`.overtone/import.toml`](docs/FILES.md#inspect-an-import) | Import history, texture assignments and merge conflicts | `File::import` |
+| [`.overtone/state.toml`](docs/FILES.md#change-a-saved-choice) | Saved choices, list positions and shape values | `File::state` |
+| [`overtone.profile.toml`](docs/FILES.md#read-a-profile) | Active mods, presets and groups | `File::profile` |
 
-The host supplies game data, opens files, coordinates writes and renders the mod.
-See [project boundaries](docs/BOUNDARIES.md) for the division of responsibilities.
+Use `stave-intent` for descriptions and `stave-records` for the other four files.
+See [supported versions](docs/FILES.md#choosing-a-reader) and
+[what Overtone handles](docs/BOUNDARIES.md#where-a-change-belongs).
 
-## Get started
+## Change a saved choice in Rust
 
-Stave 0.3.0 supports description format 98. You need [rustup](https://rustup.rs/), Git and read access to
-[Clef and Metronome](CONTRIBUTING.md#clef-metronome-and-tacet).
-Run these commands from the repository root. Rustup selects the [pinned toolchain](rust-toolchain.toml).
-
-```sh
-cargo test --locked --workspace
-cargo doc --locked --no-deps -p stave-intent --open
-```
-
-To use the example in another project, pin the release in `Cargo.toml`.
+Add `stave-records` to your `Cargo.toml`. You need Git read access to Stave.
 
 ```toml
 [dependencies]
-stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
+stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
 ```
 
-## Upgrading from 0.2.0
+Put this in `src/main.rs` and run `cargo run`. The example changes the saved value from
+`0` (off) to `1` (on) in memory. Your application decides when to write the result.
 
-Format 98 files need no migration. If you use Clef or Tacet directly, match the
-[shared revisions](docs/BOUNDARIES.md#shared-types) in [Cargo.toml](Cargo.toml).
-Editors can [recheck a description](docs/CONTROLS.md#recheck-after-an-edit) after a change
-or [reuse a parsed file](docs/FILES.md#choosing-a-reader) when checking an edit.
+```rust
+use stave_records::{File, Kind};
 
-## Contributing
+fn main() {
+    let source = "[chosen]\nhood = 0 # rain gear\n";
+    let state = File::read(Kind::State, source).unwrap();
+    let updated = state.choose("hood", 1.0, None).unwrap();
+    print!("{updated}");
+}
+```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and
-[the documentation index](DECISIONS.md) for design decisions, compatibility and tests.
+The comment stays in place.
 
-## License
+```toml
+[chosen]
+hood = 1 # rain gear
+```
 
-[GPL-3.0-or-later](LICENSE)
+## Guides
+
+- [Read and edit each file](docs/FILES.md) or inspect the [description schema](crates/words/schema/overtone.mod.schema.json).
+- [Inspect controls, diagnose errors and rename symbols](docs/CONTROLS.md).
+- [Write conditions](docs/CONDITIONS.md) and [simplify expressions](docs/CONDITIONS.md#canonical-output).
+- [Edit TOML directly](docs/DIALECT.md#edits) and handle conflicting changes.
+- [Build and test Stave](CONTRIBUTING.md) or browse the [documentation index](DECISIONS.md).

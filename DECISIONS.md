@@ -1,13 +1,11 @@
 # Stave documentation
 
-**Status:** built, 2026-12-26. Index of guides and design decisions for users, contributors and maintainers.
-
 ## Using Stave
 
 | Guide | What it covers |
 | --- | --- |
-| [Getting started](README.md) | Build prerequisites, a first edit and crate selection |
-| [File formats](docs/FILES.md) | Supported versions, companion records and shorthand for format 98 |
+| [Getting started](README.md) | A format 98 example, the five mod files and a first edit |
+| [File formats](docs/FILES.md) | Supported versions, Rust examples for each file and shorthand for format 98 |
 | [Controls and editing](docs/CONTROLS.md) | Switches, sliders, looks, diagnostics, symbol lookup and renames |
 | [Conditions](docs/CONDITIONS.md) | Syntax, name resolution, game facts and equivalence |
 | [TOML and edits](docs/DIALECT.md) | Parsing, deviations from TOML, spans and edit conflicts |

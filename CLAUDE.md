@@ -1,7 +1,5 @@
 # Working in Stave
 
-**Status:** built, 2026-12-24. The rules of this repository, for people and agents alike.
-
 Stave reads the files of an Overtone mod, changes them without losing anything, and says what is wrong with them. It is
 a library for anyone who makes a tool for these mods; Overtone is its first user. It says what a file states, never how
 a mod is drawn.
@@ -88,8 +86,9 @@ today is listed in `tools/checks/over.txt`, and that list only shrinks.
   added to. Each fact is stated once and linked from elsewhere; history is git's.
 - A decision says what holds now. The change that makes it false rewrites it where it stands, its number kept and what
   it replaced a line of what it beat; no doc amends or supersedes another.
-- A doc opens with `**Status:**`, one of built, partly built, design or record, a date and what it covers,
-  under 300 characters. It has at most 24,000 characters of text outside code blocks and 200 lines, and a row in
-  DECISIONS.
+- Open the README with Stave's purpose and a short format example. Keep the status line in `docs/` only.
+- Each guide in `docs/` opens with `**Status:**`, one of built, partly built, design or record, a date and what it
+  covers, under 300 characters. List each guide in DECISIONS.
+- Keep Markdown files within 24,000 characters of text outside code blocks and 200 lines.
 - What took runs or debugging to learn of the dialect is a rule of DIALECT, with a case. Anything else hard won is a
   record, with its cause and a check.

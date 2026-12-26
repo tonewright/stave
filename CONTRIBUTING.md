@@ -1,7 +1,5 @@
 # Contributing to Stave
 
-**Status:** built, 2026-12-26. Local development, testing, dependency updates and commit conventions.
-
 ## Set up the workspace
 
 Install [rustup](https://rustup.rs/) and Git. Rustup reads [rust-toolchain.toml](rust-toolchain.toml)
