@@ -1,10 +1,11 @@
 # Stave
 
+[![Check Stave](https://github.com/tonewright/stave/actions/workflows/check.yml/badge.svg?branch=main&event=push)](https://github.com/tonewright/stave/actions/workflows/check.yml)
+[![License GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+
 Stave is a Rust library for Overtone’s TOML mod format. Use it to validate a mod
 description, inspect an export or change a player’s saved choices. Edits preserve
 comments, spacing and line endings outside the text you change.
-
-[Stave 0.3.0](https://github.com/tonewright/stave/releases/tag/v0.3.0) · [File formats](docs/FILES.md) · [Contributing](CONTRIBUTING.md) · [GPL-3.0-or-later](LICENSE)
 
 ## Switch from a jacket to a raincoat
 
@@ -59,11 +60,12 @@ See [supported versions](docs/FILES.md#choosing-a-reader) and
 
 ## Change a saved choice in Rust
 
-Add `stave-records` to your `Cargo.toml`. You need Git read access to Stave.
+Add `stave-records` to your `Cargo.toml`. Use the default branch for a public build.
+[Earlier tags](docs/FILES.md#add-the-crates) require private dependencies for some crates.
 
 ```toml
 [dependencies]
-stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
+stave-records = { git = "https://github.com/tonewright/stave" }
 ```
 
 Suppose the player has already selected the raincoat. In this example, `Jacket` maps to `0`
@@ -98,3 +100,7 @@ hood = 1
 - [Write conditions](docs/CONDITIONS.md) and [simplify expressions](docs/CONDITIONS.md#canonical-output).
 - [Edit TOML directly](docs/DIALECT.md#edits) and handle conflicting changes.
 - [Build and test Stave](CONTRIBUTING.md) or browse the [documentation index](DECISIONS.md).
+
+## Project
+
+[Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md) · [GPL-3.0-or-later](LICENSE)

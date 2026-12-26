@@ -23,14 +23,15 @@ examples and `stave-records` for the other four files. Run each snippet inside `
 
 ```toml
 [dependencies]
-stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
-stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
-stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.3.0" }
+stave-intent = { git = "https://github.com/tonewright/stave" }
+stave-schema = { git = "https://github.com/tonewright/stave" }
+stave-records = { git = "https://github.com/tonewright/stave" }
 ```
 
-You need Git read access to Stave. The `v0.3.0` description reader and schema fetch texture
-names from Clef. The current workspace gets them from [Lexicon](../CONTRIBUTING.md#lexicon-metronome-and-tacet).
-When combining libraries, match the [shared revisions](BOUNDARIES.md#shared-types) of the version you use.
+Use the default branch for a public build. The `v0.2.0` and `v0.3.0` tags still depend on
+private crates from Clef. Current builds use [Lexicon](../CONTRIBUTING.md#lexicon-metronome-and-tacet).
+For reproducible builds, commit your application's `Cargo.lock` or set the same `rev` for every
+Stave crate. Match [shared types](BOUNDARIES.md#shared-types) across libraries.
 
 ## Edit a description
 

@@ -3,8 +3,7 @@
 ## Set up the workspace
 
 Install [rustup](https://rustup.rs/) and Git. Rustup reads [rust-toolchain.toml](rust-toolchain.toml)
-when you run Cargo from the repository root. Configure Git access to the
-[private dependencies](#lexicon-metronome-and-tacet) before the first build.
+when you run Cargo from the repository root. All [dependencies](#lexicon-metronome-and-tacet) are public.
 
 ```sh
 cargo fetch --locked
@@ -29,7 +28,7 @@ Choose the shortest check that exercises your change while you work.
 | Run the workspace unit and integration tests | `cargo test --locked --workspace --lib --tests` |
 | Check the examples for one crate | `cargo test --locked -p stave-intent --doc` |
 | Measure common editor operations | `cargo bench --locked -p stave-controls --bench editor` |
-| Check repository rules | `cargo test --locked -p checks` |
+| Check repository rules and run the README and guide examples | `cargo test --locked -p checks` |
 
 Before committing, run the full suite including documentation examples.
 
@@ -39,7 +38,7 @@ cargo test --locked --workspace
 cargo doc --locked --workspace --no-deps
 ```
 
-[CI](.github/workflows/check.yml) runs these checks on Windows and Linux.
+[CI](.github/workflows/check.yml) runs these checks on Windows and Linux. It treats rustdoc warnings as errors.
 
 - **Reader behavior or performance changes** require the [real-library checks](docs/COMPARE.md).
   Report before and after measurements for performance work.
@@ -63,17 +62,11 @@ This keeps the same names valid in imported mods and hand-written descriptions.
 
 [Tacet 0.2.0](https://github.com/tonewright/tacet) supplies condition logic and hashing.
 [Metronome](https://github.com/tonewright/metronome) checks repository rules.
-Lexicon and Tacet are public. The workspace checks require read access to Metronome. Cargo uses the Git CLI for authentication.
-If fetching fails, verify that Git can read each repository with your current account.
 
 Pin revisions in the root [Cargo.toml](Cargo.toml). To test a local dependency change,
 use a temporary Cargo `[patch]`. Commit the change in its own project, remove the patch and
-update the pins in Stave, Clef and Overtone together where they share the dependency.
-
-CI uses the Tonewright Dependencies GitHub App. Maintainers grant the app read access to
-Metronome and configure `DEPENDENCIES_APP_CLIENT_ID` and `DEPENDENCIES_APP_PRIVATE_KEY` as a
-repository variable and secret respectively. The [fetch action](.github/actions/sisters/action.yml)
-limits the token to that step.
+update Stave's pins. Check [shared types](docs/BOUNDARIES.md#shared-types) when changing a
+dependency that appears in the public API.
 
 ## Commits
 
