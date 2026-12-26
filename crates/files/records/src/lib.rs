@@ -66,6 +66,12 @@ pub enum Error {
     InvalidNumber,
 }
 
+impl From<Conflict> for Error {
+    fn from(why: Conflict) -> Self {
+        Self::Conflict(why)
+    }
+}
+
 /// A checked record. All node ids in its views refer to this tree.
 pub struct File<'a> {
     kind: Kind,
@@ -77,8 +83,11 @@ pub struct File<'a> {
 impl<'a> File<'a> {
     /// Read one record. Refuses unsupported versions, broken syntax and missing import derive numbers.
     pub fn read(kind: Kind, source: &'a str) -> Result<Self, Error> {
-        let doc = Document::parse(source);
-        let tree = Tree::of(&doc);
+        Self::from_parsed(kind, stave_doc::Parsed::read(source))
+    }
+
+    fn from_parsed(kind: Kind, parsed: stave_doc::Parsed<'a>) -> Result<Self, Error> {
+        let (doc, tree) = parsed.into_parts();
         let (key, versions) = kind.versions();
         let version = versions.read(key, stated_version_in(&versions, &tree, key)).map_err(Error::Version)?;
         if let Some(fault) = tree.faults().first() {
@@ -108,9 +117,8 @@ impl<'a> File<'a> {
         if edits.is_empty() && edits.failure().is_none() {
             return Ok(self.tree.source().to_owned());
         }
-        let text = edits.try_apply().map_err(Error::Conflict)?;
-        let after = File::read(self.kind, &text)?;
-        if self.version != after.version {
+        let (text, version) = edits.try_apply_with(|parsed| File::from_parsed(self.kind, parsed).map(|file| file.version))?;
+        if self.version != version {
             return Err(Error::ChangedVersion);
         }
         Ok(text)

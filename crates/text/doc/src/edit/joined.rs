@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::{inline, up, Conflict, Edits, Rank, Splice};
-use crate::{Document, Id, Made, Span, Tree};
+use crate::{Id, Made, Parsed, Span, Tree};
 
 impl Edits<'_, '_> {
     /// The file with every change in it. `None` where two changes do not go together: one inside what another takes away,
@@ -14,7 +14,22 @@ impl Edits<'_, '_> {
     }
 
     /// Apply all edits, reporting the cause when a change cannot be made or the result does not read.
-    pub fn try_apply(mut self) -> Result<String, Conflict> {
+    pub fn try_apply(self) -> Result<String, Conflict> {
+        let (out, written) = self.assemble()?;
+        if !written.is_empty() {
+            checked(&out, &written)?;
+        }
+        Ok(out)
+    }
+
+    /// Check the output and pass its parsed views to a file reader. Either check can refuse the batch.
+    pub fn try_apply_with<T, E: From<Conflict>>(self, read: impl FnOnce(Parsed<'_>) -> Result<T, E>) -> Result<(String, T), E> {
+        let (out, written) = self.assemble()?;
+        let result = read(checked(&out, &written)?)?;
+        Ok((out, result))
+    }
+
+    fn assemble(mut self) -> Result<(String, Vec<Span>), Conflict> {
         if let Some(why) = self.failure {
             return Err(why);
         }
@@ -37,10 +52,7 @@ impl Edits<'_, '_> {
             return Err(why);
         }
         self.place_inline();
-        let (out, written) = joined(self.doc.source(), self.splices).ok_or(Conflict::Overlap)?;
-        let new = |span: Span| written.iter().any(|w| span.from < w.to && w.from < span.to.max(span.from + 1));
-        let sound = written.is_empty() || !Tree::of(&Document::parse(&out)).faults().iter().any(|fault| new(fault.span));
-        sound.then_some(out).ok_or(Conflict::InvalidOutput)
+        joined(self.doc.source(), self.splices).ok_or(Conflict::Overlap)
     }
 
     fn meet(&self) -> bool {
@@ -74,6 +86,15 @@ impl Edits<'_, '_> {
         }
         out.into_iter().for_each(|(span, text)| self.splice(span, Rank::Line, text));
     }
+}
+
+fn checked<'a>(source: &'a str, written: &[Span]) -> Result<Parsed<'a>, Conflict> {
+    let parsed = Parsed::read(source);
+    let new = |span: Span| written.iter().any(|w| span.from < w.to && w.from < span.to.max(span.from + 1));
+    if parsed.tree.faults().iter().any(|fault| new(fault.span)) {
+        return Err(Conflict::InvalidOutput);
+    }
+    Ok(parsed)
 }
 
 fn joined(src: &str, mut splices: Vec<Splice>) -> Option<(String, Vec<Span>)> {

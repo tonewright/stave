@@ -25,6 +25,11 @@ A batch of [edits](DIALECT.md#edits) targets the original tree. The caller recei
 result or a refusal. This avoids the offset errors that occur when each change starts from
 the text produced by the previous one.
 
+**Checking edits.** `Edits::try_apply_with` gives the file reader the document and tree it just
+checked. A separate parse would repeat the same work. The reader can refuse the entire batch
+without returning changed text. This keeps version and meaning checks in the file layer.
+Rename verification checks each distinct pair of original and updated conditions once.
+
 A general TOML serializer would rewrite unrelated text. The `toml` crate instead serves as an
 independent reference in tests. Stave tolerates some nonstandard input to support editors.
 [The dialect guide](DIALECT.md#meaning) lists those differences.

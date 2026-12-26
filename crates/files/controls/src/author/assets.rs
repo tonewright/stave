@@ -5,6 +5,7 @@ use stave_doc::{quote, Edits, Tree};
 use stave_records::Kind;
 
 use super::{Author, Refusal, Symbol};
+use crate::Given;
 
 impl Author<'_, '_> {
     pub(super) fn editable(t: &Tree<'_>) -> bool {
@@ -12,7 +13,17 @@ impl Author<'_, '_> {
         t.faults().is_empty() && t.get(t.root(), key).is_none_or(|id| t.integer(id) == Some(versions.version().into()))
     }
 
-    pub(super) fn switch_export(&self, name: &str, to: &str) -> Result<String, Refusal> {
+    pub(super) fn changed_export(&self, edits: Edits<'_, '_>) -> Result<(String, Given), Refusal> {
+        edits.try_apply_with(|parsed| {
+            let (_, tree) = parsed.into_parts();
+            if !Self::editable(&tree) {
+                return Err(Refusal::InvalidExport);
+            }
+            Ok(self.given.using_export(&tree))
+        })
+    }
+
+    pub(super) fn switch_export(&self, name: &str, to: &str) -> Result<(String, Given), Refusal> {
         let it = self.intent;
         let s = self.controls.switch_called(name).ok_or(Refusal::Missing)?;
         let Some((doc, t)) = &self.export else { return Err(Refusal::NeedsExport) };
@@ -41,10 +52,10 @@ impl Author<'_, '_> {
             }
             _ => return Err(Refusal::Ambiguous),
         }
-        Ok(edits.try_apply()?)
+        self.changed_export(edits)
     }
 
-    pub(super) fn asset_export(&self, symbol: Symbol<'_>, to: &str) -> Result<Option<String>, Refusal> {
+    pub(super) fn asset_export(&self, symbol: Symbol<'_>, to: &str) -> Result<Option<(String, Given)>, Refusal> {
         let it = self.intent;
         let (from, target) = match symbol {
             Symbol::Material(name) => (name, Symbol::Material(to)),
@@ -139,6 +150,6 @@ impl Author<'_, '_> {
         if edits.is_empty() {
             return if matches!(symbol, Symbol::Material(_)) { Ok(None) } else { Err(Refusal::Missing) };
         }
-        Ok(Some(edits.try_apply()?))
+        self.changed_export(edits).map(Some)
     }
 }

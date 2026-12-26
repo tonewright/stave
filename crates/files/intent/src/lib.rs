@@ -122,8 +122,12 @@ pub struct Intent<'a> {
 impl<'a> Intent<'a> {
     /// Parse a description or fragment. Inspect `tree.faults()`, `unread` and `ahead` for problems.
     pub fn read(src: &'a str) -> Self {
-        let doc = Document::parse(src);
-        let tree = Tree::of(&doc);
+        Self::from_parsed(stave_doc::Parsed::read(src))
+    }
+
+    /// Read a previously parsed description. Faults and unsupported keys remain available as in `read`.
+    pub fn from_parsed(parsed: stave_doc::Parsed<'a>) -> Self {
+        let (doc, tree) = parsed.into_parts();
         let mut out = Intent {
             doc,
             tree,

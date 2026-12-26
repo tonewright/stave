@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use stave_doc::{Document, Edits, Id, Tree};
+use stave_doc::{Conflict, Document, Edits, Id, Tree};
 
 type Path = Vec<String>;
 
@@ -303,4 +303,22 @@ fn edits_mean_what_the_same_changes_to_a_plain_table_do_or_are_refused_and_one_a
         held += 1;
     }
     assert!(held > 3_500 && refused * 50 < held, "{held} held, {refused} refused");
+}
+
+#[test]
+fn checked_edits_offer_only_valid_output_and_honor_reader_refusals() {
+    let doc = Document::parse("a=1\n");
+    let tree = Tree::of(&doc);
+    let mut edits = Edits::new(&doc, &tree);
+    edits.append("a=2\n");
+    assert_eq!(edits.try_apply_with(|_| -> Result<(), Conflict> { panic!() }), Err(Conflict::InvalidOutput));
+    let mut edits = Edits::new(&doc, &tree);
+    edits.replace(tree.get(tree.root(), "a").unwrap(), "2");
+    let result = edits.try_apply_with(|parsed| {
+        let (doc, tree) = parsed.into_parts();
+        assert_eq!(doc.source(), "a=2\n");
+        assert_eq!(tree.integer(tree.get(tree.root(), "a").unwrap()), Some(2));
+        Err::<(), _>(Conflict::Blocked)
+    });
+    assert_eq!(result, Err(Conflict::Blocked));
 }

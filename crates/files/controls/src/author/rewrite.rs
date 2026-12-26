@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use stave_condition::{figure, read, words, Named};
-use stave_doc::{escaped, literal, quote, Conflict, Edits, Id, Tree};
+use stave_doc::{escaped, literal, quote, Conflict, Edits, Id};
 use stave_intent::{is_option_key, Intent, Site};
 
 use super::{Author, Symbol, Usage};
-use crate::Controls;
+use crate::{Controls, Given};
 
 /// The description and any changed export. A caller lands both together.
 #[derive(Debug, PartialEq, Eq)]
@@ -145,7 +145,7 @@ impl Author<'_, '_> {
         Ok(())
     }
 
-    fn exported_choice(&self, switch: &str, choice: &str, to: &str) -> Result<Option<String>, Refusal> {
+    fn exported_choice(&self, switch: &str, choice: &str, to: &str) -> Result<Option<(String, Given)>, Refusal> {
         let expected = self.given.identity(switch).map_or(0, |id| id.values.len());
         let absent = || if expected == 0 { Ok(None) } else { Err(Refusal::NeedsExport) };
         let Some((doc, tree)) = &self.export else { return absent() };
@@ -168,10 +168,10 @@ impl Author<'_, '_> {
         let Some(at) = tree.get(values, choice) else { return absent() };
         let mut edits = Edits::new(doc, tree);
         edits.rekey(at, to);
-        Ok(Some(edits.try_apply()?))
+        self.changed_export(edits).map(Some)
     }
 
-    fn verified(&self, edits: Edits<'_, '_>, export: Option<String>, rename: Option<(Symbol<'_>, &str)>) -> Result<Changed, Refusal> {
+    fn verified(&self, edits: Edits<'_, '_>, export: Option<(String, Given)>, rename: Option<(Symbol<'_>, &str)>) -> Result<Changed, Refusal> {
         let it = self.intent;
         if it.format.is_some_and(|id| it.integer(id) != Some(stave_schema::FORMAT.into())) {
             return Err(Refusal::InvalidVersion);
@@ -179,21 +179,19 @@ impl Author<'_, '_> {
         if !it.tree.faults().is_empty() {
             return Err(Refusal::Ambiguous);
         }
-        let description = edits.try_apply()?;
-        let after = Intent::read(&description);
+        let given = export.as_ref().map_or(&self.given, |(_, given)| given);
+        let (description, ()) = edits.try_apply_with(|parsed| {
+            self.check_rewrite(Intent::from_parsed(parsed), given, rename)
+        })?;
+        Ok(Changed { description, export: export.map(|(text, _)| text) })
+    }
+
+    fn check_rewrite(&self, after: Intent<'_>, given: &Given, rename: Option<(Symbol<'_>, &str)>) -> Result<(), Refusal> {
+        let it = self.intent;
         if !after.tree.faults().is_empty() {
             return Err(Refusal::ChangedMeaning);
         }
-        let new = match &export {
-            Some(text) => {
-                let tree = Tree::of(&stave_doc::Document::parse(text));
-                if !Self::editable(&tree) {
-                    return Err(Refusal::InvalidExport);
-                }
-                Controls::read(&after, &self.given.using_export(&tree))
-            }
-            None => Controls::read(&after, &self.given),
-        };
+        let new = Controls::read(&after, given);
         let keys = match rename {
             Some((Symbol::Switch(key), to)) => Some((key, to)),
             Some((Symbol::Choice { switch, .. }, _)) => Some((switch, switch)),
@@ -219,6 +217,7 @@ impl Author<'_, '_> {
             || !self.controls.faults.iter().map(|f| &f.wrong).eq(new.faults.iter().map(|f| &f.wrong)) {
             return Err(Refusal::ChangedMeaning);
         }
+        let mut compared = std::collections::BTreeSet::new();
         let mut current = after.conditions().filter(|(site, _)| *site != Site::Definition);
         for (site, at) in it.conditions() {
             let Some(text) = it.string(at) else { continue };
@@ -227,18 +226,23 @@ impl Author<'_, '_> {
             }
             let (_, id) = current.next().ok_or(Refusal::ChangedMeaning)?;
             let next = after.string(id).ok_or(Refusal::ChangedMeaning)?;
-            let old = read(&text, &self.controls.words, &self.controls.named);
-            let back = read(&next, &new.words, &new.named);
+            let pair = (text, next);
+            if compared.contains(&pair) {
+                continue;
+            }
+            let old = read(&pair.0, &self.controls.words, &self.controls.named);
+            let back = read(&pair.1, &new.words, &new.named);
             match (old, back) {
                 (Ok(a), Ok(b)) if a.meaning() == b.meaning() => {}
-                (Err(_), Err(_)) if text == next => {}
+                (Err(_), Err(_)) if pair.0 == pair.1 => {}
                 (Err(_), _) => return Err(Refusal::InvalidCondition(at)),
                 _ => return Err(Refusal::ChangedMeaning),
             }
+            compared.insert(pair);
         }
-        if current.count() != 0 {
+        if current.next().is_some() {
             return Err(Refusal::ChangedMeaning);
         }
-        Ok(Changed { description, export })
+        Ok(())
     }
 }

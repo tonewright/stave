@@ -36,6 +36,26 @@ pub use tree::{Children, Fault, FaultKind, Id, Made, Place, Shape, Tree};
 pub use value::Value;
 pub use version::{stated_version, stated_version_in};
 
+/// A document and the tree resolved from that same document.
+pub struct Parsed<'a> {
+    doc: Document<'a>,
+    tree: Tree<'a>,
+}
+
+impl<'a> Parsed<'a> {
+    /// Parse once, retaining syntax faults on the tree.
+    pub fn read(source: &'a str) -> Self {
+        let doc = Document::parse(source);
+        let tree = Tree::of(&doc);
+        Self { doc, tree }
+    }
+
+    /// Take both views without copying their nodes.
+    pub fn into_parts(self) -> (Document<'a>, Tree<'a>) {
+        (self.doc, self.tree)
+    }
+}
+
 /// A byte range of the source, as `u32` because a node is counted in millions
 /// and a file in kilobytes.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]

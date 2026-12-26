@@ -14,6 +14,10 @@ fn the_version_is_checked_before_and_after_a_batch() {
         assert_eq!(file.edit(|_| {}).unwrap(), source);
         assert!(file.edit(|e| { e.set(file.tree().root(), &[key], "100"); }).is_err());
     }
+    let import = File::read(Kind::Import, "version=23\nderive=7\n").unwrap();
+    let root = import.tree().root();
+    assert_eq!(import.edit(|e| { e.set(root, &["version"], "24"); }), Err(Error::ChangedVersion));
+    assert!(matches!(import.edit(|e| e.remove(import.tree().get(root, "derive").unwrap())), Err(Error::Field(_))));
     assert!(matches!(File::read(Kind::Import, "version=24"), Err(Error::Field(_))));
     assert!(File::read(Kind::Profile, "[drawn]\nselected=[{id='a'},").is_err());
 }
