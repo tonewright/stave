@@ -73,6 +73,12 @@ the piece it controls.
 
 ## Conditions and game data
 
+Diagnostics use the same parser as evaluation. With up to four single-variable tests there
+are at most 16 truth assignments, so validation can skip the diagram. A named condition
+can expand beyond those limits, and figure warnings depend on meaning. Both use full
+evaluation. When a caller needs the diagram, the vocabulary caches each toggle test on
+first use. Changing the choice names or values invalidates the cache.
+
 Tacet represents the states in which a condition holds as a decision diagram. Enumerating
 all combinations of alternatives joined by `and` can grow exponentially. The parser limits
 variables, diagram tests and alternatives. See [condition limits](CONDITIONS.md#syntax-and-limits).

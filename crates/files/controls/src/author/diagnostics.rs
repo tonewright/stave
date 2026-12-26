@@ -149,7 +149,11 @@ impl<'t, 'a> Author<'t, 'a> {
                         return found.clone();
                     }
                     let mut wrongs = Vec::new();
-                    crate::checked(text, &self.controls.words, &self.controls.named, &self.given, |why| wrongs.push(why));
+                    match stave_condition::check(text, &self.controls.words, &self.controls.named) {
+                        Err(fault) => wrongs.push(Wrong::Condition(fault)),
+                        Ok(doubts) if self.given.tells_figures() => crate::report_doubts(doubts, |why| wrongs.push(why)),
+                        Ok(_) => {}
+                    }
                     Expression { wrongs: wrongs.into_boxed_slice(), unchecked: mentions(text) }
                 });
                 out.extend(checked.wrongs.iter().map(|why| self.problem(at, why, false)));

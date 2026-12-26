@@ -55,7 +55,11 @@ fn figure_is_compared_only_with_a_figure_s_name() {
 
 #[test]
 fn a_figure_the_table_lacks_and_one_held_at_the_figures_it_is_not_are_doubted() {
-    let doubted = |text: &str| read_doubted(text, &hiyuki(), &Named::new()).unwrap().1;
+    let doubted = |text: &str| {
+        let doubts = read_doubted(text, &hiyuki(), &Named::new()).unwrap().1;
+        assert_eq!(crate::check(text, &hiyuki(), &Named::new()), Ok(doubts.clone()));
+        doubts
+    };
     assert_eq!(doubted("Figure in [Glacier, Ice] or Figure is Glacier"), Doubts { unknown: vec![String::from("Glacier")], negated: false });
     assert!(doubted("not (Figure is Ice and face is evil)").negated);
     assert_eq!(doubted("fIgUrE is Glacier"), doubted("Figure is Glacier"));

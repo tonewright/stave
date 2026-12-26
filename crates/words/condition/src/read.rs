@@ -37,12 +37,34 @@ impl std::error::Error for Fault {}
 /// Parse an expression using switch choices and named conditions. Rejects invalid syntax, unknown choices,
 /// unresolved bare names and expressions exceeding [`crate::VARIABLES`], [`crate::TESTS`] or [`crate::ALTERNATIVES`].
 pub fn read(text: &str, choices: &Choices, named: &Named) -> Result<Condition, Fault> {
-    told(text, parsed(text, choices, named)?, choices)
+    told(text, parsed(text, &words(text), choices, named)?, choices)
 }
 
 /// Parse as in [`read`] and report unknown or negated figure names.
 pub fn read_doubted(text: &str, choices: &Choices, named: &Named) -> Result<(Condition, Doubts), Fault> {
-    let raw = parsed(text, choices, named)?;
+    doubted(text, &words(text), choices, named)
+}
+
+/// Check a condition without retaining its meaning. Reports the same faults and figure doubts as [`read_doubted`].
+pub fn check(text: &str, choices: &Choices, named: &Named) -> Result<Doubts, Fault> {
+    let words = words(text);
+    // Four single-variable tests have at most 16 truth assignments. Names can expand to an
+    // arbitrary diagram and figures need the actual meaning to check negation.
+    let mut tests = 0;
+    for word in &words {
+        if word.role == Role::Variable {
+            tests += 1;
+            if tests > 4 || named.contains_key(word.text) || is_figure(choices.variable(word.text)) {
+                return doubted(text, &words, choices, named).map(|(_, doubts)| doubts);
+            }
+        }
+    }
+    Parser::new(text, &words, choices, named)?.parse(text, false)?;
+    Ok(Doubts::default())
+}
+
+fn doubted(text: &str, words: &[Word<'_>], choices: &Choices, named: &Named) -> Result<(Condition, Doubts), Fault> {
+    let raw = parsed(text, words, choices, named)?;
     if !figure::mentions(text, choices) {
         return Ok((told(text, raw, choices)?, Doubts::default()));
     }
@@ -55,21 +77,8 @@ fn told(text: &str, held: Held, choices: &Choices) -> Result<Condition, Fault> {
     figure::told(held, choices).and_then(Held::finished).map_err(|large| large.fault(text.len()))
 }
 
-fn parsed(text: &str, choices: &Choices, named: &Named) -> Result<Held, Fault> {
-    let words = words(text);
-    for word in &words {
-        match word.kind {
-            Kind::Quoted { closed: false } => return Err(word.fault(format!("unclosed quote in `{text}`"))),
-            Kind::Compare(None) => return Err(word.fault(format!("`{}` is not an operator in `{text}`", word.text))),
-            _ => {}
-        }
-    }
-    let mut parser = Parser { words: &words, at: 0, end: text.len(), choices, named };
-    let condition = parser.whole()?;
-    match parser.peek() {
-        None => Ok(condition),
-        Some(extra) => Err(extra.fault(format!("unexpected `{}` in `{text}`", extra.text))),
-    }
+fn parsed(text: &str, words: &[Word<'_>], choices: &Choices, named: &Named) -> Result<Held, Fault> {
+    Parser::new(text, words, choices, named)?.parse(text, true)
 }
 
 impl Word<'_> {
@@ -119,6 +128,25 @@ impl Level {
 }
 
 impl<'a> Parser<'a> {
+    fn new(text: &str, words: &'a [Word<'a>], choices: &'a Choices, named: &'a Named) -> Result<Self, Fault> {
+        for word in words {
+            match word.kind {
+                Kind::Quoted { closed: false } => return Err(word.fault(format!("unclosed quote in `{text}`"))),
+                Kind::Compare(None) => return Err(word.fault(format!("`{}` is not an operator in `{text}`", word.text))),
+                _ => {}
+            }
+        }
+        Ok(Self { words, at: 0, end: text.len(), choices, named })
+    }
+
+    fn parse(&mut self, text: &str, build: bool) -> Result<Held, Fault> {
+        let condition = self.whole(build)?;
+        match self.peek() {
+            None => Ok(condition),
+            Some(extra) => Err(extra.fault(format!("unexpected `{}` in `{text}`", extra.text))),
+        }
+    }
+
     fn peek(&self) -> Option<&'a Word<'a>> {
         self.words.get(self.at)
     }
@@ -139,7 +167,7 @@ impl<'a> Parser<'a> {
         Ok(word)
     }
 
-    fn whole(&mut self) -> Result<Held, Fault> {
+    fn whole(&mut self, build: bool) -> Result<Held, Fault> {
         let end = self.end;
         let large = |large: TooLarge| large.fault(end);
         let mut open: Vec<Level> = Vec::new();
@@ -154,14 +182,17 @@ impl<'a> Parser<'a> {
                 continue;
             }
             let named = self.peek().and_then(|word| self.named.get(word.text));
-            let atom = self.atom()?;
-            level.take(Held::of(atom, named.is_some()));
+            if let Some(atom) = self.atom(build)? {
+                level.take(Held::of(atom, named.is_some()));
+            }
             loop {
                 if self.eat(&["and"]) {
                     break;
                 }
                 if self.eat(&["or"]) {
-                    level.alternative().map_err(large)?;
+                    if build {
+                        level.alternative().map_err(large)?;
+                    }
                     break;
                 }
                 let Some(outer) = open.pop() else { return level.close().map_err(large) };
@@ -169,51 +200,62 @@ impl<'a> Parser<'a> {
                 if close.kind != Kind::Close {
                     return Err(close.fault(format!("expected `)`, found `{}`", close.text)));
                 }
-                let inner = std::mem::replace(&mut level, outer).close().map_err(large)?;
-                level.take(inner);
+                let inner = std::mem::replace(&mut level, outer);
+                if build {
+                    level.take(inner.close().map_err(large)?);
+                }
             }
         }
     }
 
-    fn atom(&mut self) -> Result<Diagram<bool>, Fault> {
+    fn atom(&mut self, build: bool) -> Result<Option<Diagram<bool>>, Fault> {
         let said = self.next()?;
         if said.is("never") {
-            return Ok(Diagram::never());
+            return Ok(build.then(Diagram::never));
         }
         if said.role != Role::Variable {
             return Err(said.fault(format!("expected a variable, found `{}`", said.text)));
         }
         if said.text == DRAW && self.eat(&[HAS]) {
-            return self.draw();
+            return self.draw(build);
         }
         let variable = self.choices.variable(said.text);
         if is_figure(variable) {
-            return self.figure(said);
+            return self.figure(said).map(Some);
         }
         if self.eat(&["is"]) {
             let compare = if self.eat(&["not"]) { Compare::Ne } else { Compare::Eq };
-            return Ok(Diagram::compare(variable, compare, self.value(variable)?));
+            let value = self.value(variable)?;
+            return Ok(build.then(|| Diagram::compare(variable, compare, value)));
         }
         let negated = self.eat(&["not", "in"]);
         if negated || self.eat(&["in"]) {
             let mut held = Vec::new();
             self.list(variable, |parser| {
-                held.push(parser.value(variable)?);
+                let value = parser.value(variable)?;
+                if build {
+                    held.push(value);
+                }
                 Ok(())
             })?;
-            let held = Diagram::within(variable, &Values::of(held));
-            return Ok(if negated { held.not() } else { held });
+            return Ok(build.then(|| {
+                let held = Diagram::within(variable, &Values::of(held));
+                if negated { held.not() } else { held }
+            }));
         }
         if let Some(Kind::Compare(Some(compare))) = self.peek().map(|word| word.kind) {
             self.at += 1;
-            return Ok(Diagram::compare(variable, compare, self.value(variable)?));
+            let value = self.value(variable)?;
+            return Ok(build.then(|| Diagram::compare(variable, compare, value)));
         }
         if let Some(named) = self.named.get(said.text) {
-            return Ok(named.meaning().clone());
+            return Ok(Some(named.meaning().clone()));
         }
-        match self.choices.toggle(variable) {
-            Some((on, _)) => Ok(Diagram::compare(variable, Compare::Eq, on)),
-            None => Err(said.fault(format!("`{}` is neither a name under [when] nor an option with a choice named `on`", said.text))),
+        let missing = || said.fault(format!("`{}` is neither a name under [when] nor an option with a choice named `on`", said.text));
+        if build {
+            self.choices.on(variable).map(Some).ok_or_else(missing)
+        } else {
+            self.choices.toggle(variable).map(|_| None).ok_or_else(missing)
         }
     }
 
@@ -244,10 +286,10 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn draw(&mut self) -> Result<Diagram<bool>, Fault> {
+    fn draw(&mut self, build: bool) -> Result<Option<Diagram<bool>>, Fault> {
         let said = self.next()?;
         match said.kind {
-            Kind::Bare | Kind::Quoted { .. } if !said.text.is_empty() => Ok(draw::has(said.text).meaning().clone()),
+            Kind::Bare | Kind::Quoted { .. } if !said.text.is_empty() => Ok(build.then(|| draw::has(said.text).meaning().clone())),
             _ => Err(said.fault(format!("expected a texture's name after `{DRAW} {HAS}`, found `{}`", said.text))),
         }
     }

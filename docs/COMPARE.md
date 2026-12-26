@@ -36,7 +36,7 @@ OVERTONE_LIBRARY=../my-library cargo test --locked --release --no-fail-fast \
 | `stave-doc` | The tree agrees with the independent `toml` parser. Multiline strings are counted separately. |
 | `stave-doc` | The allocation test measures parsing and tree construction and reports throughput. |
 | `stave-intent` | Descriptions parse without unread keys or syntax faults. |
-| `stave-controls` | Conditions retain their meaning after parsing, spelling and reparsing. |
+| `stave-controls` | Condition checks agree with full reads. Spelling and reparsing preserve meaning. |
 | `stave-controls` | Sliders round-trip. The test reports control faults for review. |
 | `stave-controls` | Valid format 98 descriptions expand unchanged. Spans are valid. Rechecked controls and findings match a fresh read after a prefix edit. |
 | `stave-records` | Export, state, import and profile views read successfully and empty edit batches preserve the original bytes. |

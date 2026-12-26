@@ -21,6 +21,11 @@ steps, input and parameter rows, and a piece's string `cut`. Boolean cuts and un
 called `when` are excluded. `Intent::condition_sites` also includes values of the wrong type so an
 editor can highlight them.
 
+Use `stave_condition::read` when you need to evaluate or spell the condition. For diagnostics
+alone, `stave_condition::check` returns the same errors and figure warnings as `read_doubted`
+without returning a condition. Reuse the same `Choices` for expressions in one description
+so repeated references to a toggle share its test.
+
 ## Syntax and limits
 
 | Expression | Meaning |

@@ -195,8 +195,11 @@ pub(crate) fn named(choices: &Choices, said: &str) -> Result<Vec<i32>, String> {
 }
 
 pub(crate) fn told(held: Held, choices: &Choices) -> Result<Held, TooLarge> {
+    if !held.meaning().tests(is_figure) {
+        return Ok(held);
+    }
     let every = told_values(choices);
-    if every.is_empty() || !held.meaning().support().into_iter().any(is_figure) {
+    if every.is_empty() {
         return Ok(held);
     }
     let table = Held::of(among(every), false);

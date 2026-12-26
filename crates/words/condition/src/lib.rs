@@ -27,6 +27,6 @@ pub mod words;
 
 pub use choices::{choice_value, folded, Choices};
 pub use held::{ALTERNATIVES, TESTS, VARIABLES};
-pub use read::{read, read_doubted, Fault, Named};
+pub use read::{check, read, read_doubted, Fault, Named};
 pub use space::{Space, Stepped};
 pub use spell::{choices_respelled, renamed, spell};

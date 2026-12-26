@@ -121,10 +121,7 @@ impl Controls {
 fn checked(text: &str, words: &Choices, named: &Named, given: &Given, mut report: impl FnMut(Wrong)) -> Option<Condition> {
     let result = if given.tells_figures() {
         stave_condition::read_doubted(text, words, named).map(|(when, doubts)| {
-            doubts.unknown.into_iter().for_each(|name| report(Wrong::NoFigure(name)));
-            if doubts.negated {
-                report(Wrong::NegatedFigure);
-            }
+            report_doubts(doubts, &mut report);
             when
         })
     } else {
@@ -136,5 +133,12 @@ fn checked(text: &str, words: &Choices, named: &Named, given: &Given, mut report
             report(Wrong::Condition(fault));
             None
         }
+    }
+}
+
+fn report_doubts(doubts: stave_condition::figure::Doubts, mut report: impl FnMut(Wrong)) {
+    doubts.unknown.into_iter().for_each(|name| report(Wrong::NoFigure(name)));
+    if doubts.negated {
+        report(Wrong::NegatedFigure);
     }
 }

@@ -55,7 +55,7 @@ pub(crate) enum Kind {
 /// the end, and `=` or `!` alone is an operator the parser refuses.
 pub fn words(text: &str) -> Vec<Word<'_>> {
     let mut reading = Reading::default();
-    lexemes(text).into_iter().map(|(at, kind)| reading.word(text, at, kind)).collect()
+    lexemes(text).map(|(at, kind)| reading.word(text, at, kind)).collect()
 }
 
 /// The word of `text` at byte `at`: the one whose text, inside its quotes, it lies in or ends, else an empty word
@@ -114,16 +114,14 @@ pub fn number(text: &str) -> Option<i32> {
 
 const MARKS: &str = "()[],=!<>'\"";
 
-fn lexemes(text: &str) -> Vec<(Range<usize>, Kind)> {
-    let mut out = Vec::new();
+fn lexemes(text: &str) -> impl Iterator<Item = (Range<usize>, Kind)> + '_ {
     let mut at = 0;
-    while let Some(c) = text[at..].chars().next() {
+    std::iter::from_fn(move || {
+        let rest = text[at..].trim_start();
+        let c = rest.chars().next()?;
+        at = text.len() - rest.len();
         let one = at + c.len_utf8();
         let (end, kind) = match c {
-            _ if c.is_whitespace() => {
-                at = one;
-                continue;
-            }
             '(' => (one, Kind::Open),
             ')' => (one, Kind::Close),
             '[' => (one, Kind::OpenList),
@@ -147,10 +145,10 @@ fn lexemes(text: &str) -> Vec<(Range<usize>, Kind)> {
             }
             _ => (text[at..].find(|d: char| d.is_whitespace() || MARKS.contains(d)).map_or(text.len(), |k| at + k), Kind::Bare),
         };
-        out.push((at..end, kind));
+        let start = at;
         at = end;
-    }
-    out
+        Some((start..end, kind))
+    })
 }
 
 #[derive(Default)]

@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
+use fx_hash::FxMap;
 use stave_table::NameKey;
+use tacet::{Compare, Diagram};
 
 use crate::look::{self, is_figure, is_reserved, FIGURE, VARIABLE};
 use crate::words::{number, spelled_choice};
@@ -16,8 +17,9 @@ use crate::Space;
 #[derive(Debug, Default, Clone)]
 pub struct Choices {
     options: Vec<Known>,
-    by_variable: BTreeMap<String, usize>,
-    by_key: BTreeMap<String, String>,
+    by_variable: FxMap<String, usize>,
+    by_key: FxMap<String, String>,
+    toggles: OnceLock<Vec<OnceLock<Diagram<bool>>>>,
     ranks: usize,
     space: OnceLock<Space>,
     formerly: Vec<(NameKey, i32)>,
@@ -62,6 +64,7 @@ impl Choices {
     pub fn insert(&mut self, variable: &str, named: Vec<(String, i32)>) {
         self.steps(variable, named.iter().map(|(_, value)| *value));
         self.known(variable).names = Some(named);
+        self.toggles.take();
     }
 
     /// An option, or a rider of one, steps `variable` among `values` too.
@@ -133,12 +136,23 @@ impl Choices {
 
     /// The values `on` and `off` stand for on the option whose variable is `variable`, where those are its two choices.
     pub fn toggle(&self, variable: &str) -> Option<(i32, i32)> {
-        let [(a, first), (b, second)] = self.names(variable)? else { return None };
+        Self::pair(self.find(variable)?)
+    }
+
+    fn pair(option: &Known) -> Option<(i32, i32)> {
+        let [(a, first), (b, second)] = option.names.as_deref()? else { return None };
         match (a.as_str(), b.as_str()) {
             ("on", "off") => Some((*first, *second)),
             ("off", "on") => Some((*second, *first)),
             _ => None,
         }
+    }
+
+    pub(crate) fn on(&self, variable: &str) -> Option<Diagram<bool>> {
+        let at = *self.by_variable.get(folded(variable).as_ref())?;
+        let (on, _) = Self::pair(&self.options[at])?;
+        let cache = self.toggles.get_or_init(|| self.options.iter().map(|_| OnceLock::new()).collect());
+        Some(cache[at].get_or_init(|| Diagram::compare(variable, Compare::Eq, on)).clone())
     }
 
     pub(crate) fn rank(&self, variable: &str) -> usize {

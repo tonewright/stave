@@ -71,6 +71,15 @@ fn editor(n: usize, repeats: u32) {
     let current = Intent::read(&changed);
     let fresh = || Author::read(&current, &given, None).diagnostics();
     assert!(fresh().is_empty());
+    let controls = prior.controls();
+    let expressions: Vec<_> = current.condition_sites().map(|(_, at)| current.string(at).unwrap()).collect();
+    assert_eq!(expressions.len(), n);
+    measure("read conditions", repeats, || {
+        let words = controls.words.clone();
+        for text in &expressions {
+            black_box(stave_condition::read(text, &words, &controls.named).unwrap());
+        }
+    });
     measure("fresh distinct", repeats, fresh);
     let update = || prior.recheck(&current, &given, None).diagnostics();
     assert_eq!(update(), fresh());

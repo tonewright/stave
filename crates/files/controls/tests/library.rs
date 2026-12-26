@@ -87,6 +87,9 @@ fn every_condition_in_a_real_library_reads_and_is_spelled_to_read_back_as_itself
             let from = std::time::Instant::now();
             let when = read(&text, choices, names);
             read_in += from.elapsed();
+            let checked = stave_condition::check(&text, choices, names);
+            let full = stave_condition::read_doubted(&text, choices, names).map(|(_, doubts)| doubts);
+            assert_eq!(checked, full, "{}", path.display());
             let when = match when {
                 Ok(when) => when,
                 Err(fault) => {

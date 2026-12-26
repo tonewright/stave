@@ -12,7 +12,9 @@ fn choices() -> Choices {
 }
 
 fn refused(text: &str) -> String {
-    read(text, &choices(), &Named::new()).unwrap_err().why
+    let fault = read(text, &choices(), &Named::new()).unwrap_err();
+    assert_eq!(crate::check(text, &choices(), &Named::new()).unwrap_err(), fault);
+    fault.why
 }
 
 fn joined(count: usize, by: &str, one: impl Fn(usize) -> String) -> String {
@@ -34,6 +36,7 @@ fn a_mistake_is_refused_at_the_words_that_make_it() {
         ("hair in [Zankou", ""),
     ] {
         let fault = read(text, &choices(), &Named::new()).unwrap_err();
+        assert_eq!(crate::check(text, &choices(), &Named::new()).unwrap_err(), fault);
         assert_eq!((&text[fault.at.clone()], fault.at.end), (at, text.rfind(at).unwrap() + at.len()), "{text}: {fault}");
     }
 }
@@ -79,6 +82,38 @@ fn a_condition_that_would_grow_past_holding_or_past_writing_is_refused_however_s
     assert!(read(&both, &Choices::default(), &Named::new()).is_ok());
     assert_eq!(refused(&format!("not ({both})")), "the condition comes to more than 4096 alternatives");
     let bare = Named::from([(String::from("bare"), read(&either(12), &Choices::default(), &Named::new()).unwrap())]);
-    assert!(read("bare and (x is 1 or y is 1)", &Choices::default(), &bare).is_err());
+    let expanded = "bare and (x is 1 or y is 1)";
+    let fault = read(expanded, &Choices::default(), &bare).unwrap_err();
+    assert_eq!(crate::check(expanded, &Choices::default(), &bare).unwrap_err(), fault);
     assert!(read("bare and x is 1 and (x is 1 or y is 1)", &Choices::default(), &bare).is_ok());
+}
+
+#[test]
+fn checking_matches_reading_at_the_boundary_for_short_expressions() {
+    let choices = choices();
+    let named = Named::new();
+    for text in [
+        "not (hat and never) or (hair is Zankou and color in ['Deep red', blue])",
+        "hat or hat or hat or hat or hat", "Draw has mask and hat", "hat or (never and )",
+        "not never and (hat or", "hair is not Zankou or unknown != 1", "hair not in [Missing]",
+        "hat and not hat or hair is 1 or color == 2", "not hat and hair is 0 or hat and missing",
+    ] {
+        let expected = crate::read_doubted(text, &choices, &named).map(|(_, doubts)| doubts);
+        assert_eq!(crate::check(text, &choices, &named), expected, "{text}");
+    }
+}
+
+#[test]
+fn changing_choices_replaces_the_cached_toggle_test() {
+    let mut choices = choices();
+    let named = Named::new();
+    let original = choices.clone();
+    let before = read("Hat", &choices, &named).unwrap();
+    assert_eq!(read("hat", &choices, &named), Ok(before.clone()));
+    assert!(choices.same_vocabulary(&original));
+    choices.insert("hat", vec![("off".into(), 1), ("on".into(), 7)]);
+    assert_ne!(read("hat", &choices, &named), Ok(before));
+    assert_eq!(read("hat", &choices, &named), read("hat is 7", &choices, &named));
+    choices.insert("coat", vec![("on".into(), 9), ("off".into(), 0)]);
+    assert_eq!(read("coat", &choices, &named), read("coat is 9", &choices, &named));
 }
