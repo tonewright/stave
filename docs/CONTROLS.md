@@ -1,70 +1,147 @@
-# Controls
+# Controls and editing
 
-**Status:** built, 2026-12-25. What a player changes in a mod, as its description states it: switches, sliders and looks, the values behind a choice's name, and what is told when one does not read.
+**Status:** built, 2026-12-26. Reading switches, sliders and looks, diagnosing invalid controls and editing references with `stave-controls`.
 
-`stave-controls` reads them all at once (`Controls::read`), as a switch's `when` may name any other. It says what is
-stated. What a press then does to a running mod, and what a choice draws, is its host's.
+Use `Controls::read` to inspect controls. Use `Author::read` when you also need diagnostics,
+reference lookup or edits. Both take a parsed `Intent` and a `Given` with optional information
+from the host. A condition can refer to a switch declared later in the file.
+
+```rust
+use stave_controls::{Author, Given, Symbol};
+use stave_intent::Intent;
+
+let source = "[option.hat]\n[piece.Ribbon]\nwhen = 'hat'\n";
+let intent = Intent::read(source);
+let view = Author::read(&intent, &Given::default(), None);
+assert_eq!(view.controls().switches.len(), 1);
+assert_eq!(view.uses(Symbol::Switch("hat")).len(), 2);
+```
 
 ## What a caller gives
 
-| Given | Without it |
-| :--- | :--- |
-| the mod's export, which holds each switch's variable and the value of each named choice | a key is its own variable, and a choice stands for what the next section says |
-| the figures of the mod's object, and the forms its game ships; none of either says the object has none | a condition's `Figure` reads as a record's does, and no name of it is told ([CONDITIONS](CONDITIONS.md#figure)) |
+| Information | How to supply it | If omitted |
+| --- | --- | --- |
+| Switch variables and named choice values | `Given::exported` for a parsed export, or `Given::identified` for one switch | Each key names its own variable. The reader assigns fallback values. |
+| Raw export text for paired edits | Third argument of `Author::read` | An edit that needs the export can return `NeedsExport`. |
+| Object figures and game forms | `Given::figured` | Figure names remain unchecked. |
+
+When export text is supplied, its option identities take precedence over the same keys in `Given`.
+Passing empty figure and form lists explicitly tells Stave that the object has none.
+See [figure conditions](CONDITIONS.md#figure).
 
 ## A switch's choices
 
-1. Choices written as numbers, in quotes or not and in any form TOML has, stand for those numbers.
-2. Named choices stand for the values the export gives them; with none given, for their places from 0, but `on` for 1 and
-   `off` for 0 where those are the two.
-3. A switch that states no choices is one of `on` and `off`.
-4. Numbers and names do not mix. Such a switch, one of no choices, and one an export gives no value for a choice, is
-   `stuck`: the first of these is told of it, and nothing else of its table is. Its choices stand for their numbers and
-   the export's values, and any other for a value none of them has, so a condition that names it reads. A host holds it
-   at its `default`: no press, screen or saved value moves it, and the rest of the mod draws as it says there.
-5. `default` is a choice or any number, as a mod may start where no press returns. Unstated, it is `on` for a switch that
-   states no choices, else the first choice.
+A switch is an `[option.<key>]` table. A key press, a menu or an external variable can control it.
 
-The rest of its keys: `kind` is what moves it in the mod, and where none is stated a switch with a `key` cycles and any
-other is the mod's menu's. `names` calls a named choice by its name alone, and one of numbers, or of `on` and `off`, by its
-number too. `also` are the variables the same press moves, a shorter list holding its last value; as a value stands for its
-place, a rider with one that does not read stays at its `default`, where a condition that names it reads.
+| Declaration | Values without an export | Default if omitted |
+| --- | --- | --- |
+| No `choices` field | `on` = 1, `off` = 0 | `on` |
+| `choices = ["off", "on"]` | `off` = 0, `on` = 1 | `off` |
+| `choices = ["Short", "Long"]` | Zero-based positions | `Short` |
+| `choices = [2, 4]` | The stated integers | `2` |
+
+An export can assign different values to named choices. Numeric choices keep their values,
+including quoted integer strings. `default` accepts a choice or a number. A mod may start at
+a value that the user cannot reach by cycling.
+
+An empty list, mixed names and numbers, or an incomplete export mapping can leave a switch
+in `Controls::stuck`. The reader reports the first error in the choice list and skips the rest
+of that switch's settings. It retains enough information to parse conditions that reference
+the switch. Overtone holds it at its default.
+
+- `kind` determines how a switch moves. Without an explicit kind, a switch with a key cycles
+  and a switch without one uses the menu.
+- `names` supplies display labels. Use the choice name, or a number for numeric and on/off choices.
+- `also` moves additional variables with the same press. A shorter value list repeats its final
+  value. An invalid list leaves the additional variable at its default.
 
 ## Keys
 
-`key` and `back` are chords as a keyboard prints them (`Ctrl+F6`, `Numpad7`), one or a list; the first is the one a screen
-shows. The loader's words (`NO_CTRL VK_UP`) read too and are written as the first form. A slider takes one each way.
+`key` and `back` accept a keyboard chord or a list of chords. The first is the display binding.
+Examples include `Ctrl+F6` and `Numpad7`. The reader also accepts loader spellings such as
+`NO_CTRL VK_UP`. The writer uses keyboard names. A slider accepts one binding in each direction.
 
 ## Sliders
 
-A slider states its ends (`range`), where it rests, what it drives (a shape key, the mesh's scale, pieces it pulls along
-a limb) and how a key moves it: through `stops`, or by `rate` a second while held. One that states no `default` rests
-where it changes nothing: 1 where it scales the mesh, else 0. `Slider::write` writes one as a block.
+A slider defines its `range`, `default`, driven values and movement. A binding can step through
+`stops` or move by `rate` per second while held. A slider can drive shape keys, mesh scale or the
+position of pieces along a limb. The implicit default is 1 for mesh scale and 0 otherwise.
+`Slider::write` serializes a slider as a block.
 
 ## Looks
 
-A look with no `steps` is one step of the choices beside its own keys. A step is a table of choices, or a list of pieces
-of which the first whose `when` holds is worn, or a list of such lists, each worn so. One that states steps wears what they
-hold alone.
+A look without `steps` applies the choices next to its own settings as a single step.
+With `steps`, only the choices in those steps apply. Each step can specify choices directly
+or contain groups of alternatives. For each group, the first alternative whose `when` condition
+holds supplies its choices.
 
-## What is told
+## Handling faults
 
-1. **Whatever a control states that is not read as written is a `Fault`**: its place in the text and what is wrong. The
-   rest of the control reads on without it, and what means nothing in part is left out whole: a pull of pieces with a
-   `side`, a `from` or a piece that does not read, a `range`, a switch, rider or slider named with an `@`.
-2. **What reads and was likely not meant is one too**: a figure the object lacks, a condition that holds at the figures it
-   is not, a switch called `Figure`, a look's choice beside its `steps`. `Wrong::is_read` tells the two kinds apart.
-3. **A key its block does not take, and a block that is no table, is in `Intent::unread`**, as for every other block, so a
-   host shows both lists.
-4. A condition that does not read leaves its `when` as if unstated, so a host that would sooner draw nothing than press
-   where it should not looks at the faults first.
-5. **A host that writes a description again from what it read** loses what did not read. One with a fault that is not of the
-   second kind is changed in place, or left.
-6. Three things need more than the description, and are a host's to tell: a picture that is not in the mod, two controls
-   on one key, and a loadout naming a choice that is gone.
+`Controls::faults` pairs a source node with a `Wrong` value. `Wrong::is_read` indicates whether
+Stave still used the input. For example, a switch called `Figure` can be read but conflicts with
+a reserved word. A malformed range or an invalid pull can be omitted from the parsed result.
 
-## What holds it
+An invalid `when` can leave a control effectively unconditional. Check the faults before applying
+a control to a running mod. Rebuilding the file from a partial model can also discard invalid
+fields. Use a [targeted edit](DIALECT.md#edits) to repair the source.
 
-The rules above, a case each, and every control of a library read ([COMPARE](COMPARE.md)). On 2026-12-24 the 7,747
-switches, 676 sliders and 1,042 looks of every mod in one with an export, 1,019 of them, were the same as Overtone's
-reader had them; the bases its imports keep were read here and not compared.
+`Intent::unread` lists unsupported keys and blocks of the wrong shape. `Intent::ahead` identifies
+texture words unknown to this build. The host checks external issues such as missing images,
+binding conflicts and stale choices in a saved loadout.
+
+## Editing a description
+
+`Author` represents one immutable snapshot. Read the updated text into a new view after an edit.
+Source spans refer to the original description and use UTF-8 byte offsets.
+For partial snippets, `findings()` allows a missing `format`. To validate a complete file,
+also run `stave_schema::validate(&intent.tree)`.
+
+| Method | Result |
+| --- | --- |
+| `findings()` | Cached syntax, schema, control and condition diagnostics in source order. Includes original declaration spans and spelling suggestions when available. |
+| `diagnostics()` | An owned copy of the findings. |
+| `audit()` | Unused conditions and materials, missing or unchecked targets, and cycles in `over` or `like`. |
+| `symbols()` | Declared names for completion. |
+| `uses(symbol)` | Borrowed occurrences from the lazy reference index, including the declaration. |
+| `references(symbol)` | An owned copy of those occurrences. |
+| `repeated()` | Groups of identical decoded condition strings in first-use order. |
+
+If the export contains unread blocks, the audit can confirm references it finds. It leaves unresolved
+export targets unchecked and skips unused material warnings.
+
+An unused material has no known direct reference. Removing one may expose other unused materials
+through `like` or `over`. Check the paired export and review each finding before deleting anything.
+`Finding::risks_loss` flags cases where rewriting from the parsed facts could discard information.
+
+### Rename a symbol
+
+`rename` supports conditions, named choices, switches, pieces, materials and meshes.
+A choice is identified by its switch and name. The editor updates choice content, labels, defaults,
+look steps and conditions while preserving captions and numeric uses.
+
+Supply the export for switch, piece and mesh renames, and for choices with exported values.
+For a material rename, pass the paired export whenever one exists. A description-only material
+rename can succeed while leaving stale references in exported runs and resource readers.
+A switch rename preserves its underlying variable. Qualified piece names, ambiguous targets,
+reserved names, collisions and changes in condition meaning can cause a refusal.
+
+Apply the returned description and changed export together. The host owns the transaction and
+any references in profiles, other mods, assets or import history.
+
+### Extract a condition
+
+```rust
+use stave_controls::{Author, Given};
+use stave_intent::Intent;
+
+let source = "[option.hat]\n[piece.a]\nwhen = 'not hat'\n[piece.b]\ncut = 'not hat'\n";
+let intent = Intent::read(source);
+let view = Author::read(&intent, &Given::default(), None);
+let groups = view.repeated();
+let changed = view.extract(groups[0][0], "bare").unwrap();
+assert!(changed.description.contains("[when]\nbare = 'not hat'"));
+```
+
+`extract` replaces every exact use of the selected condition. It can reuse a definition with the
+requested name if the definition has the same meaning. A definition cannot depend on another
+named condition.

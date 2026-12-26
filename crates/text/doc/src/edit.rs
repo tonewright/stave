@@ -11,6 +11,17 @@ mod joined;
 mod opened;
 mod placed;
 
+/// Why a set of edits could not be made together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Conflict {
+    InvalidValue,
+    InvalidName,
+    Blocked,
+    Overlap,
+    NameTaken,
+    InvalidOutput,
+}
+
 /// Changes to one document, applied at once, each on the bytes that state its fact in whichever spelling. Each speaks of
 /// the document as it was read, whatever the others do.
 pub struct Edits<'t, 'a> {
@@ -28,9 +39,10 @@ pub struct Edits<'t, 'a> {
     replaced: BTreeSet<Id>,
     filled: BTreeSet<Id>,
     renamed: BTreeMap<Id, String>,
+    pending: Vec<Id>,
     new: Vec<(Id, String)>,
     taken: Vec<(Id, String)>,
-    unsound: bool,
+    failure: Option<Conflict>,
 }
 
 struct Splice {
@@ -64,9 +76,10 @@ impl<'t, 'a> Edits<'t, 'a> {
             replaced: BTreeSet::new(),
             filled: BTreeSet::new(),
             renamed: BTreeMap::new(),
+            pending: Vec::new(),
             new: Vec::new(),
             taken: Vec::new(),
-            unsound: false,
+            failure: None,
         }
     }
 
@@ -75,9 +88,20 @@ impl<'t, 'a> Edits<'t, 'a> {
         self.nl
     }
 
+    /// The first refusal already known. Further conflicts can be found when applying the edits.
+    pub fn failure(&self) -> Option<Conflict> {
+        self.failure
+    }
+
+    fn refuse(&mut self, when: bool, why: Conflict) {
+        if when {
+            self.failure.get_or_insert(why);
+        }
+    }
+
     /// Whether nothing was asked for, a change that could not be made counted as asked.
     pub fn is_empty(&self) -> bool {
-        !self.unsound && self.splices.is_empty() && self.cuts.is_empty() && self.sets.is_empty() && self.copies.is_empty() && self.pushes.is_empty()
+        self.failure.is_none() && self.pending.is_empty() && self.opened.is_empty() && self.splices.is_empty() && self.cuts.is_empty() && self.sets.is_empty() && self.copies.is_empty() && self.pushes.is_empty()
     }
 
     /// A value written on the right of an `=` spelled `text` instead, or an array's item, which `text` may spell several of.
@@ -105,7 +129,7 @@ impl<'t, 'a> Edits<'t, 'a> {
     /// [`Edits::apply`] refuses the rest with it.
     pub fn set(&mut self, table: Id, keys: &[&str], value: &str) -> bool {
         let set = self.set_at(table, keys, value);
-        self.unsound |= !set;
+        self.refuse(!set, Conflict::Blocked);
         set
     }
 
@@ -168,18 +192,26 @@ impl<'t, 'a> Edits<'t, 'a> {
 
     /// A table or key's name spelled `spelled` wherever the file writes it: each header and dotted key through it.
     pub fn rename(&mut self, id: Id, spelled: &str) {
-        let mut spans = match self.tree.made(id) {
-            Made::Inline => vec![self.tree.key_span(id)],
-            _ => Tree::mentions(self.doc, id),
-        };
-        spans.retain(|span| span.of(self.doc.source()) != spelled);
-        if spans.is_empty() {
-            return;
-        }
         let name = key_in(spelled);
-        self.unsound |= name.is_none() || self.renamed.insert(id, spelled.to_string()).is_some();
+        let pending = self.tree.made(id) != Made::Inline && name.as_deref() != Some(self.tree.key(id))
+            && self.tree.parent(id).is_some_and(|p| self.tree.is_table(p));
+        if pending {
+            self.pending.push(id);
+        } else {
+            let mut spans = match self.tree.made(id) {
+                Made::Inline => vec![self.tree.key_span(id)],
+                _ => Tree::mentions(self.doc, id),
+            };
+            spans.retain(|span| span.of(self.doc.source()) != spelled);
+            if spans.is_empty() {
+                return;
+            }
+            spans.into_iter().for_each(|span| self.splice(span, Rank::Line, spelled.to_string()));
+        }
+        self.refuse(name.is_none(), Conflict::InvalidName);
+        let twice = self.renamed.insert(id, spelled.to_string()).is_some();
+        self.refuse(twice, Conflict::Overlap);
         self.taken.extend(self.tree.parent(id).zip(name));
-        spans.into_iter().for_each(|span| self.splice(span, Rank::Line, spelled.to_string()));
     }
 
     /// `value`, one item or several, added to the array holding `item`, right after it.
@@ -241,7 +273,7 @@ impl<'t, 'a> Edits<'t, 'a> {
     /// under a header of its own, and then [`Edits::apply`] refuses the rest with it.
     pub fn duplicate(&mut self, table: Id, key: &str) -> bool {
         let copied = self.copied(table, key);
-        self.unsound |= !copied;
+        self.refuse(!copied, Conflict::Blocked);
         copied
     }
 
@@ -301,19 +333,20 @@ impl<'t, 'a> Edits<'t, 'a> {
     }
 
     fn overwrite(&mut self, id: Id) {
-        self.unsound |= !self.replaced.insert(id);
+        let repeated = !self.replaced.insert(id);
+        self.refuse(repeated, Conflict::Overlap);
     }
 
     fn read(&mut self, value: &str) {
-        self.unsound |= !reads(value);
+        self.refuse(!reads(value), Conflict::InvalidValue);
     }
 
     fn read_items(&mut self, items: &str) {
-        self.unsound |= items.trim().is_empty() || !reads(&format!("[\n{items}\n]"));
+        self.refuse(items.trim().is_empty() || !reads(&format!("[\n{items}\n]")), Conflict::InvalidValue);
     }
 
     fn noted(&mut self, note: Option<&str>) -> String {
-        self.unsound |= note.is_some_and(|note| note.contains(['\n', '\r']));
+        self.refuse(note.is_some_and(|note| note.contains(['\n', '\r'])), Conflict::InvalidValue);
         note.map_or_else(String::new, |note| format!(" # {note}"))
     }
 

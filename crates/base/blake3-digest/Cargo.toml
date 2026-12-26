@@ -2,7 +2,7 @@
 name = "blake3-digest"
 version.workspace = true
 edition.workspace = true
-description = "BLAKE3 in one spelling: 32 lowercase hex of a digest of bytes, of a stream, of parts in order, or keyed"
+description = "BLAKE3 digests encoded as 32 lowercase hexadecimal characters"
 license.workspace = true
 publish.workspace = true
 

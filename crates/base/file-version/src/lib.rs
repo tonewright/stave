@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the version a file states says to the build reading it: its own, an older one it steps
-//! from, one older than it reads, a newer build's, or none. The one rule every reader of a versioned file
-//! judges by, however it read the number; a reader of the dialect reaches it through `stave-doc`.
+//! Check whether a reader supports a file version.
+//! [`Versions`] specifies the current and oldest supported versions and an optional default.
+//! [`Standing`] distinguishes supported versions from missing, malformed and unsupported values.
 
 #[cfg(test)]
 mod tests;

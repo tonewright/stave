@@ -46,6 +46,12 @@ fn what_a_choice_wears_is_read_from_wear() {
 
 #[test]
 fn an_option_spelled_in_two_cases_is_one_option_and_what_the_second_says_again_is_unread() {
+    let mut wide = (0..100).map(|k| format!("[option.X{k}]\n")).collect::<String>();
+    wide.push_str("[option.x0]\nkey='K'\n[option.x99]\nkey='J'\n");
+    let i = Intent::read(&wide);
+    assert_eq!(i.options.len(), 100);
+    assert_eq!(i.key(i.options[0].table), "X0");
+    assert_eq!(i.options[99].stated.len(), 1);
     let i = Intent::read("[option.Hair]\nchoices = [0, 1]\nkey = \"9\"\n\n[option.hair.1]\nshow = [\"b\"]\n");
     assert_eq!(i.options.len(), 1);
     assert_eq!(i.key(i.options[0].table), "Hair");
@@ -203,4 +209,42 @@ fn a_finish_is_claimed_with_each_stray_key_of_it_and_a_key_a_later_build_reads_i
     let i = Intent::read("[finish]\nBare = 2\n\n[finish.oil]\nlike = \"oil\"\nrim = { width = 0.2 }\nglow = 1\n");
     assert_eq!(i.finishes.iter().map(|at| i.key(*at)).collect::<Vec<_>>(), ["oil"]);
     assert_eq!(i.unread.iter().map(|u| i.tree.dotted(*u)).collect::<Vec<_>>(), ["finish.Bare", "finish.oil.glow"]);
+}
+
+#[test]
+fn each_condition_occurs_once_even_under_a_quoted_piece_or_inside_a_step() {
+    let i = Intent::read(r#"[piece."coat.long"]
+cut = "hat"
+[piece.trim]
+cut = true
+[when]
+warm = "hat"
+[option.hat]
+names.when = "caption"
+[look.cold]
+steps = [[[{ when = "warm", hat = "on" }]]]
+[material.coat]
+inputs.t0 = [{ when = "not hat", value = "a" }]
+[[rule]]
+when = "hat"
+"#);
+    let found = i.conditions().map(|(site, at)| (site, i.string(at).unwrap())).collect::<Vec<_>>();
+    use crate::Site::*;
+    assert_eq!(found, [(Other, "hat"), (Definition, "hat"), (Control, "warm"), (Other, "not hat"), (Other, "hat")].map(|(s, v)| (s, v.into())));
+}
+
+#[test]
+fn a_batch_orders_new_keys_shares_headers_and_refuses_a_bad_last_change() {
+    use crate::edit::{batch, Change::*, Failure};
+    use stave_doc::Conflict;
+    let it = Intent::read("format = 98\r\n[mesh.a]\r\nscale = 1 # keep\r\n");
+    let changes = [Preamble("author", Some("'A'")), Preamble("name", Some("'N'")), Mesh("b", "scale", "2"), Mesh("b", "when", "'hat'")];
+    let out = batch(&it, &changes).unwrap();
+    assert_eq!(out, "format = 98\r\nname   = 'N'\r\nauthor = 'A'\r\n[mesh.a]\r\nscale = 1 # keep\r\n\r\n[mesh.b]\r\nscale = 2\r\nwhen = 'hat'\r\n");
+    assert!(matches!(batch(&it, &[Mesh("a", "scale", "1")]), Ok(std::borrow::Cow::Borrowed(_))));
+    assert_eq!(batch(&it, &[Remove(&["mesh", "a"]), Mesh("b", "scale", "[")]), Err(Failure::At(1, Conflict::InvalidValue)));
+    assert_eq!(batch(&it, &[Preamble("name", None), Remove(&["name"])]), Err(Failure::Missing(1)));
+    let mixed = [Set(&["mesh", "b", "when"], "'hat'"), Mesh("b", "scale", "2"), Remove(&["mesh", "a"]), Remove(&["mesh", "a"])];
+    assert_eq!(batch(&it, &mixed).unwrap(), "format = 98\r\n\r\n[mesh.b]\r\nwhen = 'hat'\r\nscale = 2\r\n");
+    assert_eq!(batch(&it, &[Remove(&["mesh", "a"]), Mesh("a", "scale", "2")]), Err(Failure::Together(Conflict::Overlap)));
 }

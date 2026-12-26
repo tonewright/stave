@@ -4,6 +4,7 @@
 use stave_condition::words::is_own_name;
 use stave_doc::{key_of, quote, quoted, Id, Out};
 use stave_intent::Intent;
+use stave_schema::{ENDS, SIDES};
 use stave_wording::Wording;
 use xxmi_key::Key;
 
@@ -60,9 +61,6 @@ pub enum Side {
     Left,
     Right,
 }
-
-const SIDES: &[&str] = &["left", "right"];
-const ENDS: &[&str] = &["end"];
 
 impl Side {
     /// Its word in a description.

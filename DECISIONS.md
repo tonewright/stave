@@ -1,10 +1,23 @@
-# Stave's docs and decisions
+# Stave documentation
 
-**Status:** built, 2026-12-24. Every doc, a line each: search it before changing an interface or relying on a rule.
+**Status:** built, 2026-12-26. Index of guides and design decisions for users, contributors and maintainers.
 
-- **Built** · [BOUNDARIES](docs/BOUNDARIES.md): what is Stave's, what is its host's, Clef's or Tacet's, how Overtone takes it, and where its rules differ from its sister projects'.
-- **Built** · [COMPARE](docs/COMPARE.md): how a change is checked over a real library.
-- **Built** · [DIALECT](docs/DIALECT.md): the TOML an Overtone mod's files are written in, how it is read, what it means and how it is edited.
-- **Built** · [CONDITIONS](docs/CONDITIONS.md): the language a condition is written in, how it is read and spelled, `Figure` and `Draw`, and when two are the same.
-- **Built** · [CONTROLS](docs/CONTROLS.md): switches, sliders and looks as a description states them, the values behind their choices, and what is told when one does not read.
-- **Partly built** · [DESIGN](docs/DESIGN.md): what Stave is, the five files it holds, the facts a caller supplies, and the steps there.
+## Using Stave
+
+| Guide | What it covers |
+| --- | --- |
+| [Getting started](README.md) | Build prerequisites, a first edit and crate selection |
+| [File formats](docs/FILES.md) | Supported versions, companion records and shorthand for format 98 |
+| [Controls and editing](docs/CONTROLS.md) | Switches, sliders, looks, diagnostics, symbol lookup and renames |
+| [Conditions](docs/CONDITIONS.md) | Syntax, name resolution, game facts and equivalence |
+| [TOML and edits](docs/DIALECT.md) | Parsing, deviations from TOML, spans and edit conflicts |
+
+## Developing Stave
+
+| Guide | What it covers |
+| --- | --- |
+| [Contributing](CONTRIBUTING.md) | Setup, checks, dependencies and commit conventions |
+| [Repository rules](CLAUDE.md) | Layering, style, compatibility and review requirements |
+| [Testing a library](docs/COMPARE.md) | Optional read-only checks against real files |
+| [Project boundaries](docs/BOUNDARIES.md) | Ownership across Stave, Overtone, Clef and Tacet |
+| [Design decisions](docs/DESIGN.md) | Implementation choices, alternatives and stages of host adoption |

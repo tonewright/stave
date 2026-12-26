@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use fx_hash::FxMap;
 
 use super::parse;
-use super::{FaultKind, Made, Shape, Tree, NONE};
+use super::{FaultKind, Id, Made, Shape, Tree, NONE};
 use crate::scan::Node;
 use crate::{Document, Kind, Span};
 
@@ -30,14 +30,15 @@ fn structural(b: &[u8]) -> usize {
 // Past this many keys a table is found through its index: walking a table and indexing it cross near 44 keys, measured.
 const WALKED: u32 = 32;
 
-pub(super) fn build<'a>(doc: &Document<'a>, watch: Option<u32>) -> Tree<'a> {
+pub(super) fn build<'a>(doc: &Document<'a>, watch: Option<FxMap<Id, Vec<Span>>>) -> Tree<'a> {
     let src = doc.source();
     let values = structural(src.as_bytes());
     let mut tree = Tree {
         src,
         slots: Vec::with_capacity(doc.len() + values + 1),
         faults: Vec::new(),
-        watch: watch.map(|w| (w, Vec::new())),
+        watch,
+        previous: FxMap::default(),
         index: FxMap::default(),
     };
     tree.push(Shape::Table, Made::Root, Span::default(), 0);
@@ -131,6 +132,7 @@ fn header<'a>(tree: &mut Tree<'a>, keys: &mut parse::Keys<'a>, node: &Node, at: 
                     Some(t)
                 }
                 (Shape::Table, Made::Header | Made::Dotted) => {
+                    tree.previous.insert(node.head.from, slot.key_span);
                     tree.fault(node.head, FaultKind::TableTwice);
                     Some(t)
                 }
@@ -228,6 +230,7 @@ impl<'a> Tree<'a> {
                     t
                 }
                 Some(t) if self.slots[t as usize].shape == Shape::Table && self.slots[t as usize].made == Made::Header => {
+                    self.previous.insert(span.from, self.slots[t as usize].key_span);
                     return self.fault(*span, FaultKind::TableTwice)
                 }
                 Some(t) if self.slots[t as usize].shape == Shape::Table && self.slots[t as usize].made != Made::Inline => t,
@@ -235,7 +238,8 @@ impl<'a> Tree<'a> {
             };
             self.mention(at, *span);
         }
-        if self.find(at, last).is_some() {
+        if let Some(first) = self.find(at, last) {
+            self.previous.insert(last_span.from, self.slots[first as usize].key_span);
             return self.fault(*last_span, FaultKind::KeyTwice);
         }
         self.named(value, last.clone(), *last_span);

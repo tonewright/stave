@@ -1,78 +1,94 @@
-# Stave
+# Stave design decisions
 
-**Status:** partly built, 2026-12-25. Steps 1 to 3 of [the steps](#steps) are built. What Stave is, the five files it holds, the facts a caller supplies, and how it gets there.
+**Status:** partly built, 2026-12-26. The design covers five files. Overtone uses steps 1–3. The APIs for steps 4–6 are ready for integration testing.
 
-## Today
+## Scope
 
-The crates here came from Overtone, which takes them from here: the dialect every file is written in, the table codec, the keys a
-description may state, and `stave-intent`, which reads `overtone.mod.toml` and edits it in place. Over those stand the
-language of its [conditions](CONDITIONS.md) and its [controls](CONTROLS.md), on Tacet's algebra, and Overtone reads all of it
-from here. The other four files and most edits and checks are Overtone's.
+A tool should be able to read an Overtone file, explain a problem at its source location and
+change a single value without reformatting the file. A tool should also be able to use the parser
+without installing a game.
 
-## What Stave is
+[File formats](FILES.md) lists the supported versions and APIs.
+[Project boundaries](BOUNDARIES.md) identifies which project owns each operation.
 
-1. **It says what a mod's files state.** Not how the mod is drawn, nor where its files came from. A description's
-   meaning to a game, its lowering into draws, stays Overtone's.
-2. **It holds five files**, each with its reader, its editor and its version:
+## Preserve the original text
 
-   | File | Stave reads and edits | Its host's |
-   | :--- | :--- | :--- |
-   | `overtone.mod.toml` | every block, names by language, renames, the canonical spelling | lowering it, writing one from inis |
-   | `.overtone/export.toml` | the numbers behind the names, as plain data | building meshes and switches from them |
-   | `.overtone/import.toml` | how a mod was imported, picks, conflicts listed | deriving, merging, settling a conflict |
-   | `.overtone/state.toml` | the player's choices, sliders and shape | applying them |
-   | `overtone.profile.toml` | mods drawn, presets, groups, mixes | finding mods, what draws together |
+A typed model alone loses comments, unknown keys and the user's spelling. Stave keeps three views
+of the same source.
 
-3. **It takes text and gives text.** An edit gives back the file's new text, and one that reaches two files gives both.
-   A host that lands them follows the locks these files are written under, which Stave states and does not take.
-4. **It says what is wrong**: a key nothing reads, a value of the wrong shape, a name that stands for nothing in the
-   mod's own files, each at its place. Whether a mod draws, and why not, is its host's to explain.
-5. **A game is an argument.** Whoever has a game's facts hands them over; each is optional, and without it a name of
-   that kind is reported unchecked:
-   - the games' ids; a game's objects with their layouts; the names of a character's forms
-   - which texture words a game reads, and as what
-   - the names of expressions and of the finishes a host ships
+1. `Document` records the spans of entries, headers and intervening text.
+2. `Tree` resolves TOML paths, including inline tables and dotted keys.
+3. File readers use node IDs to connect domain concepts such as a switch or an import conflict
+   to the original source.
 
-## Held right
+A batch of [edits](DIALECT.md#edits) targets the original tree. The caller receives a single
+result or a refusal. This avoids the offset errors that occur when each change starts from
+the text produced by the previous one.
 
-| Held by | What it catches |
-| :--- | :--- |
-| Texts made at random, rendered back | a byte lost |
-| The `toml` crate as a second opinion, in tests alone | a meaning read otherwise than TOML's |
-| Conditions made at random in every spelling, against a plain walk of what each says | a condition read or spelled as another |
-| Edits made at random in every spelling, against the same changes to a plain table | an edit lost, doubled or misplaced, or that works in one spelling only |
-| The JSON schema held to the table of keys | an editor told otherwise than the reader reads |
-| Allocations counted | a read that got dearer |
-| A real library, by hand ([COMPARE](COMPARE.md)) | what the cases do not reach |
+A general TOML serializer would rewrite unrelated text. The `toml` crate instead serves as an
+independent reference in tests. Stave tolerates some nonstandard input to support editors.
+[The dialect guide](DIALECT.md#meaning) lists those differences.
+
+## Editing format 98
+
+**Validation.** The checker reads the editor's JSON schema on demand. This gives tools the same
+nested keys, limits and patterns without maintaining a second set of validation rules. Syntax
+faults remain available even if a caller skips schema validation.
+
+**Names.** A text search for a choice can also find a caption or a choice on another switch.
+`Author` indexes typed references on the first lookup. Repeated lookups reuse the index.
+[Renames](CONTROLS.md#editing-a-description) can update a description and its export together.
+
+**Shorthand.** An editor can [expand a draft](FILES.md#shorter-drafts) into format 98 before
+saving. An immediate format change would require all existing readers to upgrade. Expansion
+keeps the order explicit and leaves ordinary descriptions unchanged.
+
+**Repeated conditions.** Authors choose which expressions to extract and what to call them.
+Automatic extraction could make a short condition harder to understand by moving it away from
+the piece it controls.
+
+## Conditions and game data
+
+Tacet represents the states in which a condition holds as a decision diagram. Enumerating
+all combinations of alternatives joined by `and` can grow exponentially. The parser limits
+variables, diagram tests and alternatives. See [condition limits](CONDITIONS.md#syntax-and-limits).
+
+The host supplies facts such as figure names and switch values. A missing fact leaves a
+reference unchecked. Supplying an empty list explicitly tells the checker that there are
+no entries. The host decides whether unresolved data should prevent rendering.
+
+## Companion files
+
+The four [companion readers](FILES.md#choosing-a-reader) share version checks and a lossless
+edit path. Structured views expose fields needed by editors. Other details, including shader
+bindings and import evidence, remain accessible through node IDs.
+
+Moving Overtone's entire format implementation here would introduce dependencies on rendering,
+game layouts and the INI evaluator. Stave keeps its APIs independent of these components.
+The host can run in a game process, a desktop application or another environment with its own
+file access rules.
 
 ## Steps
 
-| Step | Lands | Gate |
-| :--- | :--- | :--- |
-| 1 | The dialect, the tables, the words and the description's reader standing alone | their own tests, on nothing of Overtone's |
-| 2 | Overtone over to these crates, its copies deleted | every description the same, and every caller of an edit ready for one that is refused |
-| 3 | Conditions, switches, keys and sliders, over Tacet's algebra | every condition and control of a library the same |
-| 4 | State, import record and profile, their text apart from their files | the same bytes written |
-| 5 | The export as plain data, read and written | the same bytes written |
-| 6 | What a name stands for, then the edits and checks that ask it | the same edits, the same findings |
-| 7 | The versions of the five files and the reference of every key, moved here | one home for each number |
+A step is complete once the host uses the implementation and the compatibility check passes.
 
-Steps 1 to 3 are built. Steps 4 and 5 may change places. A step lands here and in Overtone together.
+| Step | Scope | Compatibility check | State |
+| --- | --- | --- | --- |
+| 1 | TOML, typed rows, vocabulary and description reader | Tests run without Overtone | Complete |
+| 2 | Overtone adopts the shared readers | Equivalent descriptions and explicit edit failures | Complete |
+| 3 | Conditions and controls | Compare real conditions and controls | Complete |
+| 4 | State, import and profile text | Compare edited bytes with the host's writers | Stave API available |
+| 5 | Export data and edits | Compare export bytes with the host's writer | Stave API available |
+| 6 | Reference lookup, edits and diagnostics | Compare host edits and findings | Stave API available |
+| 7 | File versions and key reference | One authoritative source per version | Planned |
 
-## Why not
+For steps 4–6, compare real files and host behavior before removing the existing host code.
+A successful unchanged round trip alone cannot establish writer compatibility.
 
-- **Every crate moved at once.** What reads these files today reaches over a hundred of Overtone's packages, its games
-  and its ini evaluator among them. Most of that is drawing.
-- **Overtone's `overtone-format`, whole.** Most of it is the lowering, which only what draws needs.
-- **The standard TOML crates.** They read every value whether asked or not, and an edit through them loses more than it
-  changes. They are the tests' second opinion.
-- **A condition kept as the clauses it was written in**, as Overtone reads one. Lists joined by `and` multiply: a
-  condition of 1,400 characters took 26 ms that way and takes 0.14 as the diagram of where it holds.
-- **Files opened and locked here.** A tool in a browser, a game's process and a desktop app each land a file their own
-  way.
-- **A looser licence.** A tool that ships with this code shares its own under the GPL, as its owner chose.
+## Verification
 
-## Left out
-
-- **A second format beside TOML**, or a file of Stave's own.
-- **Mods of other loaders.** An import from one is a description before it is Stave's.
+- Randomized cases check byte preservation and compare edits against a plain table model.
+- Schema tests compare editor rules with the keys and values the readers accept.
+- Condition tests compare evaluation over reachable states and exercise parser limits.
+- Allocation tests cover document parsing and narrow tables.
+- [Real-library checks](COMPARE.md) test deployed files without writing to them.

@@ -2,7 +2,7 @@
 name = "stave-controls"
 version.workspace = true
 edition.workspace = true
-description = "What a player changes in a mod: its switches, sliders and looks as a description states them, with their keys, choices and conditions"
+description = "Controls, diagnostics and reference-aware edits for Overtone descriptions"
 license.workspace = true
 publish.workspace = true
 
@@ -13,6 +13,10 @@ stave-condition.workspace = true
 stave-doc.workspace = true
 # Where a description states each control.
 stave-intent.workspace = true
+# The export behind an option.
+stave-records.workspace = true
+# The words that descriptions and the editor share.
+stave-schema.workspace = true
 # A control's names, by language.
 stave-wording.workspace = true
 # A key as a keyboard prints it, read and spelled.

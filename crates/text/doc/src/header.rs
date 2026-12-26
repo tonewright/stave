@@ -49,18 +49,17 @@ impl<'a> Iterator for Segments<'a> {
             return None;
         }
         let b = self.rest.as_bytes();
-        let mut quote: Option<u8> = None;
-        for (i, &c) in b.iter().enumerate() {
-            match quote {
-                Some(q) if c == q => quote = None,
-                Some(_) => {}
-                None if c == b'\'' || c == b'"' => quote = Some(c),
-                None if c == b'.' => {
+        let mut i = 0;
+        while i < b.len() {
+            match b[i] {
+                b'"' => i = crate::skip::basic(b, i),
+                b'\'' => i = crate::skip::literal(b, i),
+                b'.' => {
                     let seg = &self.rest[..i];
                     self.rest = &self.rest[i + 1..];
                     return Some(bare(seg));
                 }
-                None => {}
+                _ => i += 1,
             }
         }
         self.done = true;

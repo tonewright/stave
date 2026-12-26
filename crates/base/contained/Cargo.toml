@@ -2,7 +2,7 @@
 name = "contained"
 version.workspace = true
 edition.workspace = true
-description = "A path an untrusted source names, kept a file inside the folder it is written into on every OS, or on the drive of the folder it is read from"
+description = "Validation of relative file and archive paths across platforms"
 license.workspace = true
 publish.workspace = true
 

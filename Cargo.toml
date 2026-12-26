@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*/*", "tools/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
@@ -17,6 +17,7 @@ private_intra_doc_links = "deny"
 
 [workspace.dependencies]
 blake3 = { version = "1", features = ["pure"] }
+regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
 serde_json = "1"
 toml = "1"
 unicode-normalization = "0.1"
@@ -32,6 +33,7 @@ stave-doc = { path = "crates/text/doc" }
 stave-intent = { path = "crates/files/intent" }
 stave-locale = { path = "crates/words/locale" }
 stave-piece-names = { path = "crates/words/piece-names" }
+stave-records = { path = "crates/files/records" }
 stave-schema = { path = "crates/words/schema" }
 stave-table = { path = "crates/text/table" }
 stave-wording = { path = "crates/words/wording" }

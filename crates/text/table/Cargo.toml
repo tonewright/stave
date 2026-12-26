@@ -2,7 +2,7 @@
 name = "stave-table"
 version.workspace = true
 edition.workspace = true
-description = "A table read into typed rows and spelled back: the keys tables share, one error rule by source, a cache by revision"
+description = "Typed rows, diagnostics, serialization and revision caching for TOML tables"
 license.workspace = true
 publish.workspace = true
 

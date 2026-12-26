@@ -8,6 +8,7 @@ use stave_condition::words::{is_own_name, number};
 use stave_condition::{choice_value, Stepped};
 use stave_doc::{Id, Shape};
 use stave_intent::{Intent, Opt};
+use stave_schema::{DOES, KINDS, RIDER};
 use stave_wording::Wording;
 use tacet::Condition;
 
@@ -73,11 +74,9 @@ pub enum Kind {
 }
 
 impl Kind {
-    const WORDS: &'static [&'static str] = &["cycle", "toggle", "menu", "detected"];
-
     /// As a description spells it.
     pub fn word(self) -> &'static str {
-        Self::WORDS[self as usize]
+        KINDS[self as usize]
     }
 
     /// The kind `word` spells.
@@ -188,7 +187,7 @@ impl Controls {
                 "kind" => {
                     kind = intent.string(at).and_then(|word| Kind::of_word(&word));
                     if kind.is_none() {
-                        self.fault(at, Wrong::NotAmong { said: said(intent, at), words: Kind::WORDS });
+                        self.fault(at, Wrong::NotAmong { said: said(intent, at), words: KINDS });
                     }
                 }
                 "follows" => out.follows = self.texts(intent, at),
@@ -207,7 +206,6 @@ impl Controls {
     }
 
     fn does(&mut self, intent: &Intent<'_>, at: Id) -> Vec<String> {
-        const DOES: &[&str] = &["drives", "hides"];
         let mut out = Vec::new();
         for one in self.list(intent, at).unwrap_or_default() {
             match intent.string(one).filter(|word| DOES.contains(&word.as_ref())) {
@@ -259,7 +257,7 @@ impl Controls {
 
     fn rider(&mut self, intent: &Intent<'_>, at: Id) -> Option<Rider> {
         let tree = &intent.tree;
-        self.table(intent, at, &["variable", "values", "default"])?;
+        self.table(intent, at, RIDER)?;
         let Some(variable) = tree.get(at, "variable") else {
             self.fault(at, Wrong::Lacks("variable"));
             return None;

@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A path an untrusted source names, a mod's own file's, an archive's entry or a shared mod's, kept one file inside the
-//! folder it is read from or written into, on every OS. An absolute path is refused, whatever root it lies under.
+//! Validate relative paths supplied by files and archives.
+//! [`local`] checks a path without accessing the filesystem.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;

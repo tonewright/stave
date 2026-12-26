@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What a player changes in a mod: its switches, sliders and looks, read from its description (`docs/CONTROLS.md`).
+//! Read switches, sliders and looks from a mod description.
+//! Use [`Controls::read`] for control data or [`Author::read`] for diagnostics, lookups and edits.
+//! [`Given`] supplies optional export values and game facts.
 //!
 //! ```
 //! use stave_controls::{Controls, Given};
@@ -16,6 +18,7 @@
 //! assert!(controls.faults.is_empty());
 //! ```
 
+mod author;
 mod binding;
 mod fault;
 mod given;
@@ -31,6 +34,7 @@ use stave_doc::Id;
 use stave_intent::Intent;
 use tacet::Condition;
 
+pub use author::{Author, Changed, Finding, Issue, Reference, Refusal, Symbol, Usage};
 pub use binding::Binding;
 pub use fault::{Fault, Wrong};
 pub use given::{Given, Identity};
@@ -38,12 +42,11 @@ pub use look::{Look, Piece, Step};
 pub use slider::{Drive, Pull, Side, Slider};
 pub use switch::{Choice, Kind, Rider, Switch};
 
-/// A description's controls, each in the order the file states it, and what is wrong with what it states of them.
+/// Controls in declaration order, together with any faults found while reading them.
 #[derive(Debug, Clone, Default)]
 pub struct Controls {
     pub switches: Vec<Switch>,
-    /// The switches whose choices stand for no values, each told of: a condition that names one reads, and its `when` is not
-    /// read. A host holds one at its `default`, where no press, screen or saved value moves it.
+    /// Switches with invalid choices. Conditions can reference them, but the host keeps them at their defaults.
     pub stuck: Vec<Switch>,
     pub sliders: Vec<Slider>,
     pub looks: Vec<Look>,
@@ -51,15 +54,13 @@ pub struct Controls {
     pub words: Choices,
     /// Each condition named under `[when]` that reads.
     pub named: Named,
-    /// Everything stated of a control that is not read as it is written, in the order it was met. A key its block does not
-    /// take, and a block that is no table, are in [`Intent::unread`].
+    /// Control errors and warnings in discovery order. See [`Intent::unread`] for unsupported keys and blocks.
     pub faults: Vec<Fault>,
     by_key: BTreeMap<String, Option<usize>>,
 }
 
 impl Controls {
-    /// The controls `intent` states, with what its caller has `given`. What does not read is left out and told in
-    /// [`Self::faults`]; the rest reads as if it were not written.
+    /// Resolve the description's controls using the supplied facts. Invalid settings are reported in [`Self::faults`].
     pub fn read(intent: &Intent<'_>, given: &Given) -> Controls {
         let mut out = Controls::default();
         for option in &intent.options {
@@ -108,20 +109,24 @@ impl Controls {
 
     fn condition(&mut self, intent: &Intent<'_>, given: &Given, at: Id, named: &Named) -> Option<Condition> {
         let text = self.text(intent, at)?;
-        match stave_condition::read_doubted(&text, &self.words, named) {
-            Ok((when, doubts)) => {
-                if given.tells_figures() {
-                    doubts.unknown.into_iter().for_each(|name| self.fault(at, Wrong::NoFigure(name)));
-                    if doubts.negated {
-                        self.fault(at, Wrong::NegatedFigure);
-                    }
+        checked(&text, &self.words, named, given, |why| self.faults.push(Fault { at, wrong: why }))
+    }
+}
+
+fn checked(text: &str, words: &Choices, named: &Named, given: &Given, mut report: impl FnMut(Wrong)) -> Option<Condition> {
+    match stave_condition::read_doubted(text, words, named) {
+        Ok((when, doubts)) => {
+            if given.tells_figures() {
+                doubts.unknown.into_iter().for_each(|name| report(Wrong::NoFigure(name)));
+                if doubts.negated {
+                    report(Wrong::NegatedFigure);
                 }
-                Some(when)
             }
-            Err(fault) => {
-                self.fault(at, Wrong::Condition(fault));
-                None
-            }
+            Some(when)
+        }
+        Err(fault) => {
+            report(Wrong::Condition(fault));
+            None
         }
     }
 }

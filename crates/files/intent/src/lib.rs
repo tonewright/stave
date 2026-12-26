@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `overtone.mod.toml` as a person writes it: every fact it states, read by what its TOML means and kept as a node of
-//! its tree, so a reader finds it whichever spelling the author chose and an edit lands where they wrote it.
+//! Read and edit `overtone.mod.toml` without reformatting unrelated text.
+//! [`Intent::read`] returns a partial model even when parsing finds errors. Check [`Intent::tree`]
+//! for syntax faults. Use [`edit::batch`] to apply changes together.
 //!
 //! ```
 //! use stave_intent::{edit, Intent};
@@ -19,6 +20,9 @@
 
 mod card;
 mod claim;
+mod conditions;
+mod draft;
+pub use draft::DraftError;
 pub mod edit;
 mod look;
 mod mask;
@@ -39,6 +43,7 @@ use std::borrow::Cow;
 use stave_doc::{Document, Id, Shape, Tree};
 
 pub use card::{is_told_key, Card, Named, Section};
+pub use conditions::Site;
 pub use claim::{Claim, Mesh, Piece};
 pub use look::{is_look_key, Look, Step as LookStep};
 pub use material::{Layer, Material};
@@ -49,18 +54,18 @@ pub use mask::Mask;
 pub use naming::Names;
 pub use rule::Rule;
 
-/// A description's intent: each fact it states, as a node of [`Intent::tree`].
+/// A description whose fields refer to nodes in [`Self::tree`]. IDs are local to this parse.
 pub struct Intent<'a> {
     pub doc: Document<'a>,
     pub tree: Tree<'a>,
     pub format: Option<Id>,
     pub id: Option<Id>,
     pub name: Option<Id>,
-    /// `game`: the id of the game the mod is for; absent, the game the build hosts.
+    /// Target game ID. If omitted, the host supplies the game.
     pub game: Option<Id>,
-    /// `object`: the game object the mod dresses, a name from the game's list.
+    /// Object name from the target game’s object list.
     pub object: Option<Id>,
-    /// `author`, `link`, `about`, `version`: what the mod says of itself.
+    /// Author metadata from the file header.
     pub author: Option<Id>,
     pub link: Option<Id>,
     pub about: Option<Id>,
@@ -69,28 +74,28 @@ pub struct Intent<'a> {
     pub folders: Option<Id>,
     /// An outfit's mods, by folder in draw order.
     pub outfit: Option<Id>,
-    /// `[when]`: each name, holding the condition it stands for.
+    /// Named conditions from `[when]` in declaration order.
     pub named: Vec<Id>,
     pub options: Vec<Opt>,
     /// `[[rule]]`, in file order.
     pub rules: Vec<Rule>,
     /// `[[mask]]`, in file order.
     pub masks: Vec<Mask>,
-    /// `[color_space]`: each file, holding the colour space it is read in.
+    /// File names and their color spaces from `[color_space]`.
     pub spaces: Vec<Id>,
-    /// `[card]`: how its controls are laid out.
+    /// Control layout from `[card]`.
     pub card: Option<Card>,
     /// `[look.<name>]`, in file order.
     pub looks: Vec<Look>,
     /// Each `[slider.<variable>]` table.
     pub sliders: Vec<Id>,
-    /// Each `[expression.<name>]` table: an expression the mod states for its character.
+    /// Named facial expressions.
     pub expressions: Vec<Id>,
-    /// Each `[finish.<name>]` table: how a surface catches light, over the mod's parts.
+    /// Named surface finishes.
     pub finishes: Vec<Id>,
-    /// Each `[tear.<name>]` table: a hole or snag in sheer pieces and its ladders.
+    /// Tears and snags in sheer fabric.
     pub tears: Vec<Id>,
-    /// Each `[bones.<name>]` table: bones the mod moves itself.
+    /// Named groups of bones animated by the mod.
     pub bones: Vec<Id>,
     /// `[part.<key>]`, in file order.
     pub components: Vec<Component>,
@@ -108,15 +113,14 @@ pub struct Intent<'a> {
     pub removes: Vec<Claim>,
     pub adjusts: Vec<Claim>,
     pub meshes: Vec<Mesh>,
-    /// Every key nothing here reads, at the node it is written.
+    /// Unsupported keys and blocks with an unexpected shape.
     pub unread: Vec<Id>,
-    /// Every sheet a part, a material or a wear names by a word ahead of this build, at the node it is written: kept
-    /// and written back for a build that knows it.
+    /// Texture keys that match the naming rules but are unknown to this build. Preserve these during edits.
     pub ahead: Vec<Id>,
 }
 
 impl<'a> Intent<'a> {
-    /// The intent `src` states.
+    /// Parse a description or fragment. Inspect `tree.faults()`, `unread` and `ahead` for problems.
     pub fn read(src: &'a str) -> Self {
         let doc = Document::parse(src);
         let tree = Tree::of(&doc);
@@ -229,15 +233,17 @@ impl<'a> Intent<'a> {
         out
     }
 
-    /// A node's text as the file writes it.
+    /// Return the exact source text of a node.
     pub fn text(&self, id: Id) -> &'a str {
         self.tree.text(id)
     }
 
+    /// Decode a string, returning `None` for a value of another type.
     pub fn string(&self, id: Id) -> Option<Cow<'a, str>> {
         self.tree.string(id)
     }
 
+    /// Read a TOML integer, returning `None` for non-integers and values outside the signed 64-bit range.
     pub fn integer(&self, id: Id) -> Option<i64> {
         self.tree.integer(id)
     }
@@ -247,7 +253,7 @@ impl<'a> Intent<'a> {
         self.tree.key(id)
     }
 
-    /// Whether its kept cloth lies over the legs, as `drape` states, or where that is stated wrong and how.
+    /// Read `drape`, defaulting to true. Reject non-booleans and settings on an entire outfit.
     pub fn drapes(&self) -> Result<bool, (Id, String)> {
         let Some(at) = self.drape else { return Ok(true) };
         match self.tree.boolean(at) {
@@ -255,6 +261,24 @@ impl<'a> Intent<'a> {
             Some(drapes) => Ok(drapes),
             None => Err((at, format!("drape = {} is not true or false", self.text(at)))),
         }
+    }
+
+    /// A likely spelling of an unread key. None when its parent is unknown or several names fit.
+    pub fn suggestion(&self, id: Id) -> Option<&'static str> {
+        use stave_schema::{correction, of_in, PREAMBLE_NAMED, SHAPES_NAMED, Seg};
+        let parent = self.tree.parent(id)?;
+        let key = self.key(id);
+        if parent == self.tree.root() {
+            let headings = SHAPES_NAMED.iter().filter_map(|s| match s.path.first()? {
+                Seg::Lit(word) => Some(*word),
+                _ => None,
+            });
+            return correction(key, PREAMBLE_NAMED.named().map(|(k, _)| k).chain(headings));
+        }
+        let name = self.tree.dotted(parent);
+        let double = self.tree.parent(parent).is_some_and(|p| self.tree.shape(p) == Shape::Array);
+        let shape = of_in(SHAPES_NAMED, &stave_doc::Header { name: &name, double })?;
+        correction(key, shape.keys.named().map(|(k, _)| k))
     }
 
     /// Every `outline` it states: on a component, a piece, a choice or an adjustment.
@@ -314,6 +338,6 @@ fn own_keys(head: &'static str) -> impl Iterator<Item = &'static str> {
 
 fn is_ahead<'k>(tree: &Tree<'_>, at: Id, mut own: impl Iterator<Item = &'k str>) -> bool {
     let key = tree.key(at);
-    let read_otherwise = stave_schema::named_anywhere().any(|named| named == key) || own.any(|named| TextureWord::of_key(named).is_none() && texture_words::one_slip(key, named));
+    let read_otherwise = stave_schema::named_anywhere().any(|named| named == key) || own.any(|named| key.len().abs_diff(named.len()) <= 1 && TextureWord::of_key(named).is_none() && texture_words::one_slip(key, named));
     TextureWord::spelled(key) && tree.string(at).is_some() && !read_otherwise
 }

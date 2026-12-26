@@ -1,51 +1,67 @@
 # Stave
 
-**Status:** partly built, 2026-12-24. Early and private: it reads and edits a mod's description; the mod's other files come next, and its interface will change.
+**Status:** partly built, 2026-12-26. Private Rust workspace for Overtone mod files. The APIs are under development. The companion file readers are available for testing before host adoption.
 
-Stave reads the files of an Overtone mod, changes them without losing anything, and says what is wrong with them. A
-stave is the lines music is written on.
+Stave lets editors and command-line tools inspect, validate and edit Overtone mod files. It works on
+strings. An unchanged document round-trips byte for byte. An edit preserves unrelated text, including
+comments, whitespace and line endings.
 
-A mod is described in `overtone.mod.toml`: its pieces, what they wear, its switches and their keys. Stave finds each
-fact whichever way the author spelled it, and an edit lands where they wrote it, with every comment left as it was.
+## Read and edit a description
+
+This example changes a mesh scale and keeps the author's comment.
 
 ```rust
-use stave_intent::{edit, Intent};
+use stave_intent::{edit::{batch, Change}, Intent};
 
-let text = "format = 98\n\n[option.Hair] # the one on F6\nchoices = [\"Short\", \"Long\"]\n";
-let intent = Intent::read(text);
-let hair = &intent.options[0];
-assert_eq!(intent.key(hair.table), "Hair");
-assert!(intent.unread.is_empty());
+let source = "format = 98\n[mesh.coat]\nscale = 1.0 # fit\n";
+let intent = Intent::read(source);
+assert!(intent.tree.faults().is_empty());
 
-let named = edit::preamble(text, "name", Some("\"Summer\""));
-assert_eq!(named, text.replace("format = 98\n", "format = 98\nname   = \"Summer\"\n"));
+let updated = batch(&intent, &[Change::Mesh("coat", "scale", "1.25")]).unwrap();
+assert_eq!(updated, "format = 98\n[mesh.coat]\nscale = 1.25 # fit\n");
 ```
 
-Over it, `stave-controls` reads what a player changes (switches, sliders and looks, their keys and choices) and
-`stave-condition` the conditions they hold, each with what is wrong and where.
+`Intent::read` keeps partial results for damaged files. Check `intent.tree.faults()` for syntax errors.
+Use `stave_schema::validate(&intent.tree)` for a complete format 98 description, or
+[`Author::findings`](docs/CONTROLS.md#editing-a-description) for editor diagnostics with source locations.
 
-`intent.unread` is every key of a block that nothing reads, and `intent.ahead` every texture word newer than this build.
-Keys inside a value (`rim = { width = 1 }`) are not checked yet. It opens no file: a caller hands it text and writes
-what it gives back.
+## Choose a crate
 
-An editor can check a description as it is typed, with the JSON schema
-[`overtone.mod.schema.json`](crates/words/schema/overtone.mod.schema.json).
+| Task | Start with | Guide |
+| --- | --- | --- |
+| Read `overtone.mod.toml`, edit keys or expand shorthand | `stave-intent` | [File formats](docs/FILES.md) |
+| Check types, limits and allowed keys | `stave-schema` | [JSON schema](crates/words/schema/overtone.mod.schema.json) |
+| Find references, rename symbols or inspect switches, sliders and looks | `stave-controls` | [Controls and editing](docs/CONTROLS.md) |
+| Parse, compare or write conditions | `stave-condition` | [Condition syntax](docs/CONDITIONS.md) |
+| Edit an export, import record, state or profile | `stave-records` | [Versions and APIs](docs/FILES.md#choosing-a-reader) |
+| Work directly with TOML nodes and source spans | `stave-doc` | [TOML and edits](docs/DIALECT.md) |
 
-## Build and try it
+The host supplies game data, opens files, coordinates writes and renders the mod.
+See [project boundaries](docs/BOUNDARIES.md) for the division of responsibilities.
 
-rustup installs the pinned toolchain. Three sister projects it is built on are private for now, so Git needs access to them
-(see [CONTRIBUTING](CONTRIBUTING.md#clef-metronome-and-tacet)).
+## Get started
 
-```
+Stave 0.2.0 supports description format 98. You need [rustup](https://rustup.rs/), Git and read access to
+[three private dependencies](CONTRIBUTING.md#clef-metronome-and-tacet).
+Run these commands from the repository root. Rustup selects the [pinned toolchain](rust-toolchain.toml).
+
+```sh
 cargo test --locked --workspace
+cargo doc --locked --no-deps -p stave-intent --open
 ```
 
-## Find your way
+To use the example in another project, pin the release in `Cargo.toml`.
 
-- [CLAUDE.md](CLAUDE.md): the layers and the rules, for people and agents alike.
-- [CONTRIBUTING.md](CONTRIBUTING.md): the checks to run and how a commit is written.
-- [DECISIONS.md](DECISIONS.md): every doc, a line each.
+```toml
+[dependencies]
+stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.2.0" }
+```
 
-## Licence
+## Contributing
 
-[GPL-3.0-or-later](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and
+[the documentation index](DECISIONS.md) for design decisions, compatibility and tests.
+
+## License
+
+[GPL-3.0-or-later](LICENSE)

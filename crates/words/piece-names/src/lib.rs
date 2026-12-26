@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! How a description names pieces, which piece a name selects and which statement about a piece wins.
+//! Resolve piece selectors and determine which statement applies to a piece.
+//! [`Reference`] distinguishes an individual piece, all pieces of a part and the entire mod.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

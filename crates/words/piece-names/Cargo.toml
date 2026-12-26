@@ -2,7 +2,7 @@
 name = "stave-piece-names"
 version.workspace = true
 edition.workspace = true
-description = "How a description names pieces, which piece a name selects and which statement about a piece wins"
+description = "Piece selectors and precedence rules in mod descriptions"
 license.workspace = true
 publish.workspace = true
 

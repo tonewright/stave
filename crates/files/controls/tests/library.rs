@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use stave_condition::{read, spell};
 use stave_controls::{Controls, Given, Slider};
 use stave_doc::{Document, Tree};
 use stave_intent::Intent;
@@ -18,20 +19,31 @@ fn descriptions(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+fn library() -> Option<Vec<PathBuf>> {
+    let root = std::env::var("OVERTONE_LIBRARY").ok()?;
+    let mut found = Vec::new();
+    descriptions(Path::new(&root), &mut found);
+    Some(found)
+}
+
+fn export(path: &Path) -> Option<String> {
+    let beside = [path.with_file_name(".overtone").join("export.toml"), path.with_file_name("export.toml")];
+    beside.iter().find_map(|path| std::fs::read_to_string(path).ok())
+}
+
+fn given(path: &Path) -> Given {
+    let export = export(path).unwrap_or_default();
+    Given::default().exported(&Tree::of(&Document::parse(&export)))
+}
+
 #[test]
 #[ignore = "needs OVERTONE_LIBRARY"]
 fn every_control_in_a_real_library_reads_and_its_sliders_are_written_to_read_back_as_themselves() {
-    let Ok(root) = std::env::var("OVERTONE_LIBRARY") else {
-        return;
-    };
-    let mut found = Vec::new();
-    descriptions(Path::new(&root), &mut found);
+    let Some(found) = library() else { return };
     let (mut held, mut told, mut wrong, mut read_in) = ([0usize; 3], 0usize, 0usize, Duration::ZERO);
     for path in &found {
         let Ok(text) = std::fs::read_to_string(path) else { continue };
-        let beside = [path.with_file_name(".overtone").join("export.toml"), path.with_file_name("export.toml")];
-        let export = beside.iter().find_map(|path| std::fs::read_to_string(path).ok()).unwrap_or_default();
-        let given = Given::default().exported(&Tree::of(&Document::parse(&export)));
+        let given = given(path);
         let intent = Intent::read(&text);
         let from = Instant::now();
         let controls = Controls::read(&intent, &given);
@@ -55,4 +67,94 @@ fn every_control_in_a_real_library_reads_and_its_sliders_are_written_to_read_bac
     println!("  {} switches, {} sliders and {} looks read in {read_in:?}; {told} faults told", held[0], held[1], held[2]);
     assert!(found.len() > 100);
     assert_eq!(wrong, 0);
+}
+
+#[test]
+#[ignore = "needs OVERTONE_LIBRARY"]
+fn every_condition_in_a_real_library_reads_and_is_spelled_to_read_back_as_itself() {
+    let Some(found) = library() else { return };
+    let (mut held, mut wrong, mut read_in, mut spelled_in) = (0usize, Vec::new(), std::time::Duration::ZERO, std::time::Duration::ZERO);
+    for path in found {
+        let Ok(text) = std::fs::read_to_string(&path) else { continue };
+        let intent = Intent::read(&text);
+        let controls = Controls::read(&intent, &given(&path));
+        let (choices, named) = (&controls.words, &controls.named);
+        let empty = stave_condition::Named::new();
+        for (site, at) in intent.conditions() {
+            let Some(text) = intent.string(at) else { continue };
+            let names = if site == stave_intent::Site::Definition { &empty } else { named };
+            held += 1;
+            let from = std::time::Instant::now();
+            let when = read(&text, choices, names);
+            read_in += from.elapsed();
+            let when = match when {
+                Ok(when) => when,
+                Err(fault) => {
+                    wrong.push(format!("{}: `{text}`: {fault}", path.display()));
+                    continue;
+                }
+            };
+            let from = std::time::Instant::now();
+            let spelled = spell(&when, choices);
+            spelled_in += from.elapsed();
+            let back = spelled.as_deref().map(|said| read(said, choices, names));
+            let same = match &back {
+                None => choices.space().always(when.meaning()),
+                Some(back) => back.as_ref().is_ok_and(|back| choices.space().same(back.meaning(), when.meaning())),
+            };
+            if !same {
+                wrong.push(format!("{}: `{text}` is spelled {spelled:?}", path.display()));
+            }
+        }
+    }
+    for one in wrong.iter().take(10) {
+        println!("  {one}");
+    }
+    println!("  {held} conditions, {} wrong; read in {read_in:?}, spelled in {spelled_in:?}", wrong.len());
+    assert!(held > 1000);
+    assert!(wrong.is_empty());
+}
+
+#[test]
+#[ignore = "needs OVERTONE_LIBRARY"]
+fn authoring_is_lossless_for_published_descriptions() {
+    use stave_controls::{Author, Issue};
+    use std::collections::BTreeMap;
+    let Some(found) = library() else { return };
+    let mut files = 0;
+    let mut refused = 0;
+    let mut counts = BTreeMap::new();
+    for path in &found {
+        let text = std::fs::read_to_string(path).unwrap();
+        let it = Intent::read(&text);
+        if it.format.and_then(|v| it.integer(v)) != Some(98) {
+            continue;
+        }
+        if !it.tree.faults().is_empty() {
+            refused += 1;
+            continue;
+        }
+        files += 1;
+        assert!(it.expand().unwrap() == text);
+        let export = export(path);
+        let a = Author::read(&it, &Given::default(), export.as_deref());
+        for f in a.diagnostics().into_iter().chain(a.audit()) {
+            assert!(text.get(f.span.from as usize..f.span.to as usize).is_some());
+            let kind = match f.issue {
+                Issue::Schema(_) => "schema",
+                Issue::Control(_) => "control",
+                Issue::UncheckedFigure | Issue::UncheckedValues | Issue::UncheckedMaterial | Issue::UncheckedMesh => "unchecked",
+                Issue::UnusedCondition | Issue::UnusedMaterial => "unused",
+                Issue::MissingMaterial | Issue::MissingMesh | Issue::CircularMaterial => "reference",
+                _ => "other",
+            };
+            *counts.entry(kind).or_insert(0usize) += 1;
+        }
+        for symbol in a.symbols() {
+            for r in a.uses(symbol) {
+                assert!(text.get(r.span.from as usize..r.span.to as usize).is_some());
+            }
+        }
+    }
+    eprintln!("{files} format 98 descriptions, {refused} syntax refusals, findings {counts:?}");
 }

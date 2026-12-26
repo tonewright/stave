@@ -1,20 +1,13 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The dialect of TOML every file of an Overtone mod is written in.
+//! Parse and edit the TOML dialect used by Overtone files.
 //!
-//! Headers and entries, and nothing above them: this knows what `[a.b.c]` and
-//! `key = value` are, and has never heard of a mesh, a component or a sheet.
-//! What the words mean is the crates' above it; see `docs/DIALECT.md`.
+//! [`Document::parse`] records the source spans of headers, entries and intervening text.
+//! [`Document::render`] preserves every byte until the document changes.
 //!
-//! **Lossless.** The nodes tile the source exactly, and rendering writes each
-//! node's own bytes back, so `render(parse(s)) == s` for any input at all and
-//! an edit reaches its own bytes and no others. That is not a property to be
-//! maintained; it is the only thing the renderer can do.
-//!
-//! **Lazy.** A node carries spans. A value is parsed when somebody asks for it
-//! and never otherwise, because almost no reader of one of these files wants
-//! more than a handful of the values in it.
+//! [`Tree::of`] resolves paths and records syntax faults. Use [`Edits`] to apply changes
+//! at the original source locations. The caller provides the text and handles file I/O.
 
 mod document;
 mod edit;
@@ -33,7 +26,7 @@ mod version;
 pub use document::{head, opens_table, stated, Document, Entry};
 pub use scan::Node;
 pub use lines::Lines;
-pub use edit::Edits;
+pub use edit::{Conflict, Edits};
 pub use escape::unescaped;
 pub use header::{Header, Segments};
 pub use out::{entry, table, Line, Out};

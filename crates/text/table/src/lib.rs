@@ -1,10 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The codec of every table kept beside mods or shipped with a host: a [`Table`] declared once in its
-//! subject's crate, its text read through the dialect's tree into typed rows by [`Fields`], every key read or a fault,
-//! and a [`Written`] one spelled back by [`Spell`]; the keys tables share; one error rule by [`Source`]; and a [`Cache`]
-//! by revision. It opens and writes no file.
+//! Read and write typed TOML tables.
+//! Implement [`Table`] to decode rows with [`Fields`] and [`Written`] to serialize them with [`Spell`].
+//! [`Source`] sets error handling policy. [`Cache`] reuses results by revision.
 
 mod cache;
 mod cell;

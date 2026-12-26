@@ -2,7 +2,7 @@
 name = "stave-locale"
 version.workspace = true
 edition.workspace = true
-description = "The languages a name may be shown in and the one reading of a locale tag: each language's plural rule and how it reads Han, with no strings"
+description = "Locale tags, plural rules and Han script preferences"
 license.workspace = true
 publish.workspace = true
 

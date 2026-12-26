@@ -1,17 +1,17 @@
-## What changes
+## Summary
 
-What a tool can now read, change or be told, or what stops being read wrong. Link the step of `docs/DESIGN.md` it builds.
+Describe the user-visible change and the problem it solves. Link the relevant design step in `docs/DESIGN.md`.
 
-## Checked
+## Verification
 
-- [ ] Clippy, the tests and the API docs pass, as `CONTRIBUTING.md` says
-- [ ] Checked over a real library, where what is read or its speed could move: what moved, and the times
-- [ ] The file's version moved, where what it may say did
-- [ ] `cargo deny`, where a dependency changed
-- [ ] No mod's text, name or file in the change
+- [ ] Clippy, workspace tests and API docs pass as described in CONTRIBUTING.md.
+- [ ] For reader or performance changes, include library comparison results and before and after timings.
+- [ ] For format changes, identify the affected file and version.
+- [ ] For dependency changes, run `cargo deny` and explain the dependency.
+- [ ] Examples and tests contain only synthetic data. Logs contain no private paths.
 
-## Docs
+## Documentation
 
-- [ ] Docs the change makes wrong are fixed, with their rows in `DECISIONS.md`
+- [ ] Update affected guides and their entries in DECISIONS.md.
 
-A contribution is licensed under GPL-3.0-or-later.
+Contributions use GPL-3.0-or-later.

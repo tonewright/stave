@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The parsed file, and the one thing that makes it worth having: what comes
-//! out is what went in, unless somebody said otherwise.
+//! Source spans, entries and edits for a single document.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -25,12 +24,10 @@ struct Edit {
     after: Option<String>,
 }
 
+/// A borrowed source document with a list of pending edits.
 pub struct Document<'a> {
     src: &'a str,
     nodes: Vec<Node>,
-    /// Empty for every document nobody has written to, which is almost all of
-    /// them — and what lets [`Self::render`] hand back the original string
-    /// rather than rebuild it.
     edits: BTreeMap<usize, Edit>,
 }
 
@@ -51,6 +48,7 @@ pub fn opens_table(line: &str) -> bool {
 }
 
 impl<'a> Document<'a> {
+    /// Split the source into spans. Use [`crate::Tree::of`] to check syntax and resolve paths.
     pub fn parse(src: &'a str) -> Self {
         Self {
             src,
@@ -221,8 +219,7 @@ impl<'a> Document<'a> {
         self.insert_after(at, text)
     }
 
-    /// The file again. Byte-identical to the source until something is set,
-    /// and borrowed rather than rebuilt while that holds.
+    /// Return the edited text, borrowing the original source if there are no edits.
     pub fn render(&self) -> Cow<'a, str> {
         if self.edits.is_empty() {
             return Cow::Borrowed(self.src);

@@ -2,7 +2,7 @@
 name = "file-version"
 version.workspace = true
 edition.workspace = true
-description = "What the version a file states says to the build reading it: its own, an older one it steps from, a newer build's, or none it reads"
+description = "Version compatibility checks for files with explicit or default versions"
 license.workspace = true
 publish.workspace = true
 

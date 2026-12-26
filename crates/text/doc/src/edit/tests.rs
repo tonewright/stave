@@ -199,6 +199,12 @@ fn a_table_renamed_is_renamed_in_every_header_and_dotted_key_that_names_it() {
         assert!(tree.path(tree.root(), &["option", "hair", "0"]).is_none(), "{out}");
         assert!(tree.path(tree.root(), &["option", "hair", "Short Hair", "show"]).is_some(), "{out}");
     }
+    let both = edited("[a.one]\nx = 1\n[a.two]\ny = 2\n", |tree, e| {
+        e.rekey(at(tree, &["a", "one"]), "two");
+        e.rekey(at(tree, &["a", "two"]), "one");
+        e.rekey(at(tree, &["a"]), "b");
+    });
+    assert_eq!(both, "[b.two]\nx = 1\n[b.one]\ny = 2\n");
     let array = edited("[[mesh]]\nname = 1\n[mesh.component.0]\nx = 1\n", |tree, e| e.rename(at(tree, &["mesh"]), "m"));
     assert_eq!(array, "[[m]]\nname = 1\n[m.component.0]\nx = 1\n");
 }

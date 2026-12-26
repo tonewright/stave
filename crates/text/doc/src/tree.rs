@@ -92,25 +92,43 @@ pub(crate) struct Slot<'a> {
     pub(crate) parent: u32,
 }
 
-/// A document read for what its TOML means: every table, array and value, whichever spelling states it, with the
-/// span and document node it was written at, and the faults TOML would refuse it for.
+/// Tables, arrays and values with their source locations and syntax faults.
 pub struct Tree<'a> {
     pub(crate) src: &'a str,
     pub(crate) slots: Vec<Slot<'a>>,
     pub(crate) faults: Vec<Fault>,
-    pub(crate) watch: Option<(u32, Vec<Span>)>,
+    watch: Option<FxMap<Id, Vec<Span>>>,
+    previous: FxMap<u32, Span>,
     index: FxMap<(u32, Cow<'a, str>), u32>,
 }
 
 impl<'a> Tree<'a> {
-    /// The tree `doc` means.
+    /// Resolve headers, dotted keys and inline values into a single tree. See [`Self::faults`] for errors.
     pub fn of(doc: &Document<'a>) -> Self {
         build::build(doc, None)
     }
 
     /// Every span a node's key is written at: each header and dotted key that passes through it, and its own.
     pub fn mentions(doc: &Document<'a>, id: Id) -> Vec<Span> {
-        build::build(doc, Some(id.0)).watch.map(|(_, spans)| spans).unwrap_or_default()
+        Self::mentions_of(doc, [id]).remove(&id).unwrap_or_default()
+    }
+
+    /// All header and dotted key mentions of the requested nodes in source order, from one walk.
+    pub fn key_spans(doc: &Document<'_>, ids: &[Id]) -> Vec<(Id, Span)> {
+        let mut found: Vec<_> = Self::mentions_of(doc, ids.iter().copied()).into_iter()
+            .flat_map(|(id, spans)| spans.into_iter().map(move |span| (id, span))).collect();
+        found.sort_unstable_by_key(|(id, span)| (span.from, *id));
+        found
+    }
+
+    pub(crate) fn mentions_of(doc: &Document<'_>, ids: impl IntoIterator<Item = Id>) -> FxMap<Id, Vec<Span>> {
+        let watch = ids.into_iter().map(|id| (id, Vec::new())).collect();
+        build::build(doc, Some(watch)).watch.unwrap_or_default()
+    }
+
+    /// The earlier spelling of the key or table repeated at `span`, if any.
+    pub fn first_statement(&self, span: Span) -> Option<Span> {
+        self.previous.get(&span.from).copied()
     }
 
     /// How many nodes it holds, the root included.
@@ -236,6 +254,24 @@ impl<'a> Tree<'a> {
         (slot.shape == Shape::String).then(|| parse::string(slot.span.of(self.src))).flatten()
     }
 
+    /// Map decoded byte ranges to source spans, reading the escapes once. None for a non-string
+    /// or malformed value. The returned function rejects ranges that split a character.
+    pub fn string_offsets(&self, id: Id) -> Option<impl Fn(std::ops::Range<usize>) -> Option<Span> + 'a> {
+        let text = self.text(id);
+        let start = self.span(id).from as usize + 1;
+        if self.shape(id) != Shape::String || text.len() < 2 {
+            return None;
+        }
+        let inner = text.get(1..text.len() - 1)?;
+        let mapped = if text.starts_with('"') && inner.contains('\\') { Some(crate::unescaped(inner)?) } else { None };
+        Some(move |range: std::ops::Range<usize>| {
+            let at = |i: usize| start + mapped.as_ref().map_or(i, |(_, offsets)| offsets[i]);
+            let decoded = mapped.as_ref().map_or(inner, |(s, _)| s.as_str());
+            decoded.get(range.clone())?;
+            Some(Span::new(at(range.start), at(range.end)))
+        })
+    }
+
     /// Every text of a key that takes one text or a list of them, in order; what is no text is left out.
     pub fn texts(&self, id: Id) -> Vec<String> {
         let one = self.string(id).into_iter();
@@ -330,10 +366,8 @@ impl<'a> Tree<'a> {
     }
 
     pub(crate) fn mention(&mut self, slot: u32, span: Span) {
-        if let Some((watched, spans)) = &mut self.watch {
-            if *watched == slot {
-                spans.push(span);
-            }
+        if let Some(spans) = self.watch.as_mut().and_then(|map| map.get_mut(&Id(slot))) {
+            spans.push(span);
         }
     }
 

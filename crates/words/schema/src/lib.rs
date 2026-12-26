@@ -1,18 +1,22 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What a description in names may say, declared once: its blocks, their keys, and whose each key is.
+//! Validate an Overtone description and identify which fields a tool can regenerate.
 //!
-//! **Provenance is the half that will outlast the ini.** A description is
-//! derived today because a WWMI ini is what the community has; it is on its way
-//! to being the thing an author keeps. So each key says whether Overtone wrote
-//! it or a person did, and **what this table does not know is the person's** —
-//! the alternative is a tool deleting somebody's line on the grounds of not
-//! recognising it.
+//! [`validate`] checks an existing [`stave_doc::Tree`] against [`JSON_SCHEMA`].
+//! Check [`stave_doc::Tree::faults`] separately for syntax errors. Each [`Violation`] identifies
+//! the offending node, or its parent when a required key is missing.
 //!
-//! Data and no behaviour: the tests hold the reader and an editor's JSON schema to it.
+//! [`Owner`] distinguishes fields derived by tools from fields edited by authors.
+//! Preserve unknown keys when regenerating derived fields.
 
 mod shapes;
+mod check;
+mod values;
+
+pub use check::{validate, Violation, Expected};
+
+pub use values::{correction, DOES, ENDS, KINDS, RIDER, SIDES};
 
 use stave_doc::Header;
 
@@ -20,63 +24,64 @@ pub use shapes::{BONES, CARD, CONDITIONS, CONDITION_BLOCK, DRIFT, EXPRESSION, FI
 
 use Seg::{Lit, Name, Number};
 
-/// The JSON schema an editor checks a description by as it is typed, as its file holds it.
+/// The bundled JSON schema for validating a complete description in an editor.
 pub const JSON_SCHEMA: &str = include_str!("../overtone.mod.schema.json");
 
-/// A place a condition is written: the key, in the blocks whose header is `table`; `None` for any block or any key.
+/// The description format supported by the bundled schema.
+pub const FORMAT: u32 = 98;
+
+/// A condition site. A missing table or key matches any table or key respectively.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stated {
     pub table: Option<&'static [Seg]>,
     pub key: Option<&'static str>,
 }
 
-/// Whether the value of `key` in the block whose header, dotted, is `header` is a condition.
+/// Whether a dotted table header and key identify a condition site.
 pub fn holds_a_condition(header: &str, key: &str) -> bool {
-    CONDITIONS.iter().any(|s| s.key.is_none_or(|k| k == key) && s.table.is_none_or(|t| fits(t, header.split('.'))))
+    CONDITIONS.iter().any(|s| s.key.is_none_or(|k| k == key) && s.table.is_none_or(|t| fits(t, Header { name: header, double: false }.segments())))
 }
 
 /// One part of a header's name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Seg {
     Lit(&'static str),
-    /// A number the file states — which component, which remap.
+    /// A component or remap number.
     Number,
-    /// A name somebody chose: a variable, or a condition as it is spelled.
+    /// A user-defined name, such as a variable or a named condition.
     Name,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Arity {
     Unique,
-    /// An array of tables: `[[mesh]]`, and a component's sheet sets, whose
-    /// order is precedence.
+    /// An array of tables, such as `[[rule]]`. Declaration order can determine precedence.
     Repeated,
 }
 
-/// Who a value belongs to.
+/// Who can update a field when a mod is imported again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Owner {
     /// Overtone wrote it from the mod's files and rewrites it.
     Derived,
-    /// A person's, or a tool acting for one. Never rewritten from an ini and
-    /// never dropped.
+    /// Preserve this field during imports, including when a tool edited it on the author’s behalf.
     Authored,
 }
 
-/// What keys a block may hold beyond the ones it names.
+/// Rules for keys beyond the explicitly listed ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Free {
     /// Only the named ones.
     None,
-    /// Any name at all — `[when]` is one name a line, and a look one switch a line.
+    /// Arbitrary names, such as the conditions in `[when]`.
     Any(Owner),
-    /// `wear.<target>`: what a choice in names wears on a component, a piece or a material.
+    /// A `wear.<target>` assignment for a component, piece or material.
     Wear(Owner),
-    /// Any key spelled as a texture's word: a sheet, kept where this build does not know its word.
+    /// A texture key, including a well-formed name newer than this build.
     Words(Owner),
 }
 
-/// A block's keys: those it names, in groups a block may share, and what else it may hold.
+/// The declared keys of a block and the rules for additional keys.
 #[derive(Debug, Clone, Copy)]
 pub struct Keys {
     named: &'static [&'static [(&'static str, Owner)]],
@@ -84,7 +89,7 @@ pub struct Keys {
 }
 
 impl Keys {
-    /// Every key it names, with whose it is, in its order.
+    /// Iterate over names and owners in declaration order.
     pub fn named(&self) -> impl Iterator<Item = (&'static str, Owner)> {
         self.named.iter().flat_map(|group| group.iter().copied())
     }
@@ -107,7 +112,7 @@ pub struct Shape {
 /// Every key a description's preamble or any of its blocks names; such a key, misplaced, is never read as a texture's
 /// word.
 pub fn named_anywhere() -> impl Iterator<Item = &'static str> {
-    const BLOCKS: [Keys; 7] = [PREAMBLE_NAMED, OPTION, SLIDER, EXPRESSION, DRIFT, STEP, LOOK];
+    const BLOCKS: [Keys; 3] = [PREAMBLE_NAMED, DRIFT, STEP];
     BLOCKS.iter().chain(SHAPES_NAMED.iter().map(|shape| &shape.keys)).flat_map(Keys::named).map(|(key, _)| key)
 }
 

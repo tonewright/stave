@@ -48,12 +48,20 @@ pub fn is_option_key(key: &str) -> bool {
 }
 
 pub(crate) fn read(tree: &Tree<'_>, options: Id, out: &mut Vec<Opt>, unread: &mut Vec<Id>) {
+    let mut positions = (tree.len(options) > 32).then(std::collections::BTreeMap::new);
     for (variable, table) in tree.entries(options) {
         if !tree.is_table(table) {
             unread.push(table);
             continue;
         }
-        let at = match out.iter().position(|o| tree.key(o.table).eq_ignore_ascii_case(variable)) {
+        let existing = match &mut positions {
+            Some(map) => {
+                let at = *map.entry(variable.to_ascii_lowercase()).or_insert(out.len());
+                (at < out.len()).then_some(at)
+            }
+            None => out.iter().position(|o| tree.key(o.table).eq_ignore_ascii_case(variable)),
+        };
+        let at = match existing {
             Some(at) => at,
             None => {
                 out.push(Opt { table, choices: None, default: None, when: None, stated: Vec::new(), content: Vec::new() });

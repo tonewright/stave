@@ -17,12 +17,12 @@ use crate::Choices;
 /// Conditions an author has given a name under `[when]`, by that name.
 pub type Named = BTreeMap<String, Condition>;
 
-/// Why a condition does not read.
+/// A condition parse error with its location in the input.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fault {
-    /// The bytes that say so: all of a condition too large to hold, an empty range at the end of one that stops too early.
+    /// Offending byte range. Empty at an unexpected end of input. Covers the whole input for a size limit.
     pub at: Range<usize>,
-    /// What a person is told.
+    /// Human-readable explanation.
     pub why: String,
 }
 
@@ -34,16 +34,13 @@ impl fmt::Display for Fault {
 
 impl std::error::Error for Fault {}
 
-/// The condition `text` writes in the words of `choices`, a name from `[when]` standing for its condition in `named`.
-/// Fails on what the language does not hold, on a choice its option lacks, on a bare word that is no switch, and past
-/// [`VARIABLES`](crate::VARIABLES), [`TESTS`](crate::TESTS) or [`ALTERNATIVES`](crate::ALTERNATIVES).
-///
-/// It is held by its meaning: ask that rather than its clauses, which write each value of each list apart and multiply.
+/// Parse an expression using switch choices and named conditions. Rejects invalid syntax, unknown choices,
+/// unresolved bare names and expressions exceeding [`crate::VARIABLES`], [`crate::TESTS`] or [`crate::ALTERNATIVES`].
 pub fn read(text: &str, choices: &Choices, named: &Named) -> Result<Condition, Fault> {
     told(text, parsed(text, choices, named)?, choices)
 }
 
-/// [`read`], with what `text` says of `Figure` that its author likely did not mean.
+/// Parse as in [`read`] and report unknown or negated figure names.
 pub fn read_doubted(text: &str, choices: &Choices, named: &Named) -> Result<(Condition, Doubts), Fault> {
     let raw = parsed(text, choices, named)?;
     let when = told(text, raw.clone(), choices)?;

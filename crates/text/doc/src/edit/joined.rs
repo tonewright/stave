@@ -3,25 +3,44 @@
 
 use std::collections::BTreeSet;
 
-use super::{inline, up, Edits, Rank, Splice};
+use super::{inline, up, Conflict, Edits, Rank, Splice};
 use crate::{Document, Id, Made, Span, Tree};
 
 impl Edits<'_, '_> {
     /// The file with every change in it. `None` where two changes do not go together: one inside what another takes away,
     /// one name given twice, or one that could not be made. `None` too where what is written does not read.
-    pub fn apply(mut self) -> Option<String> {
-        if self.unsound || self.meet() || self.collide() {
-            return None;
+    pub fn apply(self) -> Option<String> {
+        self.try_apply().ok()
+    }
+
+    /// Apply all edits, reporting the cause when a change cannot be made or the result does not read.
+    pub fn try_apply(mut self) -> Result<String, Conflict> {
+        if let Some(why) = self.failure {
+            return Err(why);
+        }
+        if self.meet() {
+            return Err(Conflict::Overlap);
+        }
+        if self.collide() {
+            return Err(Conflict::NameTaken);
+        }
+        if !self.pending.is_empty() {
+            let mentions = Tree::mentions_of(self.doc, self.pending.iter().copied());
+            for id in std::mem::take(&mut self.pending) {
+                for &span in &mentions[&id] {
+                    self.splice(span, Rank::Line, self.renamed[&id].clone());
+                }
+            }
         }
         self.place();
-        if self.unsound {
-            return None;
+        if let Some(why) = self.failure {
+            return Err(why);
         }
         self.place_inline();
-        let (out, written) = joined(self.doc.source(), self.splices)?;
+        let (out, written) = joined(self.doc.source(), self.splices).ok_or(Conflict::Overlap)?;
         let new = |span: Span| written.iter().any(|w| span.from < w.to && w.from < span.to.max(span.from + 1));
         let sound = written.is_empty() || !Tree::of(&Document::parse(&out)).faults().iter().any(|fault| new(fault.span));
-        sound.then_some(out)
+        sound.then_some(out).ok_or(Conflict::InvalidOutput)
     }
 
     fn meet(&self) -> bool {

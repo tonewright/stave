@@ -97,6 +97,8 @@ fn held_to(root: &serde_json::Value, start: &serde_json::Value, preamble: &Keys,
 #[test]
 fn a_condition_is_a_when_anywhere_a_pieces_cut_and_any_key_of_the_condition_block() {
     assert!(holds_a_condition("part.body", "when") && holds_a_condition("piece.x", "cut") && holds_a_condition("when", "bare"));
+    assert!(holds_a_condition("piece.'coat.long'", "cut"));
+    assert!(holds_a_condition(r#"piece."a\".b""#, "cut"));
     assert!(!holds_a_condition("look.Out", "cut") && !holds_a_condition("piece.x.y", "cut") && !holds_a_condition("piece.x", "material"));
 }
 
@@ -123,4 +125,48 @@ fn patterned(node: &serde_json::Value) -> Option<String> {
     let patterns = node["patternProperties"].as_object()?;
     let (pattern, schema) = patterns.iter().next().filter(|_| patterns.len() == 1)?;
     (schema["$ref"] == "#/definitions/role").then(|| pattern.clone())
+}
+
+#[test]
+fn the_editor_offers_the_words_and_lists_the_control_reader_takes() {
+    let root: serde_json::Value = serde_json::from_str(JSON).unwrap();
+    let defs = &root["definitions"];
+    let option = &defs["option22"]["properties"];
+    assert_eq!(option["kind"]["enum"], serde_json::json!(KINDS));
+    assert_eq!(resolved(&root, &option["does"])["items"]["enum"], serde_json::json!(DOES));
+    assert_eq!(option["choices"]["minItems"], 1);
+    let rider = &option["also"]["items"];
+    assert_eq!(rider["required"], serde_json::json!(["variable", "values"]));
+    assert_eq!(rider["properties"]["values"]["minItems"], 1);
+    let sorted = |keys: &[&str]| {
+        let mut keys: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
+        keys.sort();
+        keys
+    };
+    assert_eq!(declared(rider), sorted(RIDER));
+    let drive = &defs["drive"]["properties"];
+    assert_eq!(drive["side"]["enum"], serde_json::json!(SIDES));
+    assert_eq!(drive["from"]["const"], ENDS[0]);
+}
+
+#[test]
+fn validation_uses_the_published_version_and_accepts_compute_buffers_and_rule_targets() {
+    let source = "format=98\n[[rule]]\nwhen='x'\nwear.Hat='Silk'\n[pass.fx]\ninputs.cs-cb1=false\nunknown=['cs-cb1']\n";
+    let tree = stave_doc::Tree::of(&stave_doc::Document::parse(source));
+    let errors = crate::validate(&tree);
+    assert_eq!(tree.integer(tree.get(tree.root(), "format").unwrap()), Some(crate::FORMAT.into()));
+    assert!(errors.iter().all(|v| matches!(v.expected, crate::Expected::Required(_)) && tree.key(v.at) == "fx"), "{errors:?}");
+}
+
+#[test]
+fn strict_validation_checks_required_fields_bounds_and_collection_types() {
+    use crate::Expected;
+    let source = "format=97\n[option.x]\nchoices=[]\non.show=[3]\n[finish.M]\nrim={width=0}\n";
+    let tree = stave_doc::Tree::of(&stave_doc::Document::parse(source));
+    let errors = crate::validate(&tree);
+    assert!(errors.iter().any(|e| matches!(e.expected, Expected::Constant(_))));
+    assert!(errors.iter().any(|e| matches!(e.expected, Expected::Bound("minItems", _))));
+    assert!(errors.iter().any(|e| matches!(e.expected, Expected::Bound("exclusiveMinimum", _))));
+    assert!(errors.iter().any(|e| matches!(e.expected, Expected::Type(_)) && tree.text(e.at) == "3"));
+    assert!(errors.iter().any(|e| matches!(e.expected, Expected::Alternative("anyOf", _))));
 }

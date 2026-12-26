@@ -11,9 +11,8 @@ use crate::look::is_figure;
 use crate::words::{is_number, spelled_choice, words, Role, Word};
 use crate::Choices;
 
-/// How a condition is written, from what it means within the options: the cover of where it holds, each literal the
-/// shortest way the option's choices allow, in option order, one several alternatives share written once before them.
-/// `never` where it holds at no state they reach, `None` where it holds at every one.
+/// Write a canonical condition in switch order. Return `None` if every reachable state matches
+/// and `Some("never")` if none match.
 pub fn spell(c: &Condition, choices: &Choices) -> Option<String> {
     written(c.meaning(), choices)
 }

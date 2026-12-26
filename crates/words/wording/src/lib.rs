@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! A name a description states for a reader: nothing, one text, or a text a language.
+//! Read, select and write localized labels. A label can be absent, a single string,
+//! or a table of translations keyed by language.
 
 use stave_doc::{quote, toml_key, Id, Tree};
 use stave_locale::Locale;

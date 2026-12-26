@@ -2,11 +2,13 @@
 name = "stave-intent"
 version.workspace = true
 edition.workspace = true
-description = "`overtone.mod.toml` read by what its TOML means, into the facts a person states"
+description = "Lossless reading and editing of overtone.mod.toml"
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# What a choice may be called in a condition.
+stave-condition.workspace = true
 # The dialect, and the tree that reads a document for what its TOML means.
 stave-doc.workspace = true
 # Which keys are texture words: the closed set every game's words are one of.

@@ -1,80 +1,101 @@
 # Conditions
 
-**Status:** built, 2026-12-24. The language a mod's files write a condition in: how it is read, how it is spelled, what `Figure` and `Draw` say, and what "the same" means between two.
+**Status:** built, 2026-12-26. Condition syntax, name resolution, limits, game facts and canonical output in `stave-condition`.
 
-`stave-condition` holds it: one reader and one writer for a description, its records and a tool's messages. What a
-condition is once read, and its algebra, is Tacet's (`Condition`, `Diagram`). Which keys hold one is `stave-schema`'s
-(`CONDITIONS`).
+A condition controls when a piece appears or when a control is available. The description stores
+the condition as a TOML string. For example, this piece appears when the hat is on and the hair
+choice is Long.
 
-## The words
+```toml
+[option.hat]
 
-| Written | Holds where |
-| :--- | :--- |
-| `hair is Long`, `hair is not Long` | the switch `hair` is, or is not, at its choice `Long` |
-| `hair in [Long, Short]`, `hair not in [Long]` | it is at one of them, or at none |
-| `hat` | the switch `hat`, whose choices are `on` and `off`, is on |
-| `length >= Knee`, `size < 3` | its value compares so: `<`, `<=`, `>`, `>=`, and `==`, `!=` for `is`, `is not` |
-| `bare_legs` | the condition named `bare_legs` under `[when]` does |
-| `not hat`, `hat and tie`, `hat or tie`, `(...)` | as they say: `not` binds tightest, then `and`, then `or` |
-| `never` | nowhere |
-| `Figure is Ice`, `Figure in [Ice, Storm]` | the body is in that figure |
-| `Draw has glowmask` | the game's draw binds a texture of that name |
+[option.hair]
+choices = ["Short", "Long"]
 
-1. **A switch is named by its key**, whatever its case; a choice and a name from `[when]` as they are written, letter for
-   letter. A word that is no switch is a variable of the mod, compared by number.
-2. **A choice is written by its name or its number**, in quotes of either kind where it holds a space or is a word of the
-   language. A choice's name never reads as a number, so the two cannot meet.
-3. **A name from `[when]` stands for its condition where it stands alone.** With a comparison after it, the word is a
-   variable. A `[when]` condition names no other. One named as a switch takes that switch's bare form, so whoever writes a
-   description names none so.
-4. **Brackets nest to any depth and lists run to any length, and what a text comes to is bounded**: 128 variables, 4,096
-   tests of its diagram and 4,096 alternatives, each many times the most a real library holds. Past one it is refused in
-   milliseconds: a few hundred bytes could otherwise ask for millions, or overflow a small stack.
-5. **What does not read is refused with its place**, the bytes at fault, or the end where it stops too early.
-   `words` gives the words of a text that does not read too, for an editor to colour and complete.
+[piece.Ribbon]
+when = "hat and hair is Long"
+```
+
+`Intent::conditions` lists string conditions in source order. It includes named conditions, look
+steps, input and parameter rows, and a piece's string `cut`. Boolean cuts and unrelated captions
+called `when` are excluded. `Intent::condition_sites` also includes values of the wrong type so an
+editor can highlight them.
+
+## Syntax and limits
+
+| Expression | Meaning |
+| --- | --- |
+| `hair is Long`, `hair is not Long` | Compare a switch with a choice. `==` and `!=` are equivalent. |
+| `hair in [Long, Short]`, `hair not in [Long]` | Test membership or exclusion. |
+| `hat` | Test whether an on/off switch is on. |
+| `length >= Knee`, `size < 3` | Compare numeric values with `<`, `<=`, `>` or `>=`. |
+| `bare_legs` | Evaluate a condition defined in `[when]`. |
+| `not hat`, `hat and tie`, `hat or tie` | Apply Boolean operators. `not` binds first, then `and`, then `or`. Use parentheses to change the order. |
+| `never` | Always false. |
+| `Figure is Ice`, `Figure in [Ice, Storm]` | Match a figure or form supplied by the game. |
+| `Draw has glowmask` | Test whether the current draw binds this texture. |
+
+Switch keys ignore ASCII case. Choice names and names under `[when]` are case-sensitive.
+Use quotes around a choice containing spaces or a reserved word, as in `hair is "Very Long"`.
+Numeric names resolve to numbers. An unknown variable can still be compared with a number.
+
+A named condition expands only as a standalone expression. With a comparison after it, the same
+word refers to a variable. Named conditions cannot refer to other named conditions. Avoid giving
+one the name of a switch because it takes precedence over that switch's bare form.
+
+The reader accepts nested parentheses and long lists. It bounds evaluation at 128 variables,
+4,096 diagram tests and 4,096 alternatives. A parse error includes the offending byte range or
+the end of the input if text is missing. Editors can use `words` and `word_at` on incomplete text.
 
 ## Figure
 
-1. `Figure` is compared with names only, by `is` and `in`. The names are a caller's to supply: the figures of the
-   object's table and the forms its game ships. A name may stand for several, and holds at each.
-2. **A body no figure is told for holds what every figure does**, so nothing drawn waits for the game to say. A figure
-   whose name a form has too is not asked, as the form answers for it.
-3. A name nobody supplied holds nowhere and is told as a doubt; so is a condition that holds at the figures it is *not*,
-   as a figure the game gains later would hold too.
-4. With no table at all, as in a record, a form is `Form` and its id in six hex digits, and the usual look is `Usual`.
+Use `is` and `in` with figure names. The host can supply an object's figures and the forms
+a game provides. A name can match several forms. If a form and a figure share a name, the form
+takes precedence.
+
+When the game has yet to report a figure, a condition applies only if it holds for every figure.
+With a supplied figure table, unknown names match nothing. A negative comparison also matches
+figures added in the future, so Stave reports it for review. Without a table, records use `Usual`
+and form names such as `Form0000af`, with six hexadecimal digits.
 
 ## Draw
 
-`Draw has <name>` is a test of one draw. Every condition reads with one; which may hold it is its reader's to say. A
-switch or a piece takes none (`tests_draw`), and a layer or a pass takes it joined to the rest by `and` alone, never under
-a `not` or an `or` (`parted`).
+The parser recognizes `Draw has <name>`. The caller decides which sites permit it.
+Switches and pieces reject draw tests. Layers and passes can combine a draw test with other
+conditions using `and`. They cannot place it under `not` or `or`. Use `draw::tests_draw` to
+detect these tests and `draw::parted` to separate a valid draw test from other terms.
 
-## How one is spelled
+## Canonical output
 
-The writer starts from where a condition holds, not from how it was written, so two that mean the same are spelled the
-same:
+`read` parses a condition using the available choices and named definitions. `spell` produces
+a canonical expression for the states the switches can reach.
 
-1. Only the states the mod's switches reach count. One that holds at all of them is written as nothing, one that holds
-   at none as `never`.
-2. The switches stand in the order the description lists them, each literal the shortest its choices allow: `hat`,
-   `not hat`, `is`, `is not` where one choice is left out, `<=` or `>=` for a run from an end, else `in`.
-3. What several alternatives share is written once before them: `hat and (hair is Long or tie)`. Ranges that would
-   multiply past 64 alternatives stay in brackets.
-4. `Figure` is written as the figures it holds in, or, where the usual look is among them, as those it does not.
+```rust
+use stave_condition::{read, spell, Choices, Named};
 
-A choice whose name would read as another value (a number, or one two choices share) is written by its value.
+let mut choices = Choices::default();
+choices.insert("hair", vec![("Short".into(), 0), ("Long".into(), 1)]);
+let condition = read("hair is not Short", &choices, &Named::new()).unwrap();
+assert_eq!(spell(&condition, &choices).as_deref(), Some("hair is Long"));
+```
 
-A rename changes the words it names and no other byte (`renamed`, `choices_respelled`).
+Here `hair is not Short` and `hair is Long` are equivalent because there are two choices.
+Adding a third choice changes that result. `Space` models reachable switch states. A variable
+outside that model can take any integer value.
 
-## The same
+- An always-true condition produces `None`. An always-false one produces `never`.
+- Switches follow declaration order. The writer uses short forms such as `hat`, `not hat`,
+  `is`, `is not`, a range from one end, or `in`.
+- Ambiguous choice names are written numerically.
+- Shared terms appear once, as in `hat and (hair is Long or tie)`. Ranges stay grouped if
+  expansion would exceed 64 alternatives.
+- When the usual appearance is included, the writer can list the excluded figures.
 
-Two conditions are the same where they hold at the same states of those the switches reach (`Space`). A variable no
-switch steps may hold any integer, since the mod may move it by other means. So `hair is not Short` and `hair is Long`
-are the same for a switch of two choices and differ for one of three.
+For a source edit, use `renamed` or `choices_respelled` to preserve unrelated text.
+For a rename across a description and its export, use [`Author::rename`](CONTROLS.md#editing-a-description).
 
-## What holds it
+## Verification
 
-- Conditions made at random in every spelling, against a plain walk of what each says at every state.
-- Texts of random words, each read or refused at a place inside it.
-- The rules above, a case each, the bounds on a thread of 512 KB.
-- Every condition of a real library read and spelled as the build before does ([COMPARE](COMPARE.md)).
+Randomized tests compare evaluation across reachable states and check error spans on malformed input.
+Limit tests use a 512 KiB thread stack. The [library checks](COMPARE.md) parse and rewrite real
+conditions and verify that the result has the same meaning.

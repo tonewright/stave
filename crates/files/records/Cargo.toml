@@ -1,0 +1,15 @@
+[package]
+name = "stave-records"
+version.workspace = true
+edition.workspace = true
+description = "Versioned readers and edits for Overtone exports, imports, states and profiles"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+contained.workspace = true
+file-version.workspace = true
+stave-doc.workspace = true
+
+[lints]
+workspace = true

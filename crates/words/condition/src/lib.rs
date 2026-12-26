@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The language a description, its records and a tool's messages write a condition in (`docs/CONDITIONS.md`): one
-//! reader, one writer, and what a condition means within the states a mod's switches reach.
+//! Parse conditions with [`read`] and write a canonical expression with [`spell`].
+//! [`Choices`] maps names to values. [`Space`] describes the states the switches can reach.
 //!
 //! ```
 //! use stave_condition::{read, spell, Choices, Named};

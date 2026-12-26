@@ -1,62 +1,95 @@
 # Contributing to Stave
 
-**Status:** built, 2026-12-24. The checks a change passes and how its commit is written.
+**Status:** built, 2026-12-26. Local development, testing, dependency updates and commit conventions.
 
-Read [the rules](CLAUDE.md) and [what is whose](docs/BOUNDARIES.md), then search [the index](DECISIONS.md) for the
-subject. Keep one change on a branch. For two at once use a worktree, each with its own `target`:
-`git worktree add -b <topic> ../stave-<topic>`.
+## Set up the workspace
 
-## Checks
+Install [rustup](https://rustup.rs/) and Git. Rustup reads [rust-toolchain.toml](rust-toolchain.toml)
+when you run Cargo from the repository root. Configure Git access to the
+[private dependencies](#clef-metronome-and-tacet) before the first build.
 
-While working, run the narrow test: `cargo test --locked -p <crate> <words>`. Before a commit, all of these:
-
+```sh
+cargo fetch --locked
+cargo build --locked --workspace
 ```
+
+Read the [repository rules](CLAUDE.md) and check [who owns the change](docs/BOUNDARIES.md).
+Keep each branch focused on one change. For concurrent changes, use separate worktrees so builds
+have independent `target` directories.
+
+```sh
+git worktree add -b my-topic ../stave-my-topic
+```
+
+## Run the checks
+
+Choose the shortest check that exercises your change while you work.
+
+| Task | Command |
+| --- | --- |
+| Run one test or a group by name | `cargo test --locked -p stave-controls rename` |
+| Run the workspace unit and integration tests | `cargo test --locked --workspace --lib --tests` |
+| Check the examples for one crate | `cargo test --locked -p stave-intent --doc` |
+| Check repository rules | `cargo test --locked -p checks` |
+
+Before committing, run the full suite including documentation examples.
+
+```sh
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
 cargo doc --locked --workspace --no-deps
 ```
 
-- **A change of what a reader says of a file, or of its speed**, is checked over a real library
-  ([COMPARE](docs/COMPARE.md)).
-- **A language added** takes its row of `crates/words/locale/plurals.json`, and writes the JSON schema's list again:
-  `STAVE_BLESS=1 cargo test -p stave-schema`.
-- **A change of dependencies** also runs `cargo deny --locked check licenses advisories sources bans`, and its commit
-  says what the new one saves.
+[CI](.github/workflows/check.yml) runs these checks on Windows and Linux.
 
-[The workflow](.github/workflows/check.yml) runs them all on Windows and Linux.
+- **Reader behavior or performance changes** require the [real-library checks](docs/COMPARE.md).
+  Report before and after measurements for performance work.
+- **New languages** need an entry in `LOCALES` in [the locale registry](crates/words/locale/src/lib.rs)
+  and plural examples in [plurals.json](crates/words/locale/plurals.json). Set `STAVE_BLESS=1`
+  for `cargo test --locked -p stave-schema`, then review the generated schema diff.
+- **Dependency changes** require `cargo deny --locked check licenses advisories sources bans`.
+  Explain what the dependency saves in the commit message.
+
+The code is formatted by hand. Keep diffs focused and leave unrelated formatting alone.
+Add a regression test for each fix. Use synthetic data for committed tests. Keep real mod files,
+identifiers, machine paths and run output outside the repository.
 
 ## Clef, Metronome and Tacet
 
-Conditions are [Tacet](https://github.com/tonewright/tacet)'s, keys and texture words
-[Clef](https://github.com/tonewright/clef)'s, and the shared rules
-[Metronome](https://github.com/tonewright/metronome)'s, each pinned by commit in the root manifest. All are private: Git
-needs access to them. A change of theirs is tried here through a `[patch]`, committed there, and its commit pinned here, in Clef
-and in Overtone alike.
+[Clef](https://github.com/tonewright/clef) supplies keyboard and texture vocabulary.
+[Tacet](https://github.com/tonewright/tacet) supplies condition logic and hashing.
+[Metronome](https://github.com/tonewright/metronome) checks repository rules.
+All three repositories are private. Cargo uses the Git CLI for authentication.
+If fetching fails, verify that Git can read each repository with your current account.
 
-CI reads them through the Tonewright Dependencies GitHub App: the app needs read access to all three, and this repository
-the Actions variable `DEPENDENCIES_APP_CLIENT_ID` and the secret `DEPENDENCIES_APP_PRIVATE_KEY`.
-[The step](.github/actions/sisters/action.yml) gives Git a token that reads those three alone, for that step only.
+Pin revisions in the root [Cargo.toml](Cargo.toml). To test a local dependency change,
+use a temporary Cargo `[patch]`. Commit the change in its own project, remove the patch and
+update the pins in Stave, Clef and Overtone together where they share the dependency.
+
+CI uses the Tonewright Dependencies GitHub App. Maintainers grant the app read access to the three
+repositories and configure `DEPENDENCIES_APP_CLIENT_ID` and `DEPENDENCIES_APP_PRIVATE_KEY` as a
+repository variable and secret respectively. The [fetch action](.github/actions/sisters/action.yml)
+limits the token to that step.
 
 ## Commits
 
-One commit holds one whole change with its tests and docs. Its subject is a Conventional Commit of at most 72
-characters: `type(scope): what is now true`. The type is `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`,
-`ci`, `chore` or `revert`; the scope is a crate without its `stave-` or a doc's name, lowercased, and may be left out.
-Never `!`.
+Use a Conventional Commit subject of at most 72 characters, `type(scope): summary`.
+Use `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci` or `chore`.
+The optional scope is a crate name without `stave-` or a lowercase document name. Omit `!`.
 
-The body says the cause, the numbers (a time before and after, where speed is the point), what is read or written otherwise and why, and what was left out. Then the
-trailers:
+Explain the cause, any behavior changes and why they are needed. Include timings for performance changes
+and identify any remaining work. Include the tests and documentation for the change in the same commit.
 
-| Trailer | On |
-| :--- | :--- |
-| `Release-note` | a `feat`, `fix` or `perf` a host would notice: one sentence of at most 140 characters, or `none` before the first release |
-| `Bumps` | a change of a file's version, with the file and its new number (`description 99`) |
-| `Issue`, `Regressed-by` | a change that answers one |
-| `Reviewed` | every commit, last: the reviews that took place, and only those |
+| Trailer | When to include it |
+| --- | --- |
+| `Release-note` | For a user-visible feature, fix or speedup, write one sentence of at most 140 characters. Use `none` before the first release. |
+| `Bumps` | For a file version change, give the file and new number, such as `description 99`. |
+| `Issue`, `Regressed-by` | Include the relevant issue or regression when applicable. |
+| `Reviewed` | Always last. List only the reviews that took place. |
 
-No attribution lines.
+Omit attribution lines.
 
-## Licence
+## License
 
-A contribution is under [GPL-3.0-or-later](LICENSE). Code moved from elsewhere keeps its notices, and its commit names
-the project and revision.
+Contributions use [GPL-3.0-or-later](LICENSE). Keep existing notices when moving code from another
+project and cite its project and revision in the commit.

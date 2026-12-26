@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! BLAKE3 in one spelling: a digest is the first 16 bytes of BLAKE3's output, written as 32 lowercase hex, the first
-//! 32 characters of `blake3`'s own hex. A digest written into a file is compared with what a later build makes, so
-//! the spelling never changes.
+//! Compute a stable digest from the first 16 bytes of BLAKE3 output.
+//! [`Sum`] displays the digest as 32 lowercase hexadecimal characters.
 
 use std::fmt;
 use std::io::Read;

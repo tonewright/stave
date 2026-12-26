@@ -1,0 +1,268 @@
+// SPDX-FileCopyrightText: 2026 stringwright
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use stave_doc::{FaultKind, Span};
+use stave_intent::Intent;
+
+use super::{Author, Issue, Refusal, Symbol, Usage};
+use crate::{Given, Wrong};
+
+#[test]
+fn diagnostics_keep_the_first_key_and_point_through_escapes_at_the_bad_word() {
+    let source = r#"name = "old"
+name = "new"
+[finish.Glow]
+like = "oil"
+rim = { widht = 0.3 }
+[option.hat]
+kind = "cycl"
+[piece.coat]
+when = "hat and \u0068ta"
+cut = "hat is offf"
+[part.coat]
+sheen = "a.dds"
+"#;
+    let it = Intent::read(source);
+    let list = Author::read(&it, &Given::default(), None).diagnostics();
+    let spans: Vec<_> = list.iter().map(|f| f.span.of(source)).collect();
+    assert_eq!(spans, ["name", "widht", "\"cycl\"", r"\u0068ta", "offf", "sheen"]);
+    assert_eq!(list[0].issue, Issue::Syntax(FaultKind::KeyTwice));
+    assert_eq!(list[0].first, Some(Span { from: 0, to: 4 }));
+    assert_eq!(list[1].suggestion.as_deref(), Some("width"));
+    assert_eq!(list[2].suggestion.as_deref(), Some("cycle"));
+    assert!(matches!(list[3].issue, Issue::Condition(Wrong::Condition(_))));
+    assert_eq!(list[3].suggestion.as_deref(), Some("hat"));
+    assert_eq!(list[4].suggestion.as_deref(), Some("off"));
+    assert_eq!(list[5].issue, Issue::Ahead);
+}
+
+#[test]
+fn missing_facts_are_unchecked_and_a_supplied_empty_figure_list_is_a_fact() {
+    let it = Intent::read("[option.hair]\nchoices = ['Short', 'Long']\n[piece.x]\nwhen = 'Figure is Ice'\n");
+    let list = Author::read(&it, &Given::default(), None).diagnostics();
+    assert_eq!(list.iter().map(|f| &f.issue).collect::<Vec<_>>(), [&Issue::UncheckedValues, &Issue::UncheckedFigure]);
+    assert!(list.iter().all(|f| !f.risks_loss()));
+    let export = "[option.hair]\nvalues = { Short = 3, Long = 7 }\n";
+    let checked = Author::read(&it, &Given::default().figured(vec![], vec![]), Some(export)).diagnostics();
+    assert_eq!(checked.len(), 1);
+    assert!(matches!(checked[0].issue, Issue::Condition(Wrong::NoFigure(_))));
+}
+
+#[test]
+fn a_choice_rename_reaches_each_use_and_its_export_and_leaves_captions_and_other_switches_alone() {
+    let source = r#"name = 'Long'
+[option.Hair]
+choices = ['Short', 'Long']
+default = 'Long'
+names.Long = "Long"
+Long.show = ["Long"]
+Long.hint = "Long"
+[option.Coat]
+choices = ["Long", "Short"]
+[look.Beach]
+steps = [[{ HAIR = 'Long', Coat = 'Long' }]]
+[when]
+both = 'Hair is Long and Coat is Long'
+[piece.'trim.001']
+cut = "\u0048air in [Long, Long]" # Long
+"#;
+    let export = "[option.hair]\nvariable = '$x'\nvalues = { Short = 1, Long = 7 } # Long\n";
+    let it = Intent::read(source);
+    let given = Given::default();
+    let editor = Author::read(&it, &given, Some(export));
+    let choice = Symbol::Choice { switch: "hair", choice: "Long" };
+    let found = editor.references(choice);
+    assert_eq!(found.iter().filter(|r| r.usage == Usage::Word).count(), 3);
+    assert_eq!(found.iter().filter(|r| r.usage == Usage::Key).count(), 3);
+    let changed = editor.rename(choice, "Very long").unwrap();
+    let expected = source.replace("'Short', 'Long'", "'Short', 'Very long'").replace("= 'Long'\nnames.Long", "= 'Very long'\nnames.\"Very long\"")
+        .replace("Long.show", "\"Very long\".show").replace("Long.hint", "\"Very long\".hint").replace("HAIR = 'Long'", "HAIR = 'Very long'")
+        .replace("Hair is Long", "Hair is \"Very long\"").replace("[Long, Long]", r#"[\"Very long\", \"Very long\"]"#);
+    assert_eq!(changed.description, expected);
+    assert_eq!(changed.export, Some(export.replace("Long = 7", "\"Very long\" = 7")));
+    assert_eq!(editor.rename(choice, "Short"), Err(Refusal::Taken));
+    assert_eq!(editor.rename(choice, "default"), Err(Refusal::InvalidName));
+}
+
+#[test]
+fn a_named_condition_can_be_extracted_and_renamed_without_touching_a_comparison_or_a_caption() {
+    let source = "[option.hat]\r\n[piece.a]\r\nwhen = 'not hat' # hat\r\n[piece.b]\r\ncut = \"not hat\"\r\n[mesh.m]\r\nwhen = 'bare is 2'\r\n";
+    let it = Intent::read(source);
+    let given = Given::default();
+    let editor = Author::read(&it, &given, None);
+    let selected = it.pieces[0].when.unwrap();
+    assert_eq!(editor.repeated(), [vec![selected, it.pieces[1].cut.unwrap()]]);
+    for name in ["and", "Figure", "Draw", "HAT", "@x", "two words"] {
+        assert!(editor.extract(selected, name).is_err());
+    }
+    let changed = editor.extract(selected, "bare").unwrap();
+    assert!(changed.description.contains("when = 'bare' # hat\r\n"));
+    let after = Intent::read(&changed.description);
+    let editor = Author::read(&after, &given, None);
+    assert_eq!(editor.extract(after.pieces[0].when.unwrap(), "nested"), Err(Refusal::InvalidCondition(after.pieces[0].when.unwrap())));
+    let changed = editor.rename(Symbol::Condition("bare"), "uncovered").unwrap();
+    assert_eq!(changed.description, format!("{}\r\n[when]\r\nuncovered = 'not hat'\r\n", source.replace("not hat", "uncovered")));
+}
+
+#[test]
+fn a_cut_accepts_a_boolean_but_other_non_text_conditions_are_reported() {
+    let source = "[piece.a]\ncut = false\nwhen = 42\n[piece.b]\ncut = 123\n";
+    let it = Intent::read(source);
+    let found = Author::read(&it, &Given::default(), None).diagnostics();
+    assert_eq!(found.iter().map(|f| f.span.of(source)).collect::<Vec<_>>(), ["42", "123"]);
+}
+
+#[test]
+fn known_choice_values_need_the_export_text_to_move_with_the_choice() {
+    let it = Intent::read("[option.hair]\nchoices = ['Short', 'Long']\n");
+    let export = "[option.hair.values]\nShort = 2\nLong = 5\n";
+    let given = Given::default().exported(&stave_doc::Tree::of(&stave_doc::Document::parse(export)));
+    let choice = Symbol::Choice { switch: "hair", choice: "Long" };
+    assert_eq!(Author::read(&it, &given, None).rename(choice, "Tall"), Err(Refusal::NeedsExport));
+    let out = Author::read(&it, &given, Some(export)).rename(choice, "Tall").unwrap();
+    assert_eq!(out.export, Some(export.replace("Long", "Tall")));
+    let invalid = "[option.hair.values]\nLong = 'bad'\n";
+    let view = Author::read(&it, &Given::default(), Some(invalid));
+    assert_eq!(view.rename(choice, "Tall"), Err(Refusal::InvalidExport));
+}
+
+#[test]
+fn an_existing_name_can_be_reused_only_for_the_same_condition() {
+    let source = "[option.hat]\n[when]\nbare = 'not hat'\nworn = 'hat'\n[piece.a]\nwhen = 'not hat'\n";
+    let it = Intent::read(source);
+    let editor = Author::read(&it, &Given::default(), None);
+    let selected = it.pieces[0].when.unwrap();
+    assert_eq!(editor.extract(selected, "worn"), Err(Refusal::Taken));
+    let out = editor.extract(selected, "bare").unwrap();
+    assert_eq!(out.description, source.replace("when = 'not hat'", "when = 'bare'"));
+}
+
+#[test]
+fn a_rename_cannot_exchange_one_broken_look_for_another() {
+    let it = Intent::read("[option.x]\nchoices = ['on', 'A', 'B']\n[look.a]\nx = true\n[look.b]\nx = 'New'\n");
+    let editor = Author::read(&it, &Given::default(), None);
+    assert_eq!(editor.rename(Symbol::Choice { switch: "x", choice: "on" }, "New"), Err(Refusal::ChangedMeaning));
+}
+
+#[test]
+fn schema_checks_reach_nested_values_and_keep_suggestions() {
+    let source = "[finish.Sun]\nlike='oil'\nrim={width=-1, colour='bad'}\nsparkle={points=5}\n";
+    let it = Intent::read(source);
+    let list = Author::read(&it, &Given::default(), None).diagnostics();
+    assert_eq!(list.iter().map(|f| f.span.of(source)).collect::<Vec<_>>(), ["-1", "'bad'", "5"]);
+    assert!(list.iter().all(|f| matches!(f.issue, Issue::Schema(_))));
+}
+
+#[test]
+fn the_index_connects_a_switch_to_its_look_card_and_condition_while_preserving_its_variable() {
+    let source = "[option.Hat]\n[look.Warm]\nhat='on'\n[[card.section]]\ncontrols=['HAT']\n[piece.X]\nwhen='Hat'\n[material.Silk]\nparams.x='Hat'\nparams.y=[{when='Hat',value='Hat'}]\n";
+    let it = Intent::read(source);
+    let e = "export=35\n[option.Hat]\nvariable='hat_saved'\n";
+    let a = Author::read(&it, &Given::default(), Some(e));
+    let hat = Symbol::Switch("hat");
+    assert_eq!(a.uses(hat).len(), 7);
+    assert!(a.symbols().any(|s| s == hat));
+    let out = a.rename(hat, "Cap").unwrap();
+    assert_eq!(out.description, source.replace("Hat", "Cap").replace("hat", "Cap").replace("HAT", "Cap"));
+    assert_eq!(out.export, Some(e.replace("Hat", "Cap")));
+    assert_eq!(Author::read(&it, &Given::default(), None).rename(hat, "Cap"), Err(Refusal::NeedsExport));
+}
+
+#[test]
+fn paired_asset_renames_do_not_touch_free_text_or_unrelated_keys() {
+    let s = "[piece.Hat]\nmaterial='Blue'\n[material.Blue]\nover='own'\n[adjust.x]\nmaterial='Blue'\n[mesh.m]\n[part.1]\nmesh='m'\n[option.x]\ndrawn=['m']\non.show=['Hat']\n[look.Out]\ndrawn=['m']\n[[rule]]\nwhen='x'\nwear.Hat={over='Blue'}\n";
+    let e = "export=35\n[mesh.m]\nname='Hat'\ntwo_exports={piece='Hat'}\n[mesh.m.component.0]\nruns=[{piece='Hat',material='Blue'}]\n[[mesh.m.resource]]\nreaders=[{material='Blue'}]\n";
+    let it = Intent::read(s);
+    let a = Author::read(&it, &Given::default(), Some(e));
+    let out = a.rename(Symbol::Piece("Hat"), "Cap").unwrap();
+    assert_eq!(out.description, s.replace("Hat", "Cap"));
+    assert_eq!(out.export.unwrap(), e.replace("piece='Hat'", "piece=\"Cap\""));
+    let out = a.rename(Symbol::Material("Blue"), "Red").unwrap();
+    assert_eq!(out.description, s.replace("Blue", "Red"));
+    assert_eq!(out.export.unwrap(), e.replace("'Blue'", "\"Red\""));
+    let out = a.rename(Symbol::Mesh("m"), "body").unwrap();
+    assert_eq!(out.description, s.replace("mesh.m", "mesh.body").replace("'m'", "'body'"));
+    assert_eq!(out.export.unwrap(), e.replace("mesh.m", "mesh.body"));
+    let newer = e.replace("35", "36");
+    let a = Author::read(&it, &Given::default(), Some(&newer));
+    assert_eq!(a.rename(Symbol::Piece("Hat"), "Cap"), Err(Refusal::InvalidExport));
+}
+
+#[test]
+fn the_audit_separates_missing_facts_from_missing_targets_and_finds_cycles() {
+    let s = "[option.x]\n[when]\nunused='x'\n[material.Red]\nlike='Blue'\n[material.Blue]\nlike='Red'\n[part.1]\nmaterial='Rde'\nmesh='other'\n";
+    let it = Intent::read(s);
+    let view = Author::read(&it, &Given::default(), None);
+    let list = view.audit();
+    assert_eq!(list.iter().map(|f| &f.issue).collect::<Vec<_>>(),
+        [&Issue::UnusedCondition, &Issue::CircularMaterial, &Issue::UncheckedMaterial, &Issue::UncheckedMesh]);
+    assert!(list[1].first.is_some());
+    let view = Author::read(&it, &Given::default(), Some("export=35\n[mesh.main]\n"));
+    assert_eq!(view.audit()[2].issue, Issue::MissingMaterial);
+    assert_eq!(view.audit()[3].issue, Issue::MissingMesh);
+}
+
+#[test]
+fn an_incomplete_export_can_confirm_uses_but_cannot_rule_them_out() {
+    let it = Intent::read("[material.Blue]\n[part.1]\nmesh='main'\n[part.2]\nmesh='other'\nmaterial='Red'\n");
+    let export = "export=35\n[mesh.main.component.bad]\nruns=[{material='Blue'}]\n";
+    let view = Author::read(&it, &Given::default(), Some(export));
+    let findings = view.audit();
+    assert_eq!(findings.iter().map(|f| &f.issue).collect::<Vec<_>>(), [&Issue::UncheckedMesh, &Issue::UncheckedMaterial]);
+}
+
+#[test]
+fn an_asset_rename_refuses_qualified_targets_and_unsupported_versions() {
+    let source = "[piece.Hat]\n[layer.a]\non='body/Hat'\n";
+    let it = Intent::read(source);
+    let export = "export=35\n[mesh.m.component.0]\nruns=[{piece='Hat'}]\n";
+    let a = Author::read(&it, &Given::default(), Some(export));
+    assert_eq!(a.rename(Symbol::Piece("Hat"), "Cap"), Err(Refusal::Ambiguous));
+    let it = Intent::read("format=99\n[piece.Hat]\n");
+    let a = Author::read(&it, &Given::default(), Some(export));
+    assert_eq!(a.rename(Symbol::Piece("Hat"), "Cap"), Err(Refusal::InvalidVersion));
+}
+
+#[test]
+fn a_wear_target_cannot_change_which_exported_asset_it_names() {
+    let source = "[option.x]\non.wear.Blue={diffuse='x'}\n";
+    for (symbol, declaration, run) in [
+        (Symbol::Material("Blue"), "[material.Blue]", "piece='Blue'"),
+        (Symbol::Piece("Blue"), "[piece.Blue]", "piece='Blue',material='Blue'"),
+        (Symbol::Material("Blue"), "[material.Blue]", "piece='Red'"),
+        (Symbol::Piece("Blue"), "[piece.Blue]", "piece='Blue',material='Red'"),
+    ] {
+        let s = format!("{source}{declaration}\n");
+        let e = format!("export=35\n[mesh.m.component.0]\nruns=[{{{run}}}]\n");
+        let it = Intent::read(&s);
+        let a = Author::read(&it, &Given::default(), Some(&e));
+        assert_eq!(a.rename(symbol, "Red"), Err(Refusal::Ambiguous));
+    }
+}
+
+#[test]
+fn a_new_switch_key_keeps_the_old_variable_even_without_a_previous_option_table() {
+    let it = Intent::read("[option.Hat]\n[piece.Hat]\nwhen='Hat'\n");
+    for export in ["export=35\n", "export=35\n[option.Hat]\n"] {
+        let view = Author::read(&it, &Given::default(), Some(export));
+        let out = view.rename(Symbol::Switch("Hat"), "Cap").unwrap();
+        let text = out.export.unwrap();
+        let t = stave_doc::Tree::of(&stave_doc::Document::parse(&text));
+        assert_eq!(t.string(t.path(t.root(), &["option", "Cap", "variable"]).unwrap()).unwrap(), "Hat");
+    }
+}
+
+#[test]
+fn the_index_includes_reopened_parent_keys_in_nested_headers() {
+    for source in [
+        "[option.Hat]\n[option.Hat.on]\nshow=['Hat']\n[option.Hat.off]\n",
+        "[option.Hat]\non.show=['X']\n[option.Hat.on.wear]\nX='Blue'\n",
+    ] {
+        let it = Intent::read(source);
+        assert!(it.tree.faults().is_empty());
+        let view = Author::read(&it, &Given::default(), None);
+        let uses = view.uses(Symbol::Switch("Hat"));
+        assert_eq!(uses.len(), source.matches("option.Hat").count());
+        assert!(uses.iter().all(|r| r.span.of(source) == "Hat"));
+    }
+}

@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The languages a name may be shown in, listed once, and the one reading of a locale tag; no strings, so a
-//! translation moves nothing that reads a tag.
+//! Parse locale tags and look up supported languages, plural rules and Han script preferences.
 
 #[cfg(test)]
 mod tests;

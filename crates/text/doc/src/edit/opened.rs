@@ -13,6 +13,14 @@ pub(super) struct Opened {
 }
 
 impl Edits<'_, '_> {
+    /// One key of a new table at the end. Calls for the same path share a header.
+    /// Fails at application if the table cannot be added or a value is invalid.
+    pub fn append_entry(&mut self, path: &[&str], key: &str, value: &str) {
+        self.read(value);
+        let header = path.iter().map(|k| toml_key(k)).collect::<Vec<_>>().join(".");
+        self.open_lines(None, header, format!("{} = {value}{}", toml_key(key), self.nl), false);
+    }
+
     pub(super) fn open(&mut self, at: Option<u32>, header: String, key: &str, value: &str) {
         let source = format!("x = {value}");
         let doc = Document::parse(&source);
@@ -26,10 +34,15 @@ impl Edits<'_, '_> {
             }
             None => (header, format!("{key} = {value}{}", self.nl)),
         };
-        let whole = table.is_some();
+        self.open_lines(at, header, lines, table.is_some());
+    }
+
+    fn open_lines(&mut self, at: Option<u32>, header: String, lines: String, whole: bool) {
         match self.opened.iter_mut().find(|o| o.at == at && o.header == header) {
             Some(o) => {
-                self.unsound |= whole || o.whole;
+                if whole || o.whole {
+                    self.failure.get_or_insert(super::Conflict::Overlap);
+                }
                 o.lines.push_str(&lines);
             }
             None => self.opened.push(Opened { at, header, lines, whole }),

@@ -2,7 +2,7 @@
 name = "stave-doc"
 version.workspace = true
 edition.workspace = true
-description = "The dialect of TOML an Overtone mod's files are written in: read without loss, read for what it means, and edited in place"
+description = "Lossless TOML parsing, source spans and edits for Overtone files"
 license.workspace = true
 publish.workspace = true
 

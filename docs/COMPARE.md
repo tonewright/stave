@@ -1,25 +1,68 @@
-# Checking a change over a real library
+# Testing against a real library
 
-**Status:** built, 2026-12-24. How a change of a reader is checked over a folder of mods on your own disk, and timed.
+**Status:** built, 2026-12-26. Optional read-only checks for file compatibility, editing and performance.
 
-Six tests are left out of a plain run, as they read a library. Name its folder in `OVERTONE_LIBRARY`; each walks it
-whole, writes nothing and prints what it read.
+The regular workspace tests use synthetic examples. Run the eight ignored library tests when a
+change affects what a reader accepts, the meaning it assigns or its speed. They read the folder
+named by `OVERTONE_LIBRARY` and leave the files unchanged.
 
+## Run the checks
+
+Use a library with more than 100 descriptions and more than 1,000 condition sites.
+A missing environment variable can cause a test to return early, so verify the counts in the output.
+Replace `../my-library` with the path to your library.
+The commands run the tests sequentially and continue if one test target fails.
+
+### PowerShell
+
+```powershell
+$env:OVERTONE_LIBRARY = (Resolve-Path -LiteralPath '../my-library').Path
+cargo test --locked --release --no-fail-fast -p stave-doc -p stave-intent -p stave-controls -p stave-records -- --ignored --nocapture --test-threads=1
 ```
-OVERTONE_LIBRARY=<folder> cargo test --release -p stave-doc -p stave-intent -p stave-condition -p stave-controls -- --ignored --nocapture
+
+### Bash
+
+```sh
+OVERTONE_LIBRARY=../my-library cargo test --locked --release --no-fail-fast \
+  -p stave-doc -p stave-intent -p stave-controls -p stave-records \
+  -- --ignored --nocapture --test-threads=1
 ```
 
-| Test | Holds |
-| :--- | :--- |
-| `stave-doc` `lossless` | every file Overtone keeps in a mod renders back to its own bytes |
-| `stave-doc` `tree` | each means to the tree what it means to the `toml` crate; one with a multi-line string is counted and passed over |
-| `stave-doc` `budget` | a description's parse is one allocation, and its tree two where no table holds over 32 keys; prints the rate |
-| `stave-intent` `library` | every description reads with no key left unread and no fault |
-| `stave-condition` `library` | every condition of every description reads, and what it is spelled as reads back the same; prints the times |
-| `stave-controls` `library` | a slider is written so that it reads back the same; prints every fault told, for you to judge, and the time |
+## What each test checks
 
-`tree` and `library` fail on a library holding a file with a fault of its own, a table stated twice or a mistyped key;
-`library` names it. Look at the file before the reader. All six ask for more than a hundred files. Add
-`--no-fail-fast` to run what is left after one fails.
+| Crate | Check |
+| --- | --- |
+| `stave-doc` | Unchanged documents render byte for byte. |
+| `stave-doc` | The tree agrees with the independent `toml` parser. Multiline strings are counted separately. |
+| `stave-doc` | The allocation test measures parsing and tree construction and reports throughput. |
+| `stave-intent` | Descriptions parse without unread keys or syntax faults. |
+| `stave-controls` | Conditions retain their meaning after parsing, spelling and reparsing. |
+| `stave-controls` | Sliders round-trip. The test reports control faults for review. |
+| `stave-controls` | Valid format 98 descriptions expand unchanged. Diagnostic and reference spans are valid source ranges. |
+| `stave-records` | Export, state, import and profile views read successfully and empty edit batches preserve the original bytes. |
 
-For a time, run the build before the change and the build after it in turn, more than once, with nothing else busy.
+## Interpret failures
+
+One malformed file can fail both the independent parser comparison and the description check.
+Compare paths and byte offsets before counting separate defects. For duplicate tables or keys,
+inspect the first declaration and each subsequent declaration. Repeated headers can contain different
+values even when their names match.
+
+The traversal includes saved import bases under `.overtone/base`. These are historical inputs to a
+merge. Separate them from current descriptions when counting affected mods. A base and the current
+description can both declare the same unused material. An unused declaration is a review candidate.
+Check the paired export, then run the audit again after any proposed removal.
+
+Logs can contain private paths and identifiers. Keep them local. Reproduce parser defects with
+synthetic fixtures before adding a regression test.
+
+## Measure a change
+
+Use the same toolchain, machine, build profile and input library for both revisions. Keep other
+workloads quiet, repeat runs and report the median. Record the input counts and separate elapsed
+time from the reader timings printed by the tests.
+
+For build performance, use a fresh `CARGO_TARGET_DIR` and `cargo build --locked --workspace --timings`.
+For an unchanged build, repeat the command using the same directory. To separate test execution
+from compilation, compare a first `cargo test --locked --workspace` with subsequent runs.
+Measure `--lib --tests` and `--doc` separately to identify documentation example overhead.

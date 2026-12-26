@@ -92,8 +92,6 @@
       "type": "array",
       "items": {
         "enum": [
-          "geometry",
-          "textures",
           "drives",
           "hides"
         ]
@@ -830,7 +828,8 @@
       "type": "object",
       "properties": {
         "choices": {
-          "description": "The choices in the order a key press steps; the first is the default.",
+          "description": "The choices in order, all names or all numbers. Omit for on and off.",
+          "minItems": 1,
           "type": "array",
           "items": {
             "anyOf": [
@@ -855,9 +854,10 @@
           ]
         },
         "kind": {
-          "description": "What moves it, where `key` does not say: the mod's own menu, a key that steps (cycle), or what the game draws (detected).",
+          "description": "A press steps (cycle) or flips (toggle), the menu moves it (menu), or the game decides (detected).",
           "enum": [
             "cycle",
+            "toggle",
             "menu",
             "detected"
           ]
@@ -906,8 +906,7 @@
             "additionalProperties": false,
             "required": [
               "variable",
-              "values",
-              "default"
+              "values"
             ],
             "properties": {
               "variable": {
@@ -915,6 +914,7 @@
               },
               "values": {
                 "type": "array",
+                "minItems": 1,
                 "items": {
                   "type": "integer"
                 }
@@ -1355,7 +1355,7 @@
                 "$ref": "#/definitions/condition22"
               },
               "wear": {
-                "$ref": "#/definitions/wear"
+                "$ref": "#/definitions/choice22/properties/wear"
               },
               "still": {
                 "description": "Keys of the character's face held at 0 while `when` holds. Written by a person, never derived.",
@@ -2037,11 +2037,11 @@
           "minItems": 1
         },
         "inputs": {
-          "description": "What each `cs-tN` it reads holds, as a material's inputs say it.",
+          "description": "What each `cs-tN` or `cs-cbN` it reads holds, as a material's inputs say it.",
           "type": "object",
           "propertyNames": {
             "type": "string",
-            "pattern": "^cs-t[0-9]+$"
+            "pattern": "^cs-(t|cb)[0-9]+$"
           }
         },
         "params": {
@@ -2059,7 +2059,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^(cs-[tu][0-9]+|[xyzw][0-9]+)$"
+            "pattern": "^(cs-(t|u|cb)[0-9]+|[xyzw][0-9]*)$"
           }
         }
       }

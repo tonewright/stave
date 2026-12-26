@@ -2,7 +2,7 @@
 name = "stave-wording"
 version.workspace = true
 edition.workspace = true
-description = "A name a description states for a reader: one text or a text a language, which of them a reader is shown, how it is read, spelled and renamed, and the same of a switch's choices"
+description = "Localized labels and choice names in mod descriptions"
 license.workspace = true
 publish.workspace = true
 

@@ -2,7 +2,7 @@
 name = "stave-condition"
 version.workspace = true
 edition.workspace = true
-description = "The language a description's conditions are written in: read, spelled in the mod's own words, renamed, and compared within the states its switches reach"
+description = "Parsing, formatting and equivalence checks for Overtone conditions"
 license.workspace = true
 publish.workspace = true
 
@@ -11,12 +11,6 @@ publish.workspace = true
 stave-table.workspace = true
 # What a condition is, and its algebra.
 tacet.workspace = true
-
-[dev-dependencies]
-# A real library's descriptions, for the test that reads one: where a condition stands, and its switches.
-stave-doc.workspace = true
-stave-intent.workspace = true
-stave-schema.workspace = true
 
 [lints]
 workspace = true
