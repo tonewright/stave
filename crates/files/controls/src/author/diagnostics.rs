@@ -7,7 +7,7 @@ use std::sync::Arc;
 use fx_hash::FxMap;
 use stave_doc::{FaultKind, Id, Span};
 use stave_intent::{Intent, Site};
-use stave_schema::correction;
+use stave_schema::{correction, Validation};
 
 use super::Author;
 use crate::{Controls, Given, Wrong};
@@ -57,9 +57,11 @@ impl Finding {
     }
 }
 
+type Expressions<'a> = FxMap<Cow<'a, str>, Expression>;
+
 pub(super) struct Checked<'t, 'a> {
-    schema: stave_schema::Validation<'t, 'a>,
-    conditions: FxMap<Cow<'a, str>, Expression>,
+    schema: Validation<'t, 'a>,
+    conditions: Expressions<'a>,
     findings: Vec<Finding>,
 }
 
@@ -117,12 +119,12 @@ impl<'t, 'a> Author<'t, 'a> {
             }
         });
         let previous = checked.filter(|_| before.tree.faults().is_empty() && intent.tree.faults().is_empty());
-        next.findings.get_or_init(|| next.check(previous.map(|checked| {
-            let same = Arc::ptr_eq(controls, &next.controls) ||
+        let conditions = previous.filter(|_| {
+            Arc::ptr_eq(controls, &next.controls) ||
                 (facts.tells_figures() == next.given.tells_figures() && controls.words.same_vocabulary(&next.controls.words)
-                    && definitions(before).eq(definitions(intent)));
-            (same, checked)
-        })));
+                    && definitions(before).eq(definitions(intent)))
+        });
+        next.findings.get_or_init(|| next.check(previous.map(|p| &p.schema), conditions.map(|p| &p.conditions)));
         next
     }
 
@@ -133,10 +135,10 @@ impl<'t, 'a> Author<'t, 'a> {
 
     /// Borrow the findings of this immutable view. Only the first call checks the file.
     pub fn findings(&self) -> &[Finding] {
-        &self.findings.get_or_init(|| self.check(None)).findings
+        &self.findings.get_or_init(|| self.check(None, None)).findings
     }
 
-    fn check(&self, previous: Option<(bool, &Checked<'_, '_>)>) -> Checked<'t, 'a> {
+    fn check(&self, previous: Option<&Validation<'_, '_>>, past: Option<&Expressions<'_>>) -> Checked<'t, 'a> {
         let it = self.intent;
         let tree = &it.tree;
         let mut out = Vec::new();
@@ -157,7 +159,6 @@ impl<'t, 'a> Author<'t, 'a> {
         for fault in &self.controls.faults {
             out.push(self.problem(fault.at, &fault.wrong, true));
         }
-        let past = previous.filter(|(same, _)| *same).map(|(_, checked)| &checked.conditions);
         let mut conditions = FxMap::default();
         for (site, at) in it.condition_sites() {
             let Some(text) = it.string(at) else {
@@ -196,8 +197,8 @@ impl<'t, 'a> Author<'t, 'a> {
         }
         let reported: std::collections::BTreeSet<_> = out.iter().map(|f| f.span.from).collect();
         let schema = match previous {
-            Some((_, checked)) => checked.schema.recheck(tree),
-            None => stave_schema::Validation::new(tree),
+            Some(schema) => schema.recheck(tree),
+            None => Validation::new(tree),
         };
         for fault in schema.violations() {
             use stave_schema::Expected;
