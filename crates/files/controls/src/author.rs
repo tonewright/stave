@@ -13,7 +13,7 @@ mod tests;
 
 use std::sync::Arc;
 
-use stave_doc::{Document, Id, Tree};
+use stave_doc::{Document, Id, Parsed, Tree};
 use stave_intent::Intent;
 
 use crate::{Controls, Given};
@@ -48,11 +48,7 @@ impl<'t, 'a> Author<'t, 'a> {
     }
 
     fn snapshot(intent: &'t Intent<'a>, given: &Given, export: Option<&'a str>, resolve: impl FnOnce(&Given) -> Arc<Controls>) -> Self {
-        let export = export.map(|text| {
-            let doc = Document::parse(text);
-            let tree = Tree::of(&doc);
-            (doc, tree)
-        });
+        let export = export.map(|text| Parsed::read(text).into_parts());
         let given = match &export {
             Some((_, tree)) if Self::editable(tree) => given.using_export(tree),
             _ => given.clone(),

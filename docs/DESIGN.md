@@ -26,7 +26,8 @@ result or a refusal. This avoids the offset errors that occur when each change s
 the text produced by the previous one.
 
 **Checking edits.** `Edits::try_apply_with` gives the file reader the document and tree it just
-checked. A separate parse would repeat the same work. The reader can refuse the entire batch
+checked. Both `Intent::from_parsed` and `File::from_parsed` accept that pair, so callers can
+reuse the parser's work. The reader can refuse the entire batch
 without returning changed text. This keeps version and meaning checks in the file layer.
 Rename verification checks each distinct pair of original and updated conditions once.
 

@@ -86,7 +86,15 @@ impl<'a> File<'a> {
         Self::from_parsed(kind, stave_doc::Parsed::read(source))
     }
 
-    fn from_parsed(kind: Kind, parsed: stave_doc::Parsed<'a>) -> Result<Self, Error> {
+    /// Reuse a parsed record. The same version, syntax and import checks apply as in [`Self::read`].
+    ///
+    /// ```
+    /// use stave_doc::Parsed;
+    /// use stave_records::{File, Kind};
+    /// let parsed = Parsed::read("export = 35\n");
+    /// assert_eq!(File::from_parsed(Kind::Export, parsed).unwrap().version(), 35);
+    /// ```
+    pub fn from_parsed(kind: Kind, parsed: stave_doc::Parsed<'a>) -> Result<Self, Error> {
         let (doc, tree) = parsed.into_parts();
         let (key, versions) = kind.versions();
         let version = versions.read(key, stated_version_in(&versions, &tree, key)).map_err(Error::Version)?;

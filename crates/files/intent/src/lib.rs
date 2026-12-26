@@ -125,7 +125,7 @@ impl<'a> Intent<'a> {
         Self::from_parsed(stave_doc::Parsed::read(src))
     }
 
-    /// Read a previously parsed description. Faults and unsupported keys remain available as in `read`.
+    /// Read a previously parsed description. Faults and unsupported keys remain available as in [`Self::read`].
     pub fn from_parsed(parsed: stave_doc::Parsed<'a>) -> Self {
         let (doc, tree) = parsed.into_parts();
         let mut out = Intent {

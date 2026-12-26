@@ -18,6 +18,9 @@ Use node IDs from a typed view with `file.tree()` to inspect values or show thei
 for example, returns `Error::WrongKind`. Use `stave_doc` directly to repair syntax errors.
 The host owns file paths, locks and writes.
 
+If you already have a `stave_doc::Parsed`, pass it to `Intent::from_parsed(parsed)` or
+`File::from_parsed(kind, parsed)`. Both run the same checks as their `read` methods without parsing the text again.
+
 ```rust
 use stave_records::{File, Kind};
 

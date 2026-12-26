@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
-use stave_doc::{Conflict, Document, Edits, Id, Shape, Tree};
+use stave_doc::{Conflict, Edits, Id, Parsed, Shape, Tree};
 
 use crate::{is_option_key, Intent};
 
@@ -94,8 +94,7 @@ fn single(tree: &Tree<'_>, at: Id, edits: &mut Edits<'_, '_>) {
 
 fn content(value: &str) -> Result<String, DraftError> {
     let source = format!("c={value}");
-    let doc = Document::parse(&source);
-    let t = Tree::of(&doc);
+    let (doc, t) = Parsed::read(&source).into_parts();
     let mut edits = Edits::new(&doc, &t);
     let at = t.get(t.root(), "c").ok_or(DraftError::Syntax)?;
     edits.remove(t.get(at, "name").ok_or(DraftError::Syntax)?);

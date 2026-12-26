@@ -10,7 +10,8 @@ fn the_version_is_checked_before_and_after_a_batch() {
         let source = format!("{key} = {}\n", versions.version() + 1);
         assert!(matches!(File::read(kind, &source), Err(Error::Version(_))));
         let source = format!("{}derive = 1\n", kind.header());
-        let file = File::read(kind, &source).unwrap();
+        let file = File::from_parsed(kind, stave_doc::Parsed::read(&source)).unwrap();
+        assert_eq!(file.version(), versions.version());
         assert_eq!(file.edit(|_| {}).unwrap(), source);
         assert!(file.edit(|e| { e.set(file.tree().root(), &[key], "100"); }).is_err());
     }
