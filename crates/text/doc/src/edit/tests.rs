@@ -406,6 +406,21 @@ fn several_items_pushed_onto_an_array_are_added_in_turn_and_after_what_stays() {
 }
 
 #[test]
+fn array_insertions_refuse_scalars_tables_and_arrays_of_tables() {
+    for src in ["a=1\n", "a='x'\n", "a={}\n", "[a]\n", "[[a]]\nx=1\n"] {
+        let doc = Document::parse(src);
+        let tree = Tree::of(&doc);
+        let a = at(&tree, &["a"]);
+        let mut edits = Edits::new(&doc, &tree);
+        edits.push(a, "3");
+        assert_eq!(edits.try_apply(), Err(Conflict::Blocked), "{src}");
+        let mut edits = Edits::new(&doc, &tree);
+        edits.add_before(tree.children(a).next().unwrap_or(a), "3");
+        assert_eq!(edits.try_apply(), Err(Conflict::Blocked), "{src}");
+    }
+}
+
+#[test]
 fn several_items_given_as_one_are_added_or_stand_in_place_of_one() {
     let src = "a = [\n  1,\n  2,\n]\nb = ['x', 'y']\n";
     let out = edited(src, |tree, e| {

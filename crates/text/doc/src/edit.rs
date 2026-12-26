@@ -216,14 +216,14 @@ impl<'t, 'a> Edits<'t, 'a> {
 
     /// `value`, one item or several, added to the array holding `item`, right after it.
     pub fn add_after(&mut self, item: Id, value: &str) {
-        self.read_items(value);
+        self.insert_items(self.tree.parent(item), value);
         let at = self.tree.span(item).to;
         self.splice(Span { from: at, to: at }, Rank::Line, format!(", {value}"));
     }
 
     /// `value`, one item or several, added to the array holding `item`, right before it.
     pub fn add_before(&mut self, item: Id, value: &str) {
-        self.read_items(value);
+        self.insert_items(self.tree.parent(item), value);
         let at = self.tree.span(item).from;
         self.splice(Span { from: at, to: at }, Rank::Line, format!("{value}, "));
     }
@@ -245,13 +245,12 @@ impl<'t, 'a> Edits<'t, 'a> {
         if !inside || !src[start..from].trim().is_empty() {
             return self.add_before(item, value);
         }
-        self.read_items(value);
+        self.insert_items(self.tree.parent(item), value);
         let note = self.noted(note);
         self.splice(Span::new(start, start), Rank::Line, format!("{}{value},{note}{}", &src[start..from], self.nl));
     }
 
-    /// `value` added as the last item of `array`: on a line of its own where its last item stands on one, or where it
-    /// is empty and spans lines.
+    /// Append to a bracketed array, matching its line breaks. Other targets refuse the batch with `Conflict::Blocked`.
     pub fn push(&mut self, array: Id, value: &str) {
         self.pushed(array, value, None);
     }
@@ -262,7 +261,7 @@ impl<'t, 'a> Edits<'t, 'a> {
     }
 
     fn pushed(&mut self, array: Id, value: &str, note: Option<&str>) {
-        self.read_items(value);
+        self.insert_items(Some(array), value);
         self.filled.insert(array);
         let note = self.noted(note);
         self.pushes.push((array, value.to_string(), note));
@@ -339,6 +338,12 @@ impl<'t, 'a> Edits<'t, 'a> {
 
     fn read(&mut self, value: &str) {
         self.refuse(!reads(value), Conflict::InvalidValue);
+    }
+
+    fn insert_items(&mut self, array: Option<Id>, value: &str) {
+        let valid = array.is_some_and(|id| self.tree.shape(id) == Shape::Array && self.tree.made(id) == Made::Inline);
+        self.refuse(!valid, Conflict::Blocked);
+        self.read_items(value);
     }
 
     fn read_items(&mut self, items: &str) {

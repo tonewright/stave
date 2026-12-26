@@ -79,6 +79,9 @@ assert_eq!(edits.try_apply().unwrap(), "[option.cap]\nkey = 'F7' # toggle\n");
 | `duplicate` | Copy a header block, or copy a dotted or inline table as an inline value without comments. Nested headers prevent duplication. |
 | `push` | Append array items, matching line breaks where possible. |
 
+Array insertions accept bracketed values such as `items = [1, 2]`. Other targets, including
+arrays of tables written as `[[items]]`, return `Conflict::Blocked` when you apply the batch.
+
 `try_apply` returns the edited text or a `Conflict`. The older `apply` method returns `None` on failure.
 A batch fails when operations overlap, a path is blocked by a scalar, a name collides, a new value
 is invalid or the output introduces a syntax fault in the edited spans. Removing both a table and
