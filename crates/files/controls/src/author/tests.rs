@@ -366,3 +366,58 @@ fn rechecks_share_controls_only_while_their_inputs_and_node_ids_match() {
     check(source, &given, &export.replace("Cap=3", "Cap=9"), false);
     check(source, &Given::default().figured(vec![], vec![]), export, false);
 }
+
+#[test]
+fn partial_rebuilds_refresh_dependent_switches_and_looks() {
+    let source = "format=98\n[option.hat]\nchoices=['Cap','Hood']\ndefault='Cap'\n\
+        [option.coat]\nwhen='hat is Hood'\n[when]\nready='hat is Hood'\n[look.Day]\nhat='Hood'\n\
+        [piece.body]\nwhen='ready or hat is Hood'\n";
+    let given = Given::default();
+    let before = Intent::read(source);
+    for text in [
+        source.replace("default='Cap'", "default='Hood'"),
+        source.replace("'Cap','Hood'", "'Hood','Cap'"),
+        source.replace("'Cap','Hood'", "'Cap','Brim'"),
+        source.replace("choices=['Cap','Hood']", "choices=[]"),
+        source.replace("when='hat is Hood'", "when='hat is Cap'"),
+        source.replace("ready='hat is Hood'", "ready='hat is Cap'"),
+        source.replace("[option.coat]", "[option.belt]\n[option.coat]"),
+        source.replace("[option.coat]", "[option.HAT]\nkey='F4'\n[option.coat]"),
+        source.replace("[option.hat]", "[option.cap]"),
+        source.replace("default='Cap'", "default='Brim'"),
+    ] {
+        let after = Intent::read(&text);
+        let fresh = Author::read(&after, &given, None);
+        let view = Author::read(&before, &given, None);
+        let _ = view.findings();
+        let kept = view.recheck(&after, &given, None);
+        let moved = view.into_recheck(&after, &given, None);
+        for edited in [kept, moved] {
+            let (a, b) = (edited.controls(), fresh.controls());
+            assert_eq!(a.switches, b.switches, "{text}");
+            assert_eq!(a.stuck, b.stuck, "{text}");
+            assert_eq!(a.looks, b.looks, "{text}");
+            assert_eq!(a.named, b.named, "{text}");
+            assert!(a.words.same_vocabulary(&b.words), "{text}");
+            assert_eq!(a.faults, b.faults, "{text}");
+            assert_eq!(edited.findings(), fresh.findings(), "{text}");
+            assert_eq!(edited.audit(), fresh.audit(), "{text}");
+        }
+    }
+}
+
+#[test]
+fn consuming_a_view_moves_unchanged_switches_and_respects_other_owners() {
+    let before = Intent::read("format=98\n[option.a]\nchoices=[0,1]\ndefault=0\n[option.b]\n");
+    let given = Given::default();
+    let view = Author::read(&before, &given, None);
+    let choices = view.controls().switches[1].choices.as_ptr();
+    let changed = Intent::read("format=98\n[option.a]\nchoices=[0,2]\ndefault=0\n[option.b]\n");
+    let moved = view.into_recheck(&changed, &given, None);
+    assert_eq!(choices, moved.controls().switches[1].choices.as_ptr());
+    let shared = moved.recheck(&changed, &given, None);
+    let updated = Intent::read("format=98\n[option.a]\nchoices=[0,2]\ndefault=2\n[option.b]\n");
+    let next = moved.into_recheck(&updated, &given, None);
+    assert_eq!(next.controls().switches[0].default, 2);
+    assert_eq!(shared.controls().switches[0].default, 0);
+}

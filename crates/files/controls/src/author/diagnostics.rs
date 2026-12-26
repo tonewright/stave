@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use fx_hash::FxMap;
 use stave_doc::{FaultKind, Id, Span};
@@ -9,7 +10,7 @@ use stave_intent::{Intent, Site};
 use stave_schema::correction;
 
 use super::Author;
-use crate::{Given, Wrong};
+use crate::{Controls, Given, Wrong};
 
 /// What a reader found at one place, without conflating a future word with a misspelling.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,22 +85,45 @@ impl<'t, 'a> Author<'t, 'a> {
     /// assert_eq!(revised.findings()[0].suggestion.as_deref(), Some("choices"));
     /// ```
     pub fn recheck<'n, 's>(&self, intent: &'n Intent<'s>, given: &Given, export: Option<&'s str>) -> Author<'n, 's> {
-        let next = Author::snapshot(intent, given, export, Some(self));
-        let previous = self.findings.get().filter(|_| self.intent.tree.faults().is_empty() && intent.tree.faults().is_empty());
-        next.findings.get_or_init(|| next.check(previous.map(|checked| (self, checked))));
-        next
+        Self::revised(self.intent, &self.given, &mut self.controls.clone(), self.findings.get(), intent, given, export)
     }
 
-    fn same_language(&self, other: &Author<'_, '_>) -> bool {
-        fn definitions<'i>(it: &'i Intent<'_>) -> impl Iterator<Item = (&'i str, &'i str)> {
-            it.named.iter().map(|&at| (it.key(at), it.text(at)))
-        }
-        if std::sync::Arc::ptr_eq(&self.controls, &other.controls) {
-            return true;
-        }
-        self.given.tells_figures() == other.given.tells_figures() &&
-            self.controls.words.same_vocabulary(&other.controls.words) &&
-            definitions(self.intent).eq(definitions(other.intent))
+    /// Check the next description, moving unchanged switches when this view owns them.
+    /// The same faults as [`Self::recheck`] are reported on the new view.
+    ///
+    /// ```
+    /// use stave_controls::{Author, Given};
+    /// use stave_intent::Intent;
+    /// let given = Given::default();
+    /// let first = Intent::read("format=98\n[option.hat]\ndefault='on'\n[option.coat]\n");
+    /// let view = Author::read(&first, &given, None);
+    /// let second = Intent::read("format=98\n[option.hat]\ndefault='off'\n[option.coat]\n");
+    /// let view = view.into_recheck(&second, &given, None);
+    /// assert_eq!(view.controls().switch_called("hat").unwrap().default, 0);
+    /// ```
+    pub fn into_recheck<'n, 's>(mut self, intent: &'n Intent<'s>, given: &Given, export: Option<&'s str>) -> Author<'n, 's> {
+        Self::revised(self.intent, &self.given, &mut self.controls, self.findings.get(), intent, given, export)
+    }
+
+    fn revised<'n, 's>(
+        before: &Intent<'_>, facts: &Given, controls: &mut Arc<Controls>, checked: Option<&Checked<'_, '_>>,
+        intent: &'n Intent<'s>, given: &Given, export: Option<&'s str>,
+    ) -> Author<'n, 's> {
+        let next = Author::snapshot(intent, given, export, |given| {
+            if facts == given {
+                super::updated_controls(before, intent, given, controls)
+            } else {
+                Arc::new(Controls::read(intent, given))
+            }
+        });
+        let previous = checked.filter(|_| before.tree.faults().is_empty() && intent.tree.faults().is_empty());
+        next.findings.get_or_init(|| next.check(previous.map(|checked| {
+            let same = Arc::ptr_eq(controls, &next.controls) ||
+                (facts.tells_figures() == next.given.tells_figures() && controls.words.same_vocabulary(&next.controls.words)
+                    && definitions(before).eq(definitions(intent)));
+            (same, checked)
+        })));
+        next
     }
 
     /// Findings in source order. Missing facts leave references unchecked. Suggestions never change the text.
@@ -112,7 +136,7 @@ impl<'t, 'a> Author<'t, 'a> {
         &self.findings.get_or_init(|| self.check(None)).findings
     }
 
-    fn check(&self, previous: Option<(&Author<'_, '_>, &Checked<'_, '_>)>) -> Checked<'t, 'a> {
+    fn check(&self, previous: Option<(bool, &Checked<'_, '_>)>) -> Checked<'t, 'a> {
         let it = self.intent;
         let tree = &it.tree;
         let mut out = Vec::new();
@@ -133,7 +157,7 @@ impl<'t, 'a> Author<'t, 'a> {
         for fault in &self.controls.faults {
             out.push(self.problem(fault.at, &fault.wrong, true));
         }
-        let past = previous.filter(|(author, _)| self.same_language(author)).map(|(_, checked)| &checked.conditions);
+        let past = previous.filter(|(same, _)| *same).map(|(_, checked)| &checked.conditions);
         let mut conditions = FxMap::default();
         for (site, at) in it.condition_sites() {
             let Some(text) = it.string(at) else {
@@ -238,4 +262,8 @@ impl<'t, 'a> Author<'t, 'a> {
         };
         Finding::new(span, if control { Issue::Control(wrong.clone()) } else { Issue::Condition(wrong.clone()) }, suggestion)
     }
+}
+
+fn definitions<'i>(it: &'i Intent<'_>) -> impl Iterator<Item = (&'i str, &'i str)> {
+    it.named.iter().map(|&at| (it.key(at), it.text(at)))
 }

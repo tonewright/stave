@@ -136,9 +136,14 @@ let updated = view.recheck(&next, &given, None);
 assert_eq!(updated.findings()[0].span.of(text), "choicse");
 ```
 
-Read the new text with `Intent::read`. After an edit such as changing a mesh scale, `recheck`
-can reuse the controls if their inputs and node IDs still match. Changes to options, sliders,
-looks, named conditions or game facts can trigger a rebuild.
+Read each revision with `Intent::read`. A mesh scale edit can reuse all controls. After an
+option edit, Stave reuses unchanged switches when their inputs and node IDs still match.
+It resolves dependent conditions and looks against the new choices.
+
+Use `view.into_recheck(&next, &given, None)` if you can give up the old view. This lets
+Stave move unchanged switches instead of copying them. A default change can update a
+single switch in place if no other view shares the controls. Both methods return a new
+view and report the same findings. Pass the current export in place of `None` if available.
 
 If the previous view has findings cached, Stave skips valid, unchanged schema subtrees and
 reuses expression checks when the vocabulary and named conditions still match. Syntax errors

@@ -67,7 +67,11 @@ ten and 2,000 entries. Setup happens outside the measured loops. No timing thres
   The scan and tree timings measure individual stages of the piece read.
 - Control construction and diagnostics start with a parsed description. The condition cases
   change one expression among repeated or distinct expressions. The mesh case changes one
-  scale and leaves all switches untouched. Each recheck must agree with a fresh check.
+  scale and leaves all switches untouched. The condition read measures building each
+  expression with a fresh copy of the vocabulary.
+- The option edits change one default or replace one choice. The first timing keeps the
+  previous view. The `replace view` timing alternates between the two revisions using
+  `into_recheck`. Compare that with assigning the result of `recheck` on older versions.
 - Rename and audit reuse the source reference index. A state edit includes checking the result.
 
 Use the same toolchain, machine, build profile and input library for both revisions. Keep other

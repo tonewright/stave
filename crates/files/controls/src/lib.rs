@@ -61,10 +61,18 @@ pub struct Controls {
 impl Controls {
     /// Resolve the description's controls using the supplied facts. Invalid settings are reported in [`Self::faults`].
     pub fn read(intent: &Intent<'_>, given: &Given) -> Controls {
+        Self::resolve(intent, given, |_| None)
+    }
+
+    fn resolve(intent: &Intent<'_>, given: &Given, mut reuse: impl FnMut(usize) -> Option<Switch>) -> Controls {
         let mut out = Controls { switches: Vec::with_capacity(intent.options.len()), ..Controls::default() };
         out.by_key.reserve(intent.options.len());
-        for option in &intent.options {
-            out.switch(intent, option, given);
+        for (i, option) in intent.options.iter().enumerate() {
+            if let Some(switch) = reuse(i) {
+                out.register(switch, false);
+            } else {
+                out.switch(intent, option, given);
+            }
         }
         for rider in out.switches.iter().chain(&out.stuck).flat_map(|switch| &switch.also) {
             out.words.steps(&rider.variable, rider.values.iter().copied());

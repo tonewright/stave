@@ -46,6 +46,14 @@ the export, agree. It compares the typed inputs and their source subtrees. Match
 alone would let a control point to the wrong node after an insertion, so IDs must also match.
 The new view can outlive the old one.
 
+When an option changes, the reader compares each option table and reuses matching switches.
+It rebuilds the vocabulary before resolving dependent conditions and looks. Faults in the
+previous controls or several tables contributing to one switch make that shortcut unsafe.
+`recheck` keeps the old view usable. `into_recheck` gives up the old view so an editor can
+move its switches without changing the public `Vec<Switch>` or sharing mutable state.
+A single edit that preserves the vocabulary, switch condition and other controls can
+replace one switch in place.
+
 **Incremental checks.** A new option can change the meaning of a condition elsewhere.
 Stave reuses expression results by decoded text only when the vocabulary and named
 definitions still agree. It never reuses a byte offset. Schema checks compare keys, order,

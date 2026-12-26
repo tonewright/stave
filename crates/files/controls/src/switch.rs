@@ -166,11 +166,6 @@ impl Controls {
             follows: Vec::new(),
             does: Vec::new(),
         };
-        self.words.alias(&out.key, &out.variable);
-        match out.is_numbered() {
-            true => self.words.steps(&out.variable, out.values()),
-            false => self.words.insert(&out.variable, out.choices.iter().map(|choice| (choice.spelled.clone(), choice.value)).collect()),
-        }
         if let Some(at) = option.default {
             let said = said(intent, at);
             match choice_value(&said, out.choices.iter().map(|choice| (choice.spelled.as_str(), choice.value))) {
@@ -199,12 +194,24 @@ impl Controls {
         if !option.content.is_empty() {
             self.shown(intent, &mut out, option);
         }
-        self.by_key.insert(out.key.to_ascii_lowercase(), (!stuck).then_some(self.switches.len()));
         if stuck {
             self.faults.truncate(told);
-            return self.stuck.push(out);
         }
-        self.switches.push(out);
+        self.register(out, stuck);
+    }
+
+    pub(crate) fn register(&mut self, out: Switch, stuck: bool) {
+        self.words.alias(&out.key, &out.variable);
+        match out.is_numbered() {
+            true => self.words.steps(&out.variable, out.values()),
+            false => self.words.insert(&out.variable, out.choices.iter().map(|choice| (choice.spelled.clone(), choice.value)).collect()),
+        }
+        self.by_key.insert(out.key.to_ascii_lowercase(), (!stuck).then_some(self.switches.len()));
+        if stuck {
+            self.stuck.push(out);
+        } else {
+            self.switches.push(out);
+        }
     }
 
     fn does(&mut self, intent: &Intent<'_>, at: Id) -> Vec<String> {

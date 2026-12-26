@@ -107,6 +107,28 @@ fn editor(n: usize, repeats: u32) {
     assert_eq!(recheck().findings(), Author::read(&revised, &given, None).findings());
     measure("recheck mesh with options", repeats, recheck);
 
+    for (label, source) in [
+        ("change one default", options.replacen("default=1", "default=2", 1)),
+        ("change one choice", options.replacen("[0,1,2]", "[0,1,3]", 1)),
+    ] {
+        let changed = Intent::read(&source);
+        let fresh = Author::read(&changed, &given, None);
+        let update = || view.recheck(&changed, &given, None);
+        assert_eq!(update().findings(), fresh.findings());
+        assert_eq!(update().controls().switches, fresh.controls().switches);
+        measure(label, repeats, update);
+        let mut view = Some(Author::read(&existing, &given, None));
+        let _ = view.as_ref().unwrap().findings();
+        let mut forward = true;
+        measure(&format!("replace view {label}"), repeats, || {
+            let target = if forward { &changed } else { &existing };
+            let next = view.take().unwrap().into_recheck(target, &given, None);
+            black_box(next.controls());
+            view = Some(next);
+            forward = !forward;
+        });
+    }
+
     let graph = Intent::read(&materials);
     let view = Author::read(&graph, &given, Some("export=35\n"));
     assert_eq!(view.audit().iter().filter(|f| f.issue == stave_controls::Issue::UnusedMaterial).count(), 1);
