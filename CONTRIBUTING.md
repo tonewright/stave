@@ -28,13 +28,15 @@ Choose the shortest check that exercises your change while you work.
 | Run the workspace unit and integration tests | `cargo test --locked --workspace --lib --tests` |
 | Check the examples for one crate | `cargo test --locked -p stave-intent --doc` |
 | Measure common editor operations | `cargo bench --locked -p stave-controls --bench editor` |
-| Check repository rules and run the README and guide examples | `cargo test --locked -p checks` |
+| Run the README and guide examples | `cargo test --locked -p checks` |
+| Check the repository's rules | `cargo test --locked --manifest-path tools/rules/Cargo.toml` |
 
 Before committing, run the full suite including documentation examples.
 
 ```sh
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo test --locked --workspace
+cargo test --locked --manifest-path tools/rules/Cargo.toml
 cargo doc --locked --workspace --no-deps
 ```
 
@@ -61,9 +63,9 @@ This keeps the same names valid in imported mods and hand-written descriptions.
 `stave-records` and `stave-doc` work without Lexicon. No Stave crate depends on Clef.
 
 [Tacet 0.2.0](https://github.com/tonewright/tacet) supplies condition logic and hashing.
-[Metronome](https://github.com/tonewright/metronome) checks repository rules.
+[Metronome](https://github.com/tonewright/metronome) checks repository rules, from `tools/rules`, which pins it.
 
-Pin revisions in the root [Cargo.toml](Cargo.toml). To test a local dependency change,
+Pin the others in the root [Cargo.toml](Cargo.toml). To test a local dependency change,
 use a temporary Cargo `[patch]`. Commit the change in its own project, remove the patch and
 update Stave's pins. Check [shared types](docs/BOUNDARIES.md#shared-types) when changing a
 dependency that appears in the public API.

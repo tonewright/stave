@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/*/*", "tools/*"]
+exclude = ["tools/rules"]
 
 [workspace.package]
 version = "0.3.1"
@@ -27,7 +28,6 @@ contained = { path = "crates/base/contained" }
 file-version = { path = "crates/base/file-version" }
 fx-hash = { git = "https://github.com/tonewright/tacet", rev = "9f21c6be231d7b249ba30eb8a24cf6a7f127d2e9" }
 key-chord = { git = "https://github.com/tonewright/lexicon", rev = "e68bb672b3be987ebc1716f772505715d948c92c", features = ["serde"] }
-metronome = { git = "https://github.com/tonewright/metronome", rev = "4c1a1518ff43f6b4b81552bd6724cf0be7280388" }
 stave-condition = { path = "crates/words/condition" }
 stave-controls = { path = "crates/files/controls" }
 stave-doc = { path = "crates/text/doc" }
