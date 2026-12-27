@@ -1,5 +1,6 @@
 # Builds, and what a person keeps here unshared
 /target/
+/tools/rules/target/
 /local/
 
 # A run's output stays on the machine that made it

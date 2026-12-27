@@ -2,23 +2,18 @@
 name = "checks"
 version.workspace = true
 edition.workspace = true
-description = "Repository checks and executable examples for the Stave guides"
+description = "Runs the examples of the README and the guides"
 license.workspace = true
 publish.workspace = true
 
 [dev-dependencies]
 key-chord.workspace = true
-metronome.workspace = true
 stave-condition.workspace = true
 stave-controls.workspace = true
 stave-doc.workspace = true
 stave-intent.workspace = true
 stave-records.workspace = true
 stave-schema.workspace = true
-
-[[test]]
-name = "rules"
-path = "rules.rs"
 
 [lints]
 workspace = true
