@@ -65,27 +65,19 @@ synthetic fixtures before adding a regression test.
 
 ## Measure a change
 
-Run `cargo bench --locked -p stave-controls --bench editor` for a synthetic comparison. The
-benchmark reports median nanoseconds per operation across 11 samples after a warm-up. It uses
-synthetic data. Setup happens outside the measured loops. No timing threshold affects tests.
+Run `cargo bench --locked -p stave-controls --bench editor`. The benchmark uses synthetic
+inputs, excludes setup and reports median nanoseconds per operation over 11 samples after
+warm-up. Timings do not affect test results.
 
-- The two read timings cover `Intent::read` from text, once with pieces and once with options.
-  The scan and tree timings measure individual stages of the piece read.
-- Control construction and diagnostics start with a parsed description. The condition cases
-  change one expression among repeated or distinct expressions. The mesh case changes one
-  scale and leaves all switches untouched. The condition read measures building each
-  expression with a fresh copy of the vocabulary.
-- The option edits change one default or replace one choice. The first timing keeps the
-  previous view. The `replace view` timing alternates between the two revisions using
-  `into_recheck`. Compare that with assigning the result of `recheck` on older versions.
-- Rename and audit reuse the source reference index. Compare the ten and 2,000 entry cases.
-- With zero, ten and 2,000 export runs, compare cold preparation and changing a mesh scale
-  with export text or a shared `PreparedExport`. The latter starts after preparation. The
-  separate recheck and audit case uses a local material and a warm export index.
-- Compare `choose` with the one-key state batch. The larger batches change 32 or all keys.
-  They include resolving names and checking the output, starting from the same parsed file.
-  Compare uppercase keys and alternating removals in a single inline table. A contiguous
-  deletion alone can hide a scan of the whole line for each cut.
+| Case | What to compare |
+| --- | --- |
+| Description | Compare `Intent::read` on pieces and options. The piece case also times scanning and tree building separately. |
+| Diagnostics | Start from a parsed description. Change one repeated or distinct expression, or one mesh scale with all switches unchanged. |
+| Options | Change one default or choice. Compare `recheck`, which keeps the old view, with `into_recheck`, which alternates between revisions. |
+| References | Compare paired renames, material audits and `editorial` on a warm index with 10 and 2,000 entries. |
+| Exports | At 0, 10 and 2,000 runs, compare scale edits from text and a `PreparedExport`. Measure preparation separately. Compare `draws` with `projected_runs` and rechecks with `audit` or `editorial`. |
+| Export options | Compare preparing the export with sharing its option identities through `given`. |
+| State | Compare `choose` with a one-key batch, then change 32 or all keys. Include legacy comments, uppercase keys and alternating inline removals. Contiguous deletions can hide a scan per cut. |
 
 Use the same toolchain, machine, build profile and input library for both revisions. On CPUs
 with different types of cores, run both executables on the same core. Keep other workloads

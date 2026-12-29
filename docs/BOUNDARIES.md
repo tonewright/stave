@@ -2,9 +2,6 @@
 
 **Status:** built, 2026-12-29. Where to implement a change and how Overtone, Audition and Transcription consume Stave.
 
-Stave turns text into structured data, diagnostics and edited text. A host such as Overtone supplies
-the file contents and game data. It decides when to write files and how to apply the result.
-
 ## Where a change belongs
 
 | Responsibility | Owner |
@@ -28,28 +25,27 @@ the file contents and game data. It decides when to write files and how to apply
 One legacy exception remains. `stave-table::Tier` describes three texture quality levels for one
 game. Overtone still imports it from the table codec. Move it when that game's facts have their own crate.
 
-Audition reads a description and its original export through Stave. It binds references, checks
-draws against supplied file lengths and reports which checks lack evidence. Stave's
-[`Author::audit`](CONTROLS.md) also checks some mesh and material references for editors.
-Use `Author::editorial` when Audition handles materials. It keeps unused condition and mesh
-findings. See the [diagnostic comparison](0.4.0.md) before combining reports. Stave has no
-dependency on Audition or XXMI.
+## Consumer checks
 
-Transcription writes native text and reads it back through Stave. It checks that meshes, ranges
-and controls match the conversion it intended. A file can read correctly and still describe the
-wrong conversion.
+**Audition** resolves inheritance, binds references and checks draw ranges against supplied
+file lengths. It decides reachability and severity and reports which checks lack evidence.
+When Audition checks materials, use [`Author::editorial`](CONTROLS.md#editing-a-description)
+to check for unused conditions and validate mesh references. Review the
+[diagnostic comparison](0.4.0.md#2-give-consumers-the-original-declarations) before
+combining reports. Stave has no dependency on Audition or XXMI.
+
+**Transcription** reads its generated text back through Stave and compares meshes, ranges
+and controls with its conversion plan. A valid file can still describe the wrong conversion.
 
 ## How Overtone uses Stave
 
-Overtone pins a Git revision of this workspace. Its manifest still uses older package aliases such
-as `overtone-doc` for `stave-doc`. A change to a shared parser belongs in Stave. Once that revision is
-available, update Overtone's pin and test its callers. [DESIGN](DESIGN.md#steps) tracks which readers
-the host has adopted.
+Overtone pins Stave by Git revision. Some packages have local aliases, such as
+`overtone-doc` for `stave-doc`. After changing a shared parser in Stave, update the pin
+and test Overtone's callers.
 
-- Overtone checks the description version against Stave's JSON schema. Coordinate changes to the
-  accepted file format and the host reader. Until step 7, Overtone assigns the version numbers.
-- If Stave refuses an edit, the host must surface the failure. A full rewrite from a partial read
-  could discard user data. See [handling faults](CONTROLS.md#handling-faults).
+- Overtone assigns file versions until [step 7](DESIGN.md#steps) and checks the description
+  version against Stave's JSON schema. Coordinate format changes with the host reader.
+- [Report refused edits](CONTROLS.md#handling-faults). Rewriting a partial read can discard user data.
 - The host acquires locks and commits related files together. Stave performs no file I/O.
 
 ## Shared types
@@ -59,7 +55,6 @@ Some of their types appear in Stave's public API. Two Git revisions of the same 
 distinct Rust types. Keep shared revisions aligned across callers. See
 [dependency updates](../CONTRIBUTING.md#lexicon-metronome-and-tacet).
 
-Tacet normalizes conditions by meaning. It lowercases variable names and can remove a variable
-when a condition is always true. Expanding clauses across variables can multiply the work.
-Use the [condition writer](CONDITIONS.md#canonical-output) for a canonical expression and the
-original source spans for edits that must preserve spelling.
+Tacet normalizes variable names and can remove a variable when a condition is always true.
+Use the [condition writer](CONDITIONS.md#canonical-output) for canonical output and source
+spans to preserve spelling.

@@ -4,22 +4,21 @@
 
 ## Choosing a reader
 
-| Text | Entry point | Versions read |
-| :--- | :--- | :--- |
-| `overtone.mod.toml` | `stave_intent::Intent::read` and `stave_schema::validate` | The reader also accepts fragments. Full validation requires `format = 98`. |
+| File | Reader | Supported header |
+| --- | --- | --- |
+| `overtone.mod.toml` | `Intent::read` | `format = 98` for full validation. Fragments can omit it. |
 | `.overtone/export.toml` | `File::read(Kind::Export, text)` | `export = 35` |
-| `.overtone/import.toml` | `File::read(Kind::Import, text)` | `version` 1 through 24, with a `derive` number |
-| `.overtone/state.toml` | `File::read(Kind::State, text)` | `version = 1`, also the default |
-| `overtone.profile.toml` | `File::read(Kind::Profile, text)` | `version = 2`, also the default |
+| `.overtone/import.toml` | `File::read(Kind::Import, text)` | `version` 1 through 24 and a `derive` number |
+| `.overtone/state.toml` | `File::read(Kind::State, text)` | `version = 1` or omitted |
+| `overtone.profile.toml` | `File::read(Kind::Profile, text)` | `version = 2` or omitted |
 
-[Stave 0.5.0](0.5.0.md) keeps the 0.4.0 file versions. Add `Shape` to exhaustive `StateEdit` matches.
-Your application opens files, coordinates writes and saves the text Stave returns.
-[Host integration](DESIGN.md#steps) tracks which readers Overtone uses.
+Your application reads the files, coordinates writes and saves the returned text.
+See the [0.5.0 upgrade notes](0.5.0.md) for API changes.
 
 ## Add the crates
 
-Add the crates you need to `Cargo.toml`. The description examples use `stave-intent` and
-`stave-schema`. The other four files use `stave-records`. Run each snippet inside `fn main()`.
+Use `stave-intent` and `stave-schema` for descriptions and `stave-records` for companion files.
+Add the crates you need to `Cargo.toml`. Run each Rust example inside `fn main()`.
 
 ```toml
 [dependencies]
@@ -28,18 +27,10 @@ stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
 stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
 ```
 
-Use the same Git URL and tag for each crate. For [controls](CONTROLS.md), add `stave-controls` and
-`stave-intent`. For [conditions](CONDITIONS.md), add `stave-condition`. For [TOML edits](DIALECT.md),
-add `stave-doc`.
-
-Since 0.3.1, Stave uses [Lexicon](../CONTRIBUTING.md#lexicon-metronome-and-tacet) for keyboard
-and texture names. Earlier tags require private crates from Clef. If your application uses
-`xxmi-key` directly with Stave, switch to `key-chord` at the [revision Stave uses](../Cargo.toml)
-so the [shared types](BOUNDARIES.md#shared-types) match.
+Use the same URL and tag for [other Stave crates](../README.md#choose-a-crate).
+Keep [shared dependency revisions](BOUNDARIES.md#shared-types) aligned.
 
 ## Edit a description
-
-This edit changes one mesh scale and preserves the author's comment.
 
 ```rust
 use stave_intent::{edit::{batch, Change}, Intent};
@@ -53,37 +44,31 @@ let updated = batch(&intent, &[Change::Mesh("coat", "scale", "1.25")]).unwrap();
 assert_eq!(updated, "format = 98\n[mesh.coat]\nscale = 1.25 # fit\n");
 ```
 
-`Intent::read` returns partial results even for damaged text. Check `tree.faults()` for syntax errors
-and `stave_schema::validate` for missing or invalid fields. For spelling suggestions and source
-locations, use [`Author::findings`](CONTROLS.md#editing-a-description). An editor can
-[recheck the next revision](CONTROLS.md#recheck-after-an-edit) after each change.
+`Intent::read` can return a partial description. Check `tree.faults()` for syntax errors and
+`stave_schema::validate` for missing or invalid fields. For source locations and spelling
+suggestions, use [`Author::findings`](CONTROLS.md#editing-a-description).
 
 ## Read a companion file
 
-`File::read` checks syntax, version and the import's `derive` number. It borrows the source text.
-Choose the matching view for the record. Calling `profile()` on a state file returns `Error::WrongKind`.
-Use `file.tree()` with a view's node IDs to locate values in the source.
-Use [`stave_doc`](DIALECT.md) directly to repair syntax errors.
+`File::read` borrows the text and checks syntax, version and the import's `derive` number.
+A mismatched view such as `profile()` on a state file returns `Error::WrongKind`.
+Look up node IDs in `file.tree()`. To repair syntax errors, use [`stave-doc`](DIALECT.md).
 
-If you already have a `stave_doc::Parsed`, pass it to `Intent::from_parsed(parsed)` or
-`File::from_parsed(kind, parsed)`. Both run the same checks as their `read` methods without parsing the text again.
+Reuse a `stave_doc::Parsed` with `Intent::from_parsed(parsed)` or `File::from_parsed(kind, parsed)`.
+Both apply the same checks as `read`.
 
-`File::edit` applies one [edit batch](DIALECT.md#edits) and checks the resulting syntax, header
-and version. Callers changing raw values choose their TOML types. Use `Kind::header` to start a new
-record. Editing an older import preserves its original version. Hosts handle migrations.
+`File::edit` checks the [batch](DIALECT.md#edits) and the resulting file. It preserves the
+file version, including older import versions. Use `Kind::header` to start a new file.
 
 ### Inspect an export
 
-A mesh component has runs that associate a range with a piece. This edit renames the piece
-on the first run. To rename a symbol across both files, use a [paired edit](CONTROLS.md#rename-a-symbol).
+This edit renames the piece on the first run. For a rename across the description and
+export, use a [paired edit](CONTROLS.md#rename-a-symbol).
 
 ```rust
 use stave_records::{File, Kind};
 
-let source = "export = 35
-[mesh.coat.component.0]
-runs = [{ piece = 'Collar', at = [0, 3] }] # first
-";
+let source = "export = 35\n[mesh.coat.component.0]\nruns = [{ piece = 'Collar', at = [0, 3] }]\n";
 let file = File::read(Kind::Export, source).unwrap();
 let export = file.export().unwrap();
 let run = &export.only().unwrap().components[0].runs[0];
@@ -91,16 +76,22 @@ let changed = file.edit(|edits| edits.replace(run.piece.unwrap(), "'Lapel'")).un
 assert_eq!(changed, source.replace("Collar", "Lapel"));
 ```
 
-`export()` also exposes buffers, remaps, palettes, shape keys, skeletons, passes, resources,
-materials, options and shaders. Check `unread` for unknown blocks or malformed structures.
-Pass the original tree to `streams` and `Component::draws`. A `Field` distinguishes absent,
-malformed and decoded values. `draw_range` reads one site. With an unchanged projection use
-`Run::range_field` or `Component::projected_runs` to reuse ranges. See [0.5.0 writers](0.5.0.md).
+Check `export.unread` for unknown or malformed blocks. A `Field` distinguishes absent,
+malformed and decoded values. Use the same tree for all lookups.
+
+| Task | API |
+| --- | --- |
+| Read buffer declarations and overrides | `streams` |
+| Read every run or layer from the source | `Component::draws` |
+| Read one `at` pair | `draw_range` |
+| Reuse decoded ranges from an unchanged export | `Run::range_field` or `Component::projected_runs` |
+| Write a complete inline stream | `write_stream` |
+| Append `piece` and `at` or `first` and `count` | `write_run_fields` or `write_range_fields`. Supply the braces and optional fields. |
+
+Both run iterators count malformed rows in their original positions.
 [Supply the export](CONTROLS.md#what-a-caller-gives) to resolve option variables and values.
 
 ### Inspect an import
-
-Read the evidence behind a texture assignment or inspect both sides of a merge conflict.
 
 ```rust
 use stave_records::{File, Kind};
@@ -121,79 +112,81 @@ passes, grouping and composition data.
 
 ### Change a saved choice
 
-`state()` looks up variables by lowercase ASCII spelling. `choose` keeps the spelling in the file.
-Pass a list position as the last argument, or `None` to clear a previous position.
+`state()` folds ASCII case in choice and position keys. [`choose`](../README.md#change-a-saved-choice-in-rust)
+keeps the original spelling. Pass a list position or `None` to clear it.
+
+Use `edit_state` to apply several operations together. A refusal returns no edited text.
+`StateError::operation` identifies the failing request when possible.
+
+| `StateEdit` | Effect |
+| --- | --- |
+| `Switch` or `Slider` | Write an integer or float. Keep list positions. |
+| `Position` | Set one position or remove it with `None`. |
+| `ClearPositions` | Remove the position table. Cannot be combined with `Position`. |
+| `Shape` | Set a shape value or remove it with `None`. Zero is a value. |
+
+### Legacy state
+
+`File::read_legacy_state` accepts standalone semicolon comments, opaque `[*]` blocks and
+mixed-case headers. It preserves byte offsets. The tree retains tolerated syntax faults
+and omits wildcard entries. The reader rejects ambiguous headers, dotted or inline state tables
+and [unclosed collections](DIALECT.md#lines).
 
 ```rust
-use stave_records::{File, Kind};
+use stave_records::{ChoiceKeys, File, StateEdit::Switch};
 
-let file = File::read(Kind::State, "[chosen]\nHood = 0\n").unwrap();
-assert_eq!(file.state().unwrap().chosen["hood"], 0.0);
-assert_eq!(file.choose("hood", 1.0, None).unwrap(), "[chosen]\nHood = 1\n");
+let source = "; saved\n[Chosen]\nHood=0 # keep\nhood=0\n";
+let file = File::read_legacy_state(source).unwrap();
+let edits = [Switch("hood", 1)];
+assert!(file.edit_state(&edits).is_err());
+let updated = file.edit_state_with(&edits, ChoiceKeys::All).unwrap();
+assert_eq!(updated, "; saved\n[Chosen]\nHood=1 # keep\nhood=1\n");
 ```
 
-`choose` refuses ambiguous spellings and nonnumeric values. For several changes, pass a slice of
-`StateEdit` to `edit_state`. `Switch` writes an integer and `Slider` writes a float. Both preserve
-positions. `Position` sets or removes one and `ClearPositions` removes the table. The strict batch
-refuses mixed-case headers. `StateError::operation` identifies a bad request where possible.
-See [0.5.0](0.5.0.md) for `read_legacy_state`, shape changes, alias handling and renames.
+`ChoiceKeys::All` updates every numeric case variant in `chosen`. It still rejects malformed
+values and duplicate requests. Positions and shape keys must remain unambiguous.
+
+`rename_state(from, to, policy)` renames a variable in `chosen` and `at` together.
+`Taken::Refuse` rejects an occupied destination. `Taken::Replace` removes a valid destination
+only in tables that also contain a unique source.
 
 ### Read a profile
 
-`drawn` lists the active mods. The first entry for a mod wins within a list.
-A saved look takes precedence over saved state.
+`drawn` lists active mods. The first entry for each ID wins. A saved look takes precedence
+over saved state. To change only the recorded location, use `relocate_member`.
 
 ```rust
-use stave_records::{File, Kind, Keeps};
+use stave_records::{File, Kind, Keeps, MemberList};
 
-let source = "version = 2
-[drawn]
-selected = [{ id = 'coat', look = 'Rain' }]
-";
+let source = "[drawn]\nselected=[{id='coat',was='old',look='Rain'}]\n";
 let file = File::read(Kind::Profile, source).unwrap();
-let profile = file.profile().unwrap();
-assert_eq!(profile.drawn[0].keeps, Keeps::Look("Rain".into()));
+assert_eq!(file.profile().unwrap().drawn[0].keeps, Keeps::Look("Rain".into()));
+let updated = file.relocate_member(MemberList::Drawn, "coat", "new").unwrap();
+assert_eq!(updated, source.replace("'old'", "\"new\""));
 ```
 
-`profile()` also gives access to presets, groups, hidden entries, mixes, faces, expressions and slots.
-[`relocate_member`](0.5.0.md) changes one recorded location in the original list.
+Use `MemberList::Preset(name)` for an exact preset name or `MemberList::Group(index)`
+for a zero-based group in source order. The edit refuses missing targets, duplicate IDs,
+malformed lists and non-string locations. The host manages the serial.
 
 ## Shorter drafts
 
-An editor may accept this draft before saving a description.
-
-```toml
-format = 98
-[option.Hair]
-choices = [
-  { name = "Short", show = "Short Hair" },
-  { name = "Long", show = "Long Hair" }
-]
-```
-
-`Intent::read(draft).expand()` writes ordinary format 98. The result has the meaning of this example.
-
-```toml
-format = 98
-[option.Hair]
-choices = ["Short", "Long"]
-Short.show = ["Short Hair"]
-Long.show = ["Long Hair"]
-```
-
-Choice order is explicit. Each record must give a distinct usable name. Mixing records and ordinary choices,
-or defining the same content twice, fails. Single strings also work in ordinary choice `show` and `still`
-fields and in a rule's `still`. When no expansion is needed, the result borrows the original text.
-Keep the draft in the editor. Validate the expanded text and run the
-[authoring checks](CONTROLS.md#editing-a-description) before saving. A host reading format 98 directly expects the expanded spelling.
+`Intent::expand` converts inline choices to format 98. Use distinct names and one choice
+syntax per list. Duplicate content fails expansion.
 
 ```rust
 use stave_intent::Intent;
 
-let draft = "format = 98\n[option.hat]\non.show = 'Cap' # keep\n";
+let draft = "format = 98\n[option.Hair]\nchoices = [{ name = 'Short', show = 'Cap' }]\n";
 let expanded = Intent::read(draft).expand().unwrap();
-assert_eq!(expanded, "format = 98\n[option.hat]\non.show = ['Cap'] # keep\n");
 let published = Intent::read(&expanded);
 assert!(published.tree.faults().is_empty());
 assert!(stave_schema::validate(&published.tree).is_empty());
+let t = &published.tree;
+let show = t.path(t.root(), &["option", "Hair", "Short", "show"]).unwrap();
+assert_eq!(t.texts(show), ["Cap"]);
 ```
+
+A single string also works in a choice's `show` or `still` and a rule's `still`.
+If no expansion is needed, the result borrows the input. [Check the expanded text](CONTROLS.md#editing-a-description)
+before saving it.
