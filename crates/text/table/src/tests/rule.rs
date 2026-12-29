@@ -12,6 +12,7 @@ use crate::{edited, opening, read, refers, Cache, Declared, Fault, Float, Judged
 struct Ns(Vec<u32>);
 
 impl Table for Ns {
+    const DIGESTED: bool = true;
     const DECLARED: Declared = Declared { file: "t.toml", versions: Versions::new(2, 2), game: true };
 
     fn read(text: &Text<'_>) -> Ns {
@@ -195,10 +196,30 @@ fn a_tables_digest_moves_with_what_it_states_and_never_with_how() {
 }
 
 #[test]
+fn cached_judgements_follow_the_requested_source_in_either_order() {
+    let game = Some("g");
+    for text in ["version=2\ngame='g'\nextra=1\n[row.a]\nn=7\n", "version=3\ngame='g'\n"] {
+        let cache = Cache::<Ns>::new();
+        let get = |source| cache.get(game, text, Revision::of(text), source);
+        for source in [Source::Written, Source::Staged, Source::Written, Source::Staged, Source::Seed] {
+            let fresh = crate::Held::<Ns>::read(game, text, source);
+            let actual = if source == Source::Seed { cache.seed(game, text) } else { get(source) };
+            assert_eq!(actual.judged(), fresh.judged());
+            assert_eq!(actual.table(), fresh.table());
+            assert_eq!(actual.digest(), fresh.digest());
+            assert!(actual.digest().is_some());
+        }
+    }
+}
+
+#[test]
 fn a_cache_parses_once_a_revision_and_lets_a_new_revision_replace_the_old() {
     let cache: Cache<Ns> = Cache::new();
     let text = |n: u32| format!("version = 2\ngame = \"g\"\n[row.a]\nn = {n}\n");
     let get = |game: &str, n: u32, revision: u64| cache.get(Some(game), &text(n), Revision::Number(revision), Source::Seed);
+    let any = cache.get(None, &text(1), Revision::Number(1), Source::Seed);
+    assert_eq!(any.table(), &Ns(vec![1]));
+    assert_eq!(get("", 1, 1).table(), &Ns(vec![]));
     let first = get("g", 1, 1);
     assert!(Arc::ptr_eq(&first, &get("g", 9, 1)));
     assert_eq!(get("h", 2, 1).table(), &Ns(vec![]));

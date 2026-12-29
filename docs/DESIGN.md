@@ -1,6 +1,6 @@
 # Stave design decisions
 
-**Status:** design, 2026-12-26. Stave reads and edits all five mod files. Overtone has adopted steps 1–3.
+**Status:** partly built, 2026-12-29. Stave reads and edits all five mod files. Overtone has adopted steps 1–3.
 
 ## Scope
 
@@ -10,6 +10,20 @@ without installing a game.
 
 [File formats](FILES.md) lists the supported versions and APIs.
 [Project boundaries](BOUNDARIES.md) identifies which project owns each operation.
+
+## Reader dependencies and table reuse
+
+The two file readers stand apart. Controls depend on both. Reversing either edge would bring
+the editor into a reader. The rules check build and normal dependencies, including the full
+dependency tree of the companion reader.
+
+Hosts can use `Held::read` for one judged table and its optional digest, and decide when to
+evict it. The existing `Cache` keeps one current slot per optional game. A hit requires both
+revision and source. Identical bytes can yield different decisions for written and staged
+tables. Keying only by digest would reuse the wrong decision. Supplying no game skips a
+comparison that even an empty game name requests. Recheck a seed's identity when installing
+its slot, since another reader can fill it after the first lookup. Release the mutex before
+dropping the retired value. A caller's destructor can itself ask for a table.
 
 ## Shared names
 
