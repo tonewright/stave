@@ -60,12 +60,12 @@ See [supported versions](docs/FILES.md#choosing-a-reader) and
 
 ## Change a saved choice in Rust
 
-Add `stave-records` to your `Cargo.toml`. [Stave 0.4.0](docs/0.4.0.md) also supports
-[editing several saved choices together](docs/FILES.md#change-a-saved-choice).
+Add `stave-records` to your `Cargo.toml`. [Stave 0.5.0](docs/0.5.0.md) supports
+[batched edits and legacy state files](docs/FILES.md#change-a-saved-choice).
 
 ```toml
 [dependencies]
-stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.4.0" }
+stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
 ```
 
 Suppose the player has already selected the raincoat. In this example, `Jacket` maps to `0`

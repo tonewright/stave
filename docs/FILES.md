@@ -12,7 +12,7 @@
 | `.overtone/state.toml` | `File::read(Kind::State, text)` | `version = 1`, also the default |
 | `overtone.profile.toml` | `File::read(Kind::Profile, text)` | `version = 2`, also the default |
 
-[Stave 0.4.0](0.4.0.md) reads the same file versions as 0.3.1. No migration is needed.
+[Stave 0.5.0](0.5.0.md) keeps the 0.4.0 file versions. Add `Shape` to exhaustive `StateEdit` matches.
 Your application opens files, coordinates writes and saves the text Stave returns.
 [Host integration](DESIGN.md#steps) tracks which readers Overtone uses.
 
@@ -23,9 +23,9 @@ Add the crates you need to `Cargo.toml`. The description examples use `stave-int
 
 ```toml
 [dependencies]
-stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.4.0" }
-stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.4.0" }
-stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.4.0" }
+stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
+stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
+stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
 ```
 
 Use the same Git URL and tag for each crate. For [controls](CONTROLS.md), add `stave-controls` and
