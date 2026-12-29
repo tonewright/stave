@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use super::{dotted, inline, up, Edits, Rank};
+use super::{dotted, inline, up, Edits, Rank, Set};
 use crate::spell::toml_key;
 use crate::{Id, Kind, Made, Span};
 
@@ -11,8 +11,15 @@ impl Edits<'_, '_> {
     }
 
     pub(super) fn place(&mut self) {
-        for (table, keys, value) in std::mem::take(&mut self.sets) {
-            self.place_set(table, &keys, &value);
+        let mut previous = None;
+        for set in std::mem::take(&mut self.sets) {
+            match set {
+                Set::Value(table, keys, value) => self.place_set(table, &keys, &value, &mut previous),
+                Set::Lines(id, lines) => {
+                    let at = self.doc.node_at(self.tree.node(id)).map_or(0, |n| n.span.from);
+                    self.open_lines(Some(at), self.key(id), lines, false);
+                }
+            }
         }
         for (table, key) in std::mem::take(&mut self.copies) {
             self.place_copy(table, &key);
@@ -35,7 +42,7 @@ impl Edits<'_, '_> {
         keys
     }
 
-    fn place_set(&mut self, table: Id, keys: &[String], value: &str) {
+    fn place_set(&mut self, table: Id, keys: &[String], value: &str, previous: &mut Option<(Id, bool, Option<usize>)>) {
         let tree = self.tree;
         let owner = self.owner(table);
         let mut path: Vec<String> = up(tree, table).take_while(|&at| at != owner).map(|at| self.key(at)).collect();
@@ -55,10 +62,12 @@ impl Edits<'_, '_> {
                     Made::Root => last(&mut self.doc.preamble()),
                     _ => Some(last(&mut self.doc.under(tree.node(owner))).unwrap_or(tree.node(owner))),
                 };
-                let after = match owner == table {
-                    true => block(),
-                    false => self.last_line(table).or_else(block),
+                let after = match *previous {
+                    Some((id, simple, line)) if id == table && simple == plain => line,
+                    _ if owner == table => block(),
+                    _ => self.last_line(table).or_else(block),
                 };
+                *previous = Some((table, plain, after));
                 match after {
                     Some(after) => {
                         let line = self.line(after, &key, value);

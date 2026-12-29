@@ -134,6 +134,13 @@ game layouts and the INI evaluator. Stave keeps its APIs independent of these co
 The host can run in a game process, a desktop application or another environment with its own
 file access rules.
 
+**State changes.** `edit_state` separates the numeric choice from its list position. The host
+knows when a change invalidates one position or the whole table. A list of repeated `choose`
+calls would both choose a policy implicitly and reparse every intermediate file. The batch
+indexes the requested names, walks each affected table and checks the final output once.
+A permanent index would cost every reader. Under a header, `Edits::insert_entries` groups
+new rows with plain spacing. Single `choose` calls keep their existing alignment.
+
 ## Steps
 
 A step is complete once Overtone uses the implementation and the compatibility check passes.

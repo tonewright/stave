@@ -7,7 +7,9 @@ use crate::{Id, Span, Tree};
 pub(super) fn changed((src, nl): (&str, &str), tree: &Tree<'_>, container: Id, (cut, added): (&[u32], &[&str]), out: &mut Vec<(Span, String)>) {
     let span = tree.span(container);
     let items = items(src, span);
-    let gone: Vec<bool> = items.iter().map(|s| cut.iter().any(|a| s.from <= *a && *a < s.to)).collect();
+    let gone: Vec<bool> = items.iter().map(|s| {
+        cut.get(cut.partition_point(|&at| at < s.from)).is_some_and(|&at| at < s.to)
+    }).collect();
     let Some(last) = gone.iter().rposition(|gone| !gone) else {
         if commented(src, span) {
             return emptied((src, nl), span, &items, added, out);
@@ -29,17 +31,21 @@ pub(super) fn changed((src, nl): (&str, &str), tree: &Tree<'_>, container: Id, (
         while i < items.len() && gone[i] {
             i += 1;
         }
-        let lines: Option<Vec<Span>> = (first..i).map(|n| own_line(src, span, items[n])).collect();
-        match (lines, i < items.len()) {
-            (Some(lines), _) => out.extend(lines.into_iter().map(|l| (l, String::new()))),
-            (None, true) => out.push((Span { from: items[first].from, to: items[i].from }, String::new())),
-            (None, false) => {
-                let (stays, end) = (items[first - 1].to, items[i - 1].to);
-                let cut = match commented(src, Span { from: stays, to: items[first].from }) {
-                    true => Span { from: items[first].from, to: past_comma(src, span, end) },
-                    false => Span { from: stays, to: end },
-                };
-                out.push((cut, String::new()));
+        let next = items.get(i);
+        let from = items[first].from;
+        let end = items[i - 1].to;
+        let to = next.map_or(end, |s| s.from);
+        let keep_lines = own_line(src, span, items[first]).is_some() || commented(src, Span { from, to });
+        if keep_lines {
+            remove_items(src, span, &items[first..i], out);
+        } else if next.is_some() {
+            out.push((Span { from, to }, String::new()));
+        } else {
+            let previous = items[first - 1];
+            if commented(src, Span { from: previous.to, to: from }) || !added.is_empty() && own_line(src, span, previous).is_some() {
+                remove_items(src, span, &items[first..i], out);
+            } else {
+                out.push((Span { from: previous.to, to: end }, String::new()));
             }
         }
     }
@@ -63,20 +69,41 @@ pub(super) fn before_close(src: &str, span: Span) -> (usize, bool) {
     }
 }
 
-fn emptied((src, nl): (&str, &str), span: Span, items: &[Span], added: &[&str], out: &mut Vec<(Span, String)>) {
+fn remove_items(src: &str, span: Span, items: &[Span], out: &mut Vec<(Span, String)>) {
     for item in items {
-        out.push((own_line(src, span, *item).unwrap_or(Span { from: item.from, to: past_comma(src, span, item.to) }), String::new()));
+        let line = own_line(src, span, *item);
+        let mut cut = line.unwrap_or(*item);
+        if let Some(comma) = separator(src, span, item.to).filter(|&at| at >= cut.to) {
+            let gap = Span { from: cut.to, to: comma };
+            if line.is_none() && gap.of(src).trim().is_empty() {
+                let rest = &src[comma as usize + 1..span.to as usize];
+                cut.to = span.to - rest.trim_start_matches(' ').len() as u32;
+            } else {
+                out.push((Span { from: comma, to: comma + 1 }, String::new()));
+            }
+        }
+        out.push((cut, String::new()));
     }
+}
+
+fn separator(src: &str, span: Span, at: u32) -> Option<u32> {
+    let mut rest = &src[at as usize..span.to as usize];
+    loop {
+        rest = rest.trim_start();
+        if !rest.starts_with('#') {
+            return rest.starts_with(',').then_some(span.to - rest.len() as u32);
+        }
+        rest = rest.split_once('\n')?.1;
+    }
+}
+
+fn emptied((src, nl): (&str, &str), span: Span, items: &[Span], added: &[&str], out: &mut Vec<(Span, String)>) {
+    remove_items(src, span, items, out);
     if !added.is_empty() {
         let (at, lead) = before_close(src, span);
         let lines: String = added.iter().map(|entry| format!("  {entry},{nl}")).collect();
         out.push((Span::new(at, at), format!("{}{lines}", if lead { nl } else { "" })));
     }
-}
-
-fn past_comma(src: &str, span: Span, at: u32) -> u32 {
-    let rest = &src[at as usize..span.to as usize];
-    span.to - rest.trim_start().strip_prefix(',').map_or(rest, |rest| rest.trim_start_matches(' ')).len() as u32
 }
 
 fn after((src, nl): (&str, &str), container: Span, item: Span, added: &[&str], out: &mut Vec<(Span, String)>) {
@@ -98,11 +125,13 @@ fn after((src, nl): (&str, &str), container: Span, item: Span, added: &[&str], o
 }
 
 fn own_line(src: &str, container: Span, item: Span) -> Option<Span> {
-    let start = src[..item.from as usize].rfind('\n').map(|p| p + 1)?;
-    let end = item.to as usize + src[item.to as usize..].find('\n')?;
-    if start <= container.from as usize || end >= container.to as usize || !src[start..item.from as usize].trim().is_empty() {
+    let before = &src[container.from as usize..item.from as usize];
+    let prefix = before.trim_end_matches(|c: char| c != '\n' && c.is_whitespace());
+    if !prefix.ends_with('\n') {
         return None;
     }
+    let start = container.from as usize + prefix.len();
+    let end = item.to as usize + src[item.to as usize..container.to as usize].find('\n')?;
     let rest = src[item.to as usize..end].trim();
     let rest = rest.strip_prefix(',').unwrap_or(rest).trim();
     (rest.is_empty() || rest.starts_with('#')).then(|| Span::new(start, end + 1))

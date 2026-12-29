@@ -25,7 +25,7 @@ use stave_doc::{stated_version_in, Conflict, Document, Edits, Fault, Id, Shape, 
 pub use export::{options, Component, Export, Identity, Mesh, Run};
 pub use import::{Import, Merge, Pick};
 pub use profile::{Keeps, Member, Preset, Profile, Group, Mix};
-pub use state::State;
+pub use state::{State, StateEdit, StateError};
 
 /// The four records beside a description.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

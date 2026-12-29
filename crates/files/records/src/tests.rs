@@ -32,6 +32,12 @@ fn chosen_values_keep_precision_and_clear_the_previous_position() {
     assert_eq!(st.chosen["hat"], 0.125);
     assert_eq!(st.shape, [("X".into(), 0.25)]);
     assert!(st.at.is_empty());
+    for text in ["chosen=[1]\n", "at=[1]\n[chosen]\n''=0\n"] {
+        let file = File::read(Kind::State, text).unwrap();
+        assert_eq!(file.choose("", 3.0, Some(2)), Err(Error::Conflict(stave_doc::Conflict::Blocked)));
+    }
+    let file = File::read(Kind::State, "[chosen]\n''=0\n").unwrap();
+    assert_eq!(file.choose("", 3.0, None).unwrap(), "[chosen]\n''=3\n");
     for text in ["[chosen.Hat]\nextra=1", "[at.Hat]\nextra=1", "[chosen]\nhat=[1]"] {
         assert!(File::read(Kind::State, text).unwrap().choose("hat", 1.0, None).is_err());
     }
@@ -101,4 +107,106 @@ fn malformed_export_blocks_are_reported_at_their_keys_and_remain_editable() {
         edits.set(export.unread[1], &["first"], "0");
     }).unwrap();
     assert!(File::read(Kind::Export, &out).unwrap().export().unwrap().unread.is_empty());
+}
+
+#[test]
+fn a_state_batch_preserves_order_spelling_and_unrelated_positions() {
+    use crate::StateEdit::*;
+    let text = "[chosen]\r\nHat=0 # keep\r\nsize=0.25\r\n[at]\r\nhat=1\r\nSize=2\r\nother=3\r\n[shape]\r\nx=1\r\n";
+    let f = File::read(Kind::State, text).unwrap();
+    let values = [Switch("hat", 2), Slider("SIZE", 1.0)];
+    let kept = text.replace("Hat=0", "Hat=2").replace("size=0.25", "size=1.0");
+    assert_eq!(f.edit_state(&values).unwrap(), kept);
+    let out = f.edit_state(&[values[0], values[1], Position("Hat", Some(0)), Position("size", None)]).unwrap();
+    assert_eq!(out, kept.replace("hat=1", "hat=0").replace("Size=2\r\n", ""));
+    let out = f.edit_state(&[values[0], values[1], ClearPositions]).unwrap();
+    assert_eq!(out, kept.replace("[at]\r\nhat=1\r\nSize=2\r\nother=3\r\n", ""));
+    assert_eq!(f.edit_state(&[]).unwrap(), text);
+}
+
+#[test]
+fn new_and_existing_state_keys_share_one_edit_in_each_spelling() {
+    use crate::StateEdit::*;
+    for text in ["chosen={X=1}\nat={x=2,y=3}\n", "chosen.X=1\nat.x=2\nat.y=3\n", "[chosen]\nX=1\n[at]\nx=2\ny=3\n", ""] {
+        let file = File::read(Kind::State, text).unwrap();
+        let out = file.edit_state(&[Switch("x", 5), Slider("y", 1.25), Switch("a.b", -1),
+            Position("x", None), Position("z", Some(4)), Position("y", None)]).unwrap();
+        let back = File::read(Kind::State, &out).unwrap().state().unwrap();
+        assert_eq!(back.chosen, [("x".into(), 5.0), ("y".into(), 1.25), ("a.b".into(), -1.0)].into());
+        assert_eq!(back.at, [("z".into(), 4)].into());
+    }
+}
+
+#[test]
+fn invalid_state_requests_refuse_the_whole_batch_at_the_offending_operation() {
+    use crate::StateEdit::*;
+    let file = File::read(Kind::State, "[chosen]\nCap=0\ncap=1\n[at]\nfuture='keep'\n").unwrap();
+    for change in [Switch("cap", 2), Slider("b", f64::NAN), Slider("A", 0.5), ClearPositions, Position("future", None)] {
+        let failure = file.edit_state(&[Switch("a", 1), change]).unwrap_err();
+        assert_eq!(failure.operation, Some(1));
+    }
+    for changes in [[Position("p", None), ClearPositions], [ClearPositions, Position("p", Some(0))],
+                    [Position("p", None), Position("P", Some(3))]] {
+        assert_eq!(file.edit_state(&changes).unwrap_err().operation, Some(1));
+    }
+    for text in ["[at]\na=1\nA=2\n", "[AT]\nx=1\n", "[at]\nx=1\n[At]\ny=1\n", "at=1\n"] {
+        let file = File::read(Kind::State, text).unwrap();
+        assert_eq!(file.edit_state(&[Switch("x", 1), ClearPositions]).unwrap_err().operation, Some(1));
+    }
+    let file = File::read(Kind::State, "[Chosen]\na=1\n").unwrap();
+    assert_eq!(file.edit_state(&[Switch("a", 0)]).unwrap_err().operation, Some(0));
+    let file = File::read(Kind::State, "[chosen]\nF='bad'\nf=1\n").unwrap();
+    let id = file.tree().path(file.tree().root(), &["chosen", "f"]).unwrap();
+    assert_eq!(file.choose("F", 1.0, None), Err(Error::Field(id)));
+    let profile = File::read(Kind::Profile, "").unwrap();
+    assert_eq!(profile.edit_state(&[]).unwrap_err().reason, Error::WrongKind);
+}
+
+#[test]
+fn inserted_positions_use_plain_rows_while_choose_keeps_the_neighbour_alignment() {
+    use crate::StateEdit::*;
+    let text = "[chosen]\nx=1\n[at]\nlong_name = 0\n";
+    let file = File::read(Kind::State, text).unwrap();
+    let changed = file.edit_state(&[Position("a.b", Some(4)), Position("x", Some(3))]).unwrap();
+    assert_eq!(changed, format!("{text}'a.b' = 4\nx = 3\n"));
+    assert_eq!(file.choose("x", 1.0, Some(3)).unwrap(), format!("{text}x         = 3\n"));
+    let file = File::read(Kind::State, "").unwrap();
+    assert_eq!(file.edit_state(&[Position("a.b", Some(4))]).unwrap(), "[at]\n'a.b' = 4\n");
+}
+
+#[test]
+fn clearing_positions_keeps_standalone_comments() {
+    use crate::StateEdit::ClearPositions;
+    let src = "[at]\r\n# one\r\nx=1\r\n\r\n# keep for shape\r\n[shape]\r\nother=2\r\n";
+    let out = File::read(Kind::State, src).unwrap().edit_state(&[ClearPositions]).unwrap();
+    assert_eq!(out, "# one\r\n\r\n# keep for shape\r\n[shape]\r\nother=2\r\n");
+}
+
+#[test]
+fn removing_inline_positions_keeps_comments_beside_surviving_keys() {
+    use crate::StateEdit::Position;
+    for text in ["at={x=1,\n# keep\n z=3}\n", "at={\n x=1, y=2,\n# keep\n z=3\n}\n",
+                 "at={z=3, x=1,\n# keep\n y=2}\n"] {
+        let file = File::read(Kind::State, text).unwrap();
+        let out = file.edit_state(&[Position("x", None), Position("y", None)]).unwrap();
+        assert!(out.contains("# keep\n"), "{out}");
+        assert_eq!(File::read(Kind::State, &out).unwrap().state().unwrap().at, [("z".into(), 3)].into());
+    }
+}
+
+#[test]
+fn a_comma_on_a_later_line_belongs_to_the_removed_item() {
+    use crate::StateEdit::Position;
+    for gap in ["\n , ", "\n# note\n , ", " # attached\n, ", ",\n "] {
+        let src = format!("at={{x=1,\n y=2{gap}z=3}}\n");
+        let file = File::read(Kind::State, &src).unwrap();
+        for remove in ["y", "z"] {
+            let out = file.edit_state(&[Position(remove, None), Position("w", Some(6))]).unwrap();
+            assert_eq!(out.contains("# note"), gap.contains("# note"));
+            let at = File::read(Kind::State, &out).unwrap().state().unwrap().at;
+            assert_eq!(at.len(), 3);
+            assert!(!at.contains_key(remove));
+            assert_eq!(at["w"], 6);
+        }
+    }
 }

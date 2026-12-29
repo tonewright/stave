@@ -1,6 +1,6 @@
 # Reading and editing mod files
 
-**Status:** built, 2026-12-26. Supported file versions, Rust examples for all five files and shorthand for format 98 descriptions.
+**Status:** built, 2026-12-29. Supported file versions, Rust examples for all five files and shorthand for format 98 descriptions.
 
 ## Choosing a reader
 
@@ -129,7 +129,11 @@ assert_eq!(file.state().unwrap().chosen["hood"], 0.0);
 assert_eq!(file.choose("hood", 1.0, None).unwrap(), "[chosen]\nHood = 1\n");
 ```
 
-`choose` refuses ambiguous spellings and nonnumeric values.
+`choose` refuses ambiguous spellings and nonnumeric values. For several changes, pass a slice of
+`StateEdit` to `edit_state`. `Switch` writes an integer and `Slider` writes a float. Both preserve
+positions. Use `Position` to set or remove one and `ClearPositions` to remove the table. The
+batch refuses mixed-case table headers and protects malformed rows. `StateError::operation`
+identifies the offending request when possible. A failure returns no edited text.
 
 ### Read a profile
 
