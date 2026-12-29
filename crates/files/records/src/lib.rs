@@ -26,7 +26,7 @@ use stave_doc::{stated_version_in, Conflict, Edits, Fault, Id, Parsed, Shape, Tr
 pub use export::{options, Component, Export, Identity, Mesh, Run};
 pub use draw::{streams, write_stream, Draw, DrawKind, Field, Stream};
 pub use import::{Import, Merge, Pick};
-pub use profile::{Keeps, Member, Preset, Profile, Group, Mix};
+pub use profile::{Keeps, Member, MemberList, Preset, Profile, Group, Mix};
 pub use state::{ChoiceKeys, State, StateEdit, StateError, Taken};
 
 /// The four records beside a description.

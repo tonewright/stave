@@ -156,6 +156,7 @@ assert_eq!(profile.drawn[0].keeps, Keeps::Look("Rain".into()));
 ```
 
 `profile()` also gives access to presets, groups, hidden entries, mixes, faces, expressions and slots.
+[`relocate_member`](0.5.0.md) changes one recorded location in the original list.
 
 ## Shorter drafts
 

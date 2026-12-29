@@ -163,6 +163,8 @@ new rows with plain spacing. Single `choose` calls keep their existing alignment
 the same policy for output. Prefixing old lines with comment markers shifts every later span.
 Permitting them in the general reader would change all files. The scanner reports an open
 collection even where the tree skipped an entry. State edits require an explicit collision rule.
+Profile edits find one member in the source list because projecting it can drop malformed rows.
+Neither operation allocates a serial, chooses a path or acquires a lock.
 
 ## Steps
 
