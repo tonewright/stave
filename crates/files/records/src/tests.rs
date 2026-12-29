@@ -110,6 +110,66 @@ fn malformed_export_blocks_are_reported_at_their_keys_and_remain_editable() {
 }
 
 #[test]
+fn stream_overrides_keep_their_declarations_even_when_malformed() {
+    use crate::{streams, Field};
+    let text = "export=35\n[mesh.a]\nvertices=-1\n[mesh.a.buffers]\nposition={file='p',stride=12}\n\
+        index={file='i',format='R16_UINT',stride=0}\n[mesh.a.source.alt]\nindex={file=3,stride=4294967296}\n";
+    let file = File::read(Kind::Export, text).unwrap();
+    let t = file.tree();
+    let export = file.export().unwrap();
+    assert!(export.unread.is_empty());
+    let mesh = export.only().unwrap();
+    assert!(matches!(mesh.vertex_count(t), Field::Malformed(_)));
+    let mut base = streams(t, mesh.buffers.unwrap());
+    let position = base.next().unwrap();
+    assert_eq!(position.key, "position");
+    assert_eq!(position.format, Field::Absent);
+    assert_eq!(position.stride.value(), Some(12));
+    let index = base.next().unwrap();
+    assert_eq!(index.stride.value(), Some(0));
+    assert_eq!(index.format.value().as_deref(), Some("R16_UINT"));
+    assert!(matches!(index.file, Field::Value(_, std::borrow::Cow::Borrowed("i"))));
+    let alternate = streams(t, mesh.sources[0]).next().unwrap();
+    assert_eq!(alternate.key, "index");
+    assert!(matches!(alternate.stride, Field::Malformed(_)));
+    let Field::Malformed(id) = alternate.file else { panic!() };
+    assert_eq!(t.key_span(id).of(text), "file");
+    assert_eq!(t.span(id).of(text), "3");
+}
+
+#[test]
+fn draw_ranges_keep_bad_rows_and_count_their_original_positions() {
+    use crate::{DrawKind, Field};
+    let text = "export=35\n[mesh.a.component.0]\nreplaces={first=17,count=6}\n\
+        runs=[{piece='p',at=[0x10,+3],material='m'}]\n\
+        layers=[0,{layer='a',at=[-1,2]}, {layer='a',source='alt',at=[1_024, # row\n 3,]},\
+        {at=[1,2,3]}, {at=[4294967296,1]}, {at=[1]}, {at=[0,4294967295]}]\n\
+        [mesh.a.component.1]\nlayers={bad={layer='a'}}\n";
+    let file = File::read(Kind::Export, text).unwrap();
+    let t = file.tree();
+    let export = file.export().unwrap();
+    assert!(export.unread.is_empty());
+    let parts = &export.only().unwrap().components;
+    let run = parts[0].draws(t, DrawKind::Run).value().unwrap().next().unwrap();
+    assert_eq!(run.range.value(), Some([16, 3]));
+    assert_eq!(run.range.value(), parts[0].runs[0].range);
+    assert_eq!(run.name.value().as_deref(), Some("p"));
+    assert_eq!(run.material.value().as_deref(), Some("m"));
+    let layers: Vec<_> = parts[0].draws(t, DrawKind::Layer).value().unwrap().collect();
+    assert_eq!(layers[0].name, Field::Absent);
+    for i in [1, 3, 4, 5] {
+        assert!(matches!(layers[i].range, Field::Malformed(_)));
+    }
+    assert_eq!(layers[2].ordinal, 2);
+    assert_eq!(layers[2].range.value(), Some([1024, 3]));
+    assert_eq!(t.text(layers[2].source.id().unwrap()), "'alt'");
+    assert_eq!(layers[6].range.value(), Some([0, u32::MAX]));
+    assert!(matches!(parts[1].draws(t, DrawKind::Run), Field::Absent));
+    let Field::Malformed(id) = parts[1].draws(t, DrawKind::Layer) else { panic!() };
+    assert_eq!(t.key(id), "layers");
+}
+
+#[test]
 fn a_state_batch_preserves_order_spelling_and_unrelated_positions() {
     use crate::StateEdit::*;
     let text = "[chosen]\r\nHat=0 # keep\r\nsize=0.25\r\n[at]\r\nhat=1\r\nSize=2\r\nother=3\r\n[shape]\r\nx=1\r\n";
@@ -163,6 +223,20 @@ fn invalid_state_requests_refuse_the_whole_batch_at_the_offending_operation() {
 }
 
 #[test]
+fn written_streams_round_trip_quoted_paths_and_source_overrides() {
+    let mut text = String::from("export=35\n[mesh.m.source.alt]\nindex       = ");
+    let file = "dir\\a\"b.buf";
+    crate::write_stream(&mut text, file, "R32_UINT", 0);
+    assert!(text.ends_with(r#"index       = { file = "dir\\a\"b.buf", format = "R32_UINT", stride = 0 }"#));
+    let record = File::read(Kind::Export, &text).unwrap();
+    let export = record.export().unwrap();
+    let stream = crate::streams(record.tree(), export.only().unwrap().sources[0]).next().unwrap();
+    assert_eq!(stream.file.value().as_deref(), Some(file));
+    assert_eq!(stream.format.value().as_deref(), Some("R32_UINT"));
+    assert_eq!(stream.stride.value(), Some(0));
+}
+
+#[test]
 fn inserted_positions_use_plain_rows_while_choose_keeps_the_neighbour_alignment() {
     use crate::StateEdit::*;
     let text = "[chosen]\nx=1\n[at]\nlong_name = 0\n";
@@ -183,6 +257,14 @@ fn clearing_positions_keeps_standalone_comments() {
 }
 
 #[test]
+fn a_malformed_vertex_count_is_still_a_declaration() {
+    let file = File::read(Kind::Export, "export=35\n[mesh.a]\nvertices=1\n[mesh.b]\nvertices=-1\n").unwrap();
+    let export = file.export().unwrap();
+    assert_eq!(export.only().unwrap().vertices, Some(1));
+    assert_eq!(export.meshes.iter().filter(|m| m.vertex_count(file.tree()).id().is_some()).count(), 2);
+}
+
+#[test]
 fn removing_inline_positions_keeps_comments_beside_surviving_keys() {
     use crate::StateEdit::Position;
     for text in ["at={x=1,\n# keep\n z=3}\n", "at={\n x=1, y=2,\n# keep\n z=3\n}\n",
@@ -192,6 +274,22 @@ fn removing_inline_positions_keeps_comments_beside_surviving_keys() {
         assert!(out.contains("# keep\n"), "{out}");
         assert_eq!(File::read(Kind::State, &out).unwrap().state().unwrap().at, [("z".into(), 3)].into());
     }
+}
+
+#[test]
+fn option_identities_require_tables_and_keep_valid_siblings() {
+    let source = "export=35\n[option]\nbad=1\n[option.hat]\nvalues=[1,2]\n[option.Hat.values]\na=0x10\nb=1_000\n";
+    let file = File::read(Kind::Export, source).unwrap();
+    let mut options = crate::options(file.tree());
+    let (key, hat) = options.next().unwrap();
+    assert_eq!(key, "hat");
+    assert!(hat.values.is_empty());
+    let (key, other) = options.next().unwrap();
+    assert_eq!(key, "Hat");
+    assert_eq!(other.values, [("a".to_owned(), 16), ("b".to_owned(), 1000)]);
+    assert!(options.next().is_none());
+    let file = File::read(Kind::Export, "export=35\noption=[{variable='x'}]").unwrap();
+    assert_eq!(crate::options(file.tree()).count(), 0);
 }
 
 #[test]

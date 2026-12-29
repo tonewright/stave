@@ -93,6 +93,9 @@ assert_eq!(changed, source.replace("Collar", "Lapel"));
 
 `export()` also exposes buffers, remaps, palettes, shape keys, skeletons, passes, resources,
 materials, options and shaders. Check `unread` for unknown blocks or malformed structures.
+Pass the original tree to `streams` and `Component::draws`. A `Field` distinguishes absent,
+malformed and decoded values. Use its node for spans. `write_stream` appends one inline value.
+The caller picks the path and order.
 [Supply the export](CONTROLS.md#what-a-caller-gives) to resolve option variables and values.
 
 ### Inspect an import

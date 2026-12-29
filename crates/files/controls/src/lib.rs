@@ -33,7 +33,7 @@ use stave_doc::Id;
 use stave_intent::Intent;
 use tacet::Condition;
 
-pub use author::{Author, Changed, Finding, Issue, Reference, Refusal, Symbol, Usage};
+pub use author::{Author, Changed, Finding, Issue, PreparedExport, Reference, Refusal, Symbol, Usage};
 pub use binding::Binding;
 pub use fault::{Fault, Wrong};
 pub use given::{Given, Identity};

@@ -148,10 +148,9 @@ impl Author<'_, '_> {
     fn exported_choice(&self, switch: &str, choice: &str, to: &str) -> Result<Option<(String, Given)>, Refusal> {
         let expected = self.given.identity(switch).map_or(0, |id| id.values.len());
         let absent = || if expected == 0 { Ok(None) } else { Err(Refusal::NeedsExport) };
-        let Some((doc, tree)) = &self.export else { return absent() };
-        if !Self::editable(tree) {
-            return Err(Refusal::InvalidExport);
-        }
+        let Some(prepared) = &self.export else { return absent() };
+        let mut edits = prepared.edits()?;
+        let tree = prepared.tree();
         let Some(options) = tree.get(tree.root(), "option") else { return absent() };
         let mut matches = tree.entries(options).filter(|(key, _)| key.eq_ignore_ascii_case(switch));
         let Some((_, table)) = matches.next() else { return absent() };
@@ -166,7 +165,6 @@ impl Author<'_, '_> {
             return Err(Refusal::Taken);
         }
         let Some(at) = tree.get(values, choice) else { return absent() };
-        let mut edits = Edits::new(doc, tree);
         edits.rekey(at, to);
         self.changed_export(edits).map(Some)
     }

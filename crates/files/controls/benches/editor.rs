@@ -5,10 +5,10 @@ use std::fmt::Write;
 use std::hint::black_box;
 use std::time::Instant;
 
-use stave_controls::{Author, Controls, Given, Symbol};
+use stave_controls::{Author, Controls, Given, PreparedExport, Symbol};
 use stave_doc::{Document, Edits, Tree};
 use stave_intent::{edit::{batch, Change}, Intent};
-use stave_records::{File, Kind};
+use stave_records::{File, Kind, StateEdit};
 
 fn measure<T>(label: &str, repeats: u32, mut run: impl FnMut() -> T) {
     drop(black_box(run()));
@@ -136,6 +136,26 @@ fn editor(n: usize, repeats: u32) {
 
     let record = File::read(Kind::State, &state).unwrap();
     measure("edit saved state", repeats, || record.choose("key0", 2.0, None).unwrap());
+    let keys: Vec<_> = (0..n).map(|i| format!("key{i}")).collect();
+    let state_edits: Vec<_> = keys.iter().map(|name| StateEdit::Switch(name, 2)).collect();
+    for size in [1, 32, n].into_iter().filter(|&size| size <= n) {
+        let run = || record.edit_state(&state_edits[..size]).unwrap();
+        assert_eq!(run().matches("=2\n").count(), size);
+        measure(&format!("batch {size} state changes"), repeats, run);
+    }
+    let upper = state.replace("key", "KEY");
+    let case = File::read(Kind::State, &upper).unwrap();
+    let run = || case.edit_state(&state_edits[..n.min(32)]).unwrap();
+    assert_eq!(run().matches("=2\n").count(), n.min(32));
+    measure("batch uppercase keys", repeats, run);
+
+    let inline = format!("at={{{}}}\n", keys.iter().map(|k| format!("{k}=1")).collect::<Vec<_>>().join(","));
+    let record = File::read(Kind::State, &inline).unwrap();
+    let cuts: Vec<_> = keys.iter().step_by(2).map(|name| StateEdit::Position(name, None)).collect();
+    let run = || record.edit_state(&cuts).unwrap();
+    assert_eq!(run().matches("=1").count(), n / 2);
+    measure("remove alternate positions", repeats, run);
+
     let empty = Intent::read("format=98\n");
     let changes: Vec<_> = names.iter().map(|name| Change::Mesh(name, "scale", "1.5")).collect();
     measure("append mesh tables", repeats, || batch(&empty, &changes).unwrap());
@@ -150,7 +170,40 @@ fn editor(n: usize, repeats: u32) {
     });
 }
 
+fn export_edits(n: usize, repeats: u32) {
+    println!("\n{n} export runs");
+    let mut source = String::from("export=35\n[mesh.body.component.0]\nruns=[\n");
+    for i in 0..n {
+        writeln!(source, "{{piece='piece{i}',at=[{},3]}},", i * 3).unwrap();
+    }
+    source.push_str("]\n");
+    let given = Given::default();
+    let first = Intent::read("format=98\n[mesh.body]\nscale=1\n");
+    let next = Intent::read("format=98\n[mesh.body]\nscale=2\n");
+    let export = PreparedExport::read(&source);
+    let before = Author::with_export(&first, &given, &export);
+    assert!(before.findings().is_empty());
+    let fresh = || before.recheck(&next, &given, Some(&source));
+    let reused = || before.recheck_with_export(&next, &given, &export);
+    assert_eq!(fresh().findings(), reused().findings());
+    measure("prepare export", repeats, || PreparedExport::read(black_box(&source)));
+    measure("recheck from text", repeats, fresh);
+    measure("recheck prepared export", repeats, reused);
+
+    let materials = source.replace("piece=", "material='Blue',piece=");
+    let export = PreparedExport::read(&materials);
+    let intent = Intent::read("format=98\n[material.Blue]\nover='own'\n[mesh.body]\nscale=1\n");
+    let edit = Intent::read("format=98\n[material.Blue]\nover='own'\n[mesh.body]\nscale=2\n");
+    let original = Author::with_export(&intent, &given, &export);
+    let audit = || original.recheck_with_export(&edit, &given, &export).audit();
+    assert_eq!(audit(), Author::read(&edit, &given, Some(&materials)).audit());
+    measure("prepared recheck and audit", repeats, audit);
+}
+
 fn main() {
+    for n in [0, 10, 2_000] {
+        export_edits(n, if n < 100 { 500 } else { 10 });
+    }
     editor(10, 50);
     editor(2_000, 2);
 }

@@ -330,7 +330,7 @@ impl Author<'_, '_> {
     pub fn audit(&self) -> Vec<Finding> {
         let t = &self.intent.tree;
         let mut out = Vec::new();
-        let exported = self.export.as_ref().map(|(_, t)| t).filter(|t| Self::editable(t) && t.get(t.root(), "export").is_some());
+        let exported = self.export.as_ref().filter(|e| e.is_versioned());
         let index = self.index();
         for entry in index.names.get(&Space::Condition).into_iter().flat_map(|m| m.values()) {
             if let Some(at) = entry.declaration {
@@ -341,15 +341,18 @@ impl Author<'_, '_> {
         }
         let mut meshes = BTreeSet::new();
         let mut materials = BTreeSet::new();
-        let mut worn = BTreeSet::new();
+        let mut worn = None;
         let mut complete = false;
-        if let Some(tree) = exported {
-            let export = stave_records::Export::from_tree(tree);
+        if let Some(prepared) = exported {
+            let tree = prepared.tree();
+            let export = prepared.records();
             complete = export.unread.is_empty();
             for mesh in &export.meshes {
                 meshes.insert(tree.key(mesh.table));
                 materials.extend(mesh.materials.iter().map(|&id| tree.key(id)));
-                worn.extend(mesh.worn(tree).into_iter().filter_map(|id| tree.string(id)));
+            }
+            if !self.intent.materials.is_empty() {
+                worn = prepared.worn();
             }
         }
         let local: BTreeMap<_, _> = self.intent.materials.iter().enumerate().map(|(i, m)| (t.key(m.table), i)).collect();
@@ -370,7 +373,7 @@ impl Author<'_, '_> {
         for (space, valid) in [(Space::Material, &materials), (Space::Mesh, &meshes)] {
             let Some(entries) = index.names.get(&space) else { continue };
             for (name, e) in entries {
-                if space == Space::Material && complete {
+                if let Some(worn) = worn.filter(|_| space == Space::Material) {
                     if let Some(&i) = local.get(name.as_str()) {
                         let direct = e.found.iter().any(|r| Some(r.at) != e.declaration && !links.contains_key(&r.at));
                         if direct || worn.contains(name.as_str()) {
@@ -394,7 +397,7 @@ impl Author<'_, '_> {
                 }
             }
         }
-        if complete {
+        if worn.is_some() {
             let mut used = vec![false; edges.len()];
             while let Some(i) = roots.pop() {
                 if !used[i] {

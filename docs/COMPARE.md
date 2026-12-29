@@ -1,6 +1,6 @@
 # Testing against a real library
 
-**Status:** built, 2026-12-26. Optional read-only checks for file compatibility, editing and performance.
+**Status:** built, 2026-12-29. Optional read-only checks for file compatibility, editing and performance.
 
 The regular workspace tests use synthetic examples. Run the eight ignored library tests when a
 change affects what a reader accepts, the meaning it assigns or its speed. They read the folder
@@ -63,7 +63,7 @@ synthetic fixtures before adding a regression test.
 
 Run `cargo bench --locked -p stave-controls --bench editor` for a synthetic comparison. The
 benchmark reports median nanoseconds per operation across 11 samples after a warm-up. It uses
-ten and 2,000 entries. Setup happens outside the measured loops. No timing threshold affects tests.
+synthetic data. Setup happens outside the measured loops. No timing threshold affects tests.
 
 - The two read timings cover `Intent::read` from text, once with pieces and once with options.
   The scan and tree timings measure individual stages of the piece read.
@@ -74,7 +74,14 @@ ten and 2,000 entries. Setup happens outside the measured loops. No timing thres
 - The option edits change one default or replace one choice. The first timing keeps the
   previous view. The `replace view` timing alternates between the two revisions using
   `into_recheck`. Compare that with assigning the result of `recheck` on older versions.
-- Rename and audit reuse the source reference index. A state edit includes checking the result.
+- Rename and audit reuse the source reference index. Compare the ten and 2,000 entry cases.
+- With zero, ten and 2,000 export runs, compare cold preparation and changing a mesh scale
+  with export text or a shared `PreparedExport`. The latter starts after preparation. The
+  separate recheck and audit case uses a local material and a warm export index.
+- Compare `choose` with the one-key state batch. The larger batches change 32 or all keys.
+  They include resolving names and checking the output, starting from the same parsed file.
+  Compare uppercase keys and alternating removals in a single inline table. A contiguous
+  deletion alone can hide a scan of the whole line for each cut.
 
 Use the same toolchain, machine, build profile and input library for both revisions. On CPUs
 with different types of cores, run both executables on the same core. Keep other workloads
