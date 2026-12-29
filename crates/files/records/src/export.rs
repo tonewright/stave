@@ -3,7 +3,7 @@
 
 use stave_doc::{Id, Shape, Tree};
 
-use crate::{number, pair, text, Error, File, Kind};
+use crate::{draw_range, number, text, Error, File, Kind};
 
 /// What an export says of an option: the variable behind its key, and the value each named choice stands for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -183,7 +183,7 @@ fn mesh(t: &Tree<'_>, table: Id, unread: &mut Vec<Id>) -> Mesh {
             range.map(|(first, count)| [first, count])
         });
         let runs = blocks(t, table, "runs", Shape::Array, unread).into_iter().map(|table| {
-            Run { table, material: t.get(table, "material"), piece: t.get(table, "piece"), range: t.get(table, "at").and_then(|id| pair(t, id)) }
+            Run { table, material: t.get(table, "material"), piece: t.get(table, "piece"), range: draw_range(t, table).value() }
         }).collect();
         Component { table, number, replaces, runs }
     }).collect();

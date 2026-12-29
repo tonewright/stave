@@ -24,7 +24,7 @@ use file_version::{Unread, Versions};
 use stave_doc::{stated_version_in, Conflict, Edits, Fault, Id, Parsed, Shape, Tree};
 
 pub use export::{options, Component, Export, Identity, Mesh, Run};
-pub use draw::{streams, write_stream, Draw, DrawKind, Field, Stream};
+pub use draw::{draw_range, streams, write_range_fields, write_run_fields, write_stream, Draw, DrawKind, Field, Stream};
 pub use import::{Import, Merge, Pick};
 pub use profile::{Keeps, Member, MemberList, Preset, Profile, Group, Mix};
 pub use state::{ChoiceKeys, State, StateEdit, StateError, Taken};

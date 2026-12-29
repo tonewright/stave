@@ -166,6 +166,10 @@ collection even where the tree skipped an entry. State edits require an explicit
 Profile edits find one member in the source list because projecting it can drop malformed rows.
 Neither operation allocates a serial, chooses a path or acquires a lock.
 
+`projected_runs` explicitly uses an unchanged
+projection because a caller can mutate public records. `draws` keeps reading the original tree.
+Shared writers stop at the fields both producers spell alike.
+
 ## Steps
 
 A step is complete once Overtone uses the implementation and the compatibility check passes.

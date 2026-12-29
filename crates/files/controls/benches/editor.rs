@@ -194,6 +194,12 @@ fn export_edits(n: usize, repeats: u32) {
     measure("prepare export", repeats, || PreparedExport::read(black_box(&source)));
     measure("recheck from text", repeats, fresh);
     measure("recheck prepared export", repeats, reused);
+    let part = &export.records().only().unwrap().components[0];
+    let full = || part.draws(export.tree(), stave_records::DrawKind::Run).value().unwrap();
+    let projected = || part.projected_runs(export.tree()).value().unwrap();
+    assert!(projected().eq(full()));
+    measure("read run fields", repeats, || full().for_each(|row| { black_box(row); }));
+    measure("projected run fields", repeats, || projected().for_each(|row| { black_box(row); }));
 
     let materials = source.replace("piece=", "material='Blue',piece=");
     let export = PreparedExport::read(&materials);
