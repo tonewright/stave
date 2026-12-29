@@ -1,6 +1,6 @@
 # Project boundaries
 
-**Status:** built, 2026-12-26. Where to implement a change and how Overtone consumes Stave.
+**Status:** built, 2026-12-29. Where to implement a change and how Overtone, Audition and Transcription consume Stave.
 
 Stave turns text into structured data, diagnostics and edited text. A host such as Overtone supplies
 the file contents and game data. It decides when to write files and how to apply the result.
@@ -14,10 +14,12 @@ the file contents and game data. It decides when to write files and how to apply
 | Description, export, import, profile and state views | Stave `files` |
 | Switches, sliders, looks, references and paired edits | Stave `files` |
 | Keyboard chords, key names and texture vocabulary | Lexicon |
-| XXMI INI evaluation and key activation | Clef |
+| XXMI source interpretation and INI evaluation | Libretto and Clef |
 | Condition evaluation and equivalence | Tacet |
 | Object layouts, forms and game-specific expressions | Each game's repository |
-| Importing INIs, merging changes and rendering | Overtone |
+| Portable native checks across files, assets and supplied target facts | [Audition](https://github.com/tonewright/audition/blob/v0.1.0/docs/BOUNDARIES.md) |
+| Mapping source data to native records and checking the conversion against its plan | Transcription |
+| Installed import pipeline, merge decisions, migrations and rendering | Overtone |
 | Observations in `observed.toml`, model stacks and Paint layers | Overtone |
 | File discovery, locks, writes and asset decoding | The host |
 | Library, interface and settings | Timbre |
@@ -25,6 +27,15 @@ the file contents and game data. It decides when to write files and how to apply
 
 One legacy exception remains. `stave-table::Tier` describes three texture quality levels for one
 game. Overtone still imports it from the table codec. Move it when that game's facts have their own crate.
+
+Audition reads a description and its original export through Stave. It binds references, checks
+draws against supplied file lengths and reports which checks lack evidence. Stave's
+[`Author::audit`](CONTROLS.md) also checks some mesh and material references for editors.
+The [0.4.0 plan](0.4.0.md) addresses that overlap. Stave has no dependency on Audition or XXMI.
+
+Transcription writes native text and reads it back through Stave. It checks that meshes, ranges
+and controls match the conversion it intended. A file can read correctly and still describe the
+wrong conversion.
 
 ## How Overtone uses Stave
 

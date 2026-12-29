@@ -50,6 +50,16 @@ impl<'a> Parsed<'a> {
         Self { doc, tree }
     }
 
+    /// The resolved tree, including any syntax faults.
+    pub fn tree(&self) -> &Tree<'a> {
+        &self.tree
+    }
+
+    /// Start a batch against the document that supplied this tree's node IDs.
+    pub fn edits(&self) -> Edits<'_, 'a> {
+        Edits::new(&self.doc, &self.tree)
+    }
+
     /// Take both views without copying their nodes.
     pub fn into_parts(self) -> (Document<'a>, Tree<'a>) {
         (self.doc, self.tree)

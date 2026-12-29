@@ -22,6 +22,45 @@ impl Edits<'_, '_> {
         self.open_lines(None, header, format!("{} = {value}{}", toml_key(key), self.nl), false);
     }
 
+    /// Insert new keys into a top-level table in order, using literal keys and one space around the equals sign
+    /// under a header. A missing table is appended. Invalid values or name collisions refuse the batch.
+    pub fn insert_entries<'v>(&mut self, section: &str, entries: impl IntoIterator<Item = (&'v str, &'v str)>) {
+        use std::fmt::Write;
+        let table = self.tree.get(self.tree.root(), section);
+        let mut lines = String::new();
+        for (key, value) in entries {
+            if let Some(id) = table {
+                if !self.tree.is_table(id) {
+                    self.refuse(true, super::Conflict::Blocked);
+                    return;
+                }
+                self.taken.push((id, key.to_string()));
+                if !matches!(self.tree.made(id), Made::Header | Made::Implicit) {
+                    if !self.add(id, &[key], value) {
+                        self.refuse(true, super::Conflict::Blocked);
+                    }
+                    continue;
+                }
+                self.filled.insert(id);
+            }
+            self.read(value);
+            write!(lines, "{} = {value}{}", crate::key_of(key), self.nl).unwrap();
+        }
+        if !lines.is_empty() {
+            if let Some(id) = table {
+                let header = self.tree.node(id);
+                if self.tree.made(id) == Made::Implicit {
+                    self.sets.push(super::Set::Lines(id, lines));
+                } else {
+                    let after = self.doc.under(header).last().map_or(header, |(at, _)| at);
+                    self.after_node(after, Rank::Line, lines);
+                }
+            } else {
+                self.open_lines(None, toml_key(section), lines, false);
+            }
+        }
+    }
+
     pub(super) fn open(&mut self, at: Option<u32>, header: String, key: &str, value: &str) {
         let source = format!("x = {value}");
         let doc = Document::parse(&source);
@@ -38,7 +77,7 @@ impl Edits<'_, '_> {
         self.open_lines(at, header, lines, table.is_some());
     }
 
-    fn open_lines(&mut self, at: Option<u32>, header: String, lines: String, whole: bool) {
+    pub(super) fn open_lines(&mut self, at: Option<u32>, header: String, lines: String, whole: bool) {
         let order = self.opened.len();
         match self.opened.entry((at, header)) {
             Entry::Occupied(entry) => {
@@ -77,4 +116,32 @@ impl Edits<'_, '_> {
             self.append(if bare { tail.trim_start() } else { &tail });
         }
     }
+}
+
+#[test]
+fn inserted_entries_cannot_replace_existing_or_pending_names() {
+    use super::Conflict;
+    let doc = Document::parse("a={x=1}");
+    let tree = Tree::of(&doc);
+    for key in ["x", "y"] {
+        let mut edits = Edits::new(&doc, &tree);
+        edits.insert_entries("a", [("y", "2"), (key, "3")]);
+        assert_eq!(edits.try_apply(), Err(Conflict::NameTaken));
+    }
+}
+
+#[test]
+fn opening_an_implicit_table_keeps_literal_values_and_empty_keys() {
+    let doc = Document::parse("[''.b]\nx=1\n");
+    let tree = Tree::of(&doc);
+    let mut edits = Edits::new(&doc, &tree);
+    let value = "{\n  x = 2, # keep here\n}";
+    edits.insert_entries("", [("c", value), ("d", "4")]);
+    let out = edits.try_apply().unwrap();
+    assert!(out.contains(&format!("c = {value}\nd = 4\n")));
+    assert!(out.ends_with(doc.source()));
+    let mut edits = Edits::new(&doc, &tree);
+    edits.insert_entries("", [("c", "3")]);
+    edits.rekey(tree.get(tree.root(), "").unwrap(), "new");
+    assert_eq!(edits.try_apply().unwrap(), "[new]\nc = 3\n\n[new.b]\nx=1\n");
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use stave_condition::figure::FormNames;
 use stave_condition::Choices;
@@ -11,11 +12,14 @@ use stave_doc::Tree;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Given {
     identities: BTreeMap<String, Identity>,
+    export: Identities,
     figures: Option<Vec<String>>,
     forms: Vec<FormNames>,
 }
 
 pub use stave_records::Identity;
+
+pub(crate) type Identities = Option<Arc<BTreeMap<String, Identity>>>;
 
 impl Given {
     /// Supply figures in table order and the game's forms. Empty lists mean no names are valid.
@@ -37,17 +41,21 @@ impl Given {
         self
     }
 
-    pub(crate) fn using_export(&self, tree: &Tree<'_>) -> Self {
-        let mut given = self.clone();
-        given.identities.extend(Self::default().exported(tree).identities);
-        given
+    pub(crate) fn identities(tree: &Tree<'_>) -> Identities {
+        let identities = Self::default().exported(tree).identities;
+        (!identities.is_empty()).then(|| Arc::new(identities))
+    }
+
+    pub(crate) fn with_export(&self, export: Identities) -> Self {
+        Self { export, ..self.clone() }
     }
 
     pub(crate) fn identity(&self, key: &str) -> Option<&Identity> {
-        if self.identities.is_empty() {
+        if self.export.is_none() && self.identities.is_empty() {
             return None;
         }
-        self.identities.get(stave_condition::folded(key).as_ref())
+        let key = stave_condition::folded(key);
+        self.export.as_ref().and_then(|map| map.get(key.as_ref())).or_else(|| self.identities.get(key.as_ref()))
     }
 
     pub(crate) fn tells_figures(&self) -> bool {
@@ -62,4 +70,15 @@ impl Given {
             words.forms(self.forms.iter().cloned());
         }
     }
+}
+
+#[test]
+fn bad_option_rows_cannot_hide_supplied_identities_and_the_first_spelling_wins() {
+    let text = "export=35\n[option]\nbad=1\n[option.hat]\nvariable='first'\n[option.Hat]\nvariable='last'\n";
+    let prepared = crate::PreparedExport::read(text);
+    assert!(!prepared.records().unread.is_empty());
+    let host = Identity { variable: Some("host".into()), values: Vec::new() };
+    let given = Given::default().identified("bad", host.clone()).with_export(Given::identities(prepared.tree()));
+    assert_eq!(given.identity("Bad"), Some(&host));
+    assert_eq!(given.identity("HAT").unwrap().variable.as_deref(), Some("first"));
 }

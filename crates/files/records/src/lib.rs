@@ -11,6 +11,7 @@
 //! assert_eq!(file.choose("hat", 1.0, None).unwrap(), "[chosen]\nHat = 1 # keep\n");
 //! ```
 
+mod draw;
 mod export;
 mod import;
 mod profile;
@@ -20,12 +21,13 @@ mod state;
 mod tests;
 
 use file_version::{Unread, Versions};
-use stave_doc::{stated_version_in, Conflict, Document, Edits, Fault, Id, Shape, Tree};
+use stave_doc::{stated_version_in, Conflict, Edits, Fault, Id, Parsed, Shape, Tree};
 
 pub use export::{options, Component, Export, Identity, Mesh, Run};
+pub use draw::{streams, write_stream, Draw, DrawKind, Field, Stream};
 pub use import::{Import, Merge, Pick};
 pub use profile::{Keeps, Member, Preset, Profile, Group, Mix};
-pub use state::State;
+pub use state::{State, StateEdit, StateError};
 
 /// The four records beside a description.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,14 +78,13 @@ impl From<Conflict> for Error {
 pub struct File<'a> {
     kind: Kind,
     version: u32,
-    doc: Document<'a>,
-    tree: Tree<'a>,
+    parsed: Parsed<'a>,
 }
 
 impl<'a> File<'a> {
     /// Read one record. Refuses unsupported versions, broken syntax and missing import derive numbers.
     pub fn read(kind: Kind, source: &'a str) -> Result<Self, Error> {
-        Self::from_parsed(kind, stave_doc::Parsed::read(source))
+        Self::from_parsed(kind, Parsed::read(source))
     }
 
     /// Reuse a parsed record. The same version, syntax and import checks apply as in [`Self::read`].
@@ -94,14 +95,14 @@ impl<'a> File<'a> {
     /// let parsed = Parsed::read("export = 35\n");
     /// assert_eq!(File::from_parsed(Kind::Export, parsed).unwrap().version(), 35);
     /// ```
-    pub fn from_parsed(kind: Kind, parsed: stave_doc::Parsed<'a>) -> Result<Self, Error> {
-        let (doc, tree) = parsed.into_parts();
+    pub fn from_parsed(kind: Kind, parsed: Parsed<'a>) -> Result<Self, Error> {
+        let tree = parsed.tree();
         let (key, versions) = kind.versions();
-        let version = versions.read(key, stated_version_in(&versions, &tree, key)).map_err(Error::Version)?;
+        let version = versions.read(key, stated_version_in(&versions, tree, key)).map_err(Error::Version)?;
         if let Some(fault) = tree.faults().first() {
             return Err(Error::Syntax(*fault));
         }
-        let file = Self { kind, version, doc, tree };
+        let file = Self { kind, version, parsed };
         if kind == Kind::Import {
             file.derive_number()?;
         }
@@ -115,15 +116,15 @@ impl<'a> File<'a> {
 
     /// Every statement, including ones no current reader interprets.
     pub fn tree(&self) -> &Tree<'a> {
-        &self.tree
+        self.parsed.tree()
     }
 
     /// Apply one batch against this tree. Refuses conflicts, invalid output and changes of version.
     pub fn edit(&self, change: impl FnOnce(&mut Edits<'_, 'a>)) -> Result<String, Error> {
-        let mut edits = Edits::new(&self.doc, &self.tree);
+        let mut edits = self.parsed.edits();
         change(&mut edits);
         if edits.is_empty() && edits.failure().is_none() {
-            return Ok(self.tree.source().to_owned());
+            return Ok(self.tree().source().to_owned());
         }
         let (text, version) = edits.try_apply_with(|parsed| File::from_parsed(self.kind, parsed).map(|file| file.version))?;
         if self.version != version {
@@ -133,7 +134,7 @@ impl<'a> File<'a> {
     }
 
     fn require(&self, kind: Kind) -> Result<&Tree<'a>, Error> {
-        if self.kind == kind { Ok(&self.tree) } else { Err(Error::WrongKind) }
+        if self.kind == kind { Ok(self.tree()) } else { Err(Error::WrongKind) }
     }
 }
 
@@ -147,6 +148,10 @@ fn number(tree: &Tree<'_>, at: Id, key: &str) -> Option<u32> {
 
 fn rows<'t>(t: &'t Tree<'_>, at: Id, key: &str) -> impl Iterator<Item = Id> + 't {
     t.get(at, key).into_iter().flat_map(|id| t.children(id))
+}
+
+fn array(t: &Tree<'_>, id: Id) -> Option<Id> {
+    (t.shape(id) == Shape::Array).then_some(id)
 }
 
 fn pair(t: &Tree<'_>, id: Id) -> Option<[u32; 2]> {

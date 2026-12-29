@@ -4,7 +4,7 @@
 use stave_doc::{FaultKind, Span};
 use stave_intent::Intent;
 
-use super::{Author, Issue, Refusal, Symbol, Usage};
+use super::{Author, Issue, PreparedExport, Refusal, Symbol, Usage};
 use crate::{Given, Wrong};
 
 #[test]
@@ -177,7 +177,7 @@ fn the_index_connects_a_switch_to_its_look_card_and_condition_while_preserving_i
 #[test]
 fn paired_asset_renames_do_not_touch_free_text_or_unrelated_keys() {
     let s = "[piece.Hat]\nmaterial='Blue'\n[material.Blue]\nover='own'\n[adjust.x]\nmaterial='Blue'\n[mesh.m]\n[part.1]\nmesh='m'\n[option.x]\ndrawn=['m']\non.show=['Hat']\n[look.Out]\ndrawn=['m']\n[[rule]]\nwhen='x'\nwear.Hat={over='Blue'}\n";
-    let e = "export=35\n[mesh.m]\nname='Hat'\ntwo_exports={piece='Hat'}\n[mesh.m.component.0]\nruns=[{piece='Hat',material='Blue'}]\n[[mesh.m.resource]]\nreaders=[{material='Blue'}]\n";
+    let e = "export=35\n[mesh.m]\nname='Hat'\ntwo_exports={piece='Hat'}\n[mesh.m.component.0]\nruns=[{piece='Hat',material='Blue'}]\nlayers=[{material='Blue'}]\n[[mesh.m.resource]]\nreaders=[{material='Blue'}]\n";
     let it = Intent::read(s);
     let a = Author::read(&it, &Given::default(), Some(e));
     let out = a.rename(Symbol::Piece("Hat"), "Cap").unwrap();
@@ -189,6 +189,11 @@ fn paired_asset_renames_do_not_touch_free_text_or_unrelated_keys() {
     let out = a.rename(Symbol::Mesh("m"), "body").unwrap();
     assert_eq!(out.description, s.replace("mesh.m", "mesh.body").replace("'m'", "'body'"));
     assert_eq!(out.export.unwrap(), e.replace("mesh.m", "mesh.body"));
+    for key in ["layers", "readers"] {
+        let bad = e.replace(&format!("{key}=[{{material='Blue'}}]"), &format!("{key}={{stray={{material='Blue'}}}}"));
+        let a = Author::read(&it, &Given::default(), Some(&bad));
+        assert_eq!(a.rename(Symbol::Material("Blue"), "Red"), Err(Refusal::InvalidExport));
+    }
     let newer = e.replace("35", "36");
     let a = Author::read(&it, &Given::default(), Some(&newer));
     assert_eq!(a.rename(Symbol::Piece("Hat"), "Cap"), Err(Refusal::InvalidExport));
@@ -340,7 +345,8 @@ fn rechecks_share_controls_only_while_their_inputs_and_node_ids_match() {
     let _ = view.findings();
     let check = |text: &str, facts: &Given, paired: &str, shared| {
         let it = Intent::read(text);
-        let next = view.recheck(&it, facts, Some(paired));
+        let prepared = PreparedExport::read(paired);
+        let next = view.recheck_with_export(&it, facts, &prepared);
         let full = Author::read(&it, facts, Some(paired));
         assert_eq!(std::ptr::eq(view.controls(), next.controls()), shared, "{text}");
         assert_eq!(next.controls().switches, full.controls().switches);
@@ -450,4 +456,43 @@ fn replacing_choices_preserves_other_sources_of_steps_and_rechecks_cached_expres
             assert!(next.findings().iter().any(|f| matches!(f.issue, Issue::Condition(_))));
         }
     }
+}
+
+#[test]
+fn views_share_one_export_until_its_bytes_change() {
+    use stave_records::{File, Kind};
+    let text = "export=35\n[mesh.m.component.0]\nruns=[{piece='Hat'}]\n";
+    let file = File::read(Kind::Export, text).unwrap();
+    let prepared = PreparedExport::from_file(file).unwrap();
+    assert!(prepared.is_versioned());
+    for version in ["35", "0x23", "34", "36", "'35'", "true", "-1"] {
+        let source = format!("export={version}\n");
+        assert_eq!(PreparedExport::read(&source).is_versioned(), File::read(Kind::Export, &source).is_ok());
+    }
+    assert!(PreparedExport::from_file(File::read(Kind::State, "").unwrap()).is_err());
+    let old = Intent::read("[piece.Hat]\n[mesh.m]\nscale=1\n");
+    let new = Intent::read("[piece.Hat]\n[mesh.m]\nscale=2\n");
+    let given = Given::default();
+    let original = Author::with_export(&old, &given, &prepared);
+    let retained = original.recheck_with_export(&new, &given, &prepared);
+    let moved = original.into_recheck_with_export(&new, &given, &prepared);
+    let symbol = Symbol::Piece("Hat");
+    let fresh = Author::read(&new, &given, Some(text));
+    for view in [&retained, &moved] {
+        assert_eq!(view.audit(), fresh.audit());
+        assert_eq!(view.uses(symbol), fresh.uses(symbol));
+        assert_eq!(view.rename(symbol, "Cap"), fresh.rename(symbol, "Cap"));
+        let export = view.export.as_ref().unwrap();
+        assert!(std::ptr::eq(export.tree(), prepared.tree()));
+        assert!(std::ptr::eq(export.records(), prepared.records()));
+    }
+    for source in [format!("# shifted\n{text}"), text.replace("35", "36"), text.replace("export=35", "")] {
+        let changed = PreparedExport::read(&source);
+        let next = retained.recheck_with_export(&new, &given, &changed);
+        let full = Author::read(&new, &given, Some(&source));
+        assert_eq!(next.rename(symbol, "Cap"), full.rename(symbol, "Cap"));
+        assert_eq!(next.audit(), full.audit());
+    }
+    drop(prepared);
+    assert_eq!(moved.rename(symbol, "Cap").unwrap().export.unwrap(), text.replace("'Hat'", "\"Cap\""));
 }

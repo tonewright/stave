@@ -1,6 +1,6 @@
 # TOML parsing and edits
 
-**Status:** built, 2026-12-26. How `stave-doc` preserves source text, resolves keys, reports syntax errors and applies edits.
+**Status:** built, 2026-12-29. How `stave-doc` preserves source text, resolves keys, reports syntax errors and applies edits.
 
 ## Lines
 
@@ -74,6 +74,7 @@ assert_eq!(edits.try_apply().unwrap(), "[option.cap]\nkey = 'F7' # toggle\n");
 | Operation | Effect |
 | --- | --- |
 | `set` | Replace a value or insert a key using the surrounding table's style. The value argument is TOML text. |
+| `insert_entries` | Insert new values in a top-level table. New lines under a header use `key = value` spacing. An implicit parent opens before its first child. |
 | `remove` | Remove an entry, an array item and its separator, or the blocks belonging to a table. |
 | `rekey` | Rename a key everywhere its path occurs, quoting the new name as needed. |
 | `rename` | Like `rekey` with the new key already spelled as TOML. |
@@ -97,8 +98,9 @@ is invalid or the output introduces a syntax fault in the edited spans. Removing
 one of its children counts as one removal.
 
 A pre-existing fault outside the edits can remain. Editing a duplicate key changes its first occurrence
-and leaves the later one in place. Removing an item also removes comments on its line. For edits
-inside a string, `string_offsets` maps decoded bytes back to source bytes, including escapes.
+and leaves the later one in place. A removed line takes its own trailing comment. Standalone
+comments between entries stay, including when a separator follows a comment on the next line.
+A removed header block also leaves standalone comments in place. For edits inside a string, `string_offsets` maps decoded bytes back to source bytes, including escapes.
 
 ### Description batches
 

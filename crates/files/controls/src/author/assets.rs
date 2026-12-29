@@ -1,42 +1,24 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use stave_doc::{quote, Edits, Tree};
-use stave_records::Kind;
+use stave_doc::{quote, Tree};
 
 use super::{Author, Refusal, Symbol};
 use crate::Given;
 
 impl Author<'_, '_> {
-    pub(super) fn editable(t: &Tree<'_>) -> bool {
-        let (key, versions) = Kind::Export.versions();
-        t.faults().is_empty() && t.get(t.root(), key).is_none_or(|id| t.integer(id) == Some(versions.version().into()))
-    }
-
-    pub(super) fn changed_export(&self, edits: Edits<'_, '_>) -> Result<(String, Given), Refusal> {
-        edits.try_apply_with(|parsed| {
-            let (_, tree) = parsed.into_parts();
-            if !Self::editable(&tree) {
-                return Err(Refusal::InvalidExport);
-            }
-            Ok(self.given.using_export(&tree))
-        })
-    }
-
     pub(super) fn switch_export(&self, name: &str, to: &str) -> Result<(String, Given), Refusal> {
         let it = self.intent;
         let s = self.controls.switch_called(name).ok_or(Refusal::Missing)?;
-        let Some((doc, t)) = &self.export else { return Err(Refusal::NeedsExport) };
-        if !Self::editable(t) {
-            return Err(Refusal::InvalidExport);
-        }
+        let Some(prepared) = &self.export else { return Err(Refusal::NeedsExport) };
+        let mut edits = prepared.edits()?;
+        let t = prepared.tree();
         let count = |t: &Tree<'_>, name: &str| t.get(t.root(), "option").into_iter()
             .flat_map(|id| t.entries(id)).filter(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, id)| id).collect::<Vec<_>>();
         let declarations = count(&it.tree, name);
         if declarations.len() != 1 || it.controls(name).count() != 1 || !count(t, to).is_empty() {
             return Err(Refusal::Ambiguous);
         }
-        let mut edits = Edits::new(doc, t);
         match count(t, name).as_slice() {
             [table] if t.is_table(*table) => {
                 if t.get(*table, "variable").is_none() {
@@ -82,14 +64,12 @@ impl Author<'_, '_> {
         if matches!(symbol, Symbol::Material(_)) && !it.materials.iter().any(|m| it.key(m.table) == from) {
             return Err(Refusal::Missing);
         }
-        let Some((doc, t)) = &self.export else {
+        let Some(prepared) = &self.export else {
             return if matches!(symbol, Symbol::Material(_)) { Ok(None) } else { Err(Refusal::NeedsExport) };
         };
-        if !Self::editable(t) {
-            return Err(Refusal::InvalidExport);
-        }
-        let mut edits = Edits::new(doc, t);
-        let export = stave_records::Export::from_tree(t);
+        let mut edits = prepared.edits()?;
+        let t = prepared.tree();
+        let export = prepared.records();
         if !export.unread.is_empty() {
             return Err(Refusal::InvalidExport);
         }
@@ -120,7 +100,7 @@ impl Author<'_, '_> {
                 let conflicts = |id| t.string(id).is_some_and(|s| [from, to].contains(&s.as_ref()));
                 let ambiguous = if piece {
                     mesh.materials.iter().any(|&id| [from, to].contains(&t.key(id))) ||
-                        mesh.worn(t).into_iter().any(conflicts)
+                        mesh.checked_worn(t).map_err(|_| Refusal::InvalidExport)?.into_iter().any(conflicts)
                 } else {
                     mesh.pieces(t).into_iter().any(conflicts)
                 };
@@ -138,7 +118,7 @@ impl Author<'_, '_> {
                     }
                 }
             }
-            let sites = if piece { mesh.pieces(t) } else { mesh.worn(t) };
+            let sites = if piece { mesh.pieces(t) } else { mesh.checked_worn(t).map_err(|_| Refusal::InvalidExport)? };
             for id in sites {
                 match t.string(id).as_deref() {
                     Some(name) if name == to => return Err(Refusal::Taken),

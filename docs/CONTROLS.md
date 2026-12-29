@@ -1,6 +1,6 @@
 # Controls and editing
 
-**Status:** built, 2026-12-26. Reading switches, sliders and looks, diagnosing invalid controls and editing references with `stave-controls`.
+**Status:** built, 2026-12-29. Reading switches, sliders and looks, diagnosing invalid controls and editing references with `stave-controls`.
 
 Use `Controls::read` to inspect controls. Use `Author::read` when you also need diagnostics,
 reference lookup or edits. Both take a parsed `Intent` and a `Given` with optional information
@@ -123,6 +123,12 @@ before deleting anything. Stave never removes declarations automatically.
 Keep the previous view until the new one has been checked. Pass the current game facts and
 export each time. The new view borrows the new description and export. You can drop the old
 view as soon as `recheck` returns.
+
+For many edits beside one export, the [0.4.0 API](0.4.0.md) offers
+`PreparedExport::read`. To reuse an existing parse, give `PreparedExport::from_file`
+a checked export. Pass it to `Author::with_export`, then `recheck_with_export` or
+`into_recheck_with_export`. Prepare again whenever the export bytes change, even for a comment.
+Check `is_versioned()` and `records().unread` before relying on a complete inventory.
 
 ```rust
 use stave_controls::{Author, Given};

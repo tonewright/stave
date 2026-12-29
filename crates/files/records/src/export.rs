@@ -3,7 +3,7 @@
 
 use stave_doc::{Id, Shape, Tree};
 
-use crate::{number, pair, rows, text, Error, File, Kind};
+use crate::{number, pair, text, Error, File, Kind};
 
 /// What an export says of an option: the variable behind its key, and the value each named choice stands for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -14,9 +14,10 @@ pub struct Identity {
 
 /// Option identities from a whole export or a fragment. Skip values that are not signed 32-bit integers.
 pub fn options<'t>(t: &'t Tree<'_>) -> impl Iterator<Item = (&'t str, Identity)> + 't {
-    rows(t, t.root(), "option").map(|at| {
+    let tables = |parent, key| t.get(parent, key).filter(|&id| t.is_table(id)).into_iter().flat_map(|id| t.children(id));
+    tables(t.root(), "option").filter(|&at| t.is_table(at)).map(move |at| {
         let variable = text(t, at, "variable");
-        let values = rows(t, at, "values").filter_map(|v| Some((t.key(v).to_owned(), t.integer(v)?.try_into().ok()?))).collect();
+        let values = tables(at, "values").filter_map(|v| Some((t.key(v).to_owned(), t.integer(v)?.try_into().ok()?))).collect();
         (t.key(at), Identity { variable, values })
     })
 }
@@ -72,17 +73,36 @@ impl Mesh {
             .chain(t.path(self.table, &["two_exports", "piece"])).collect()
     }
 
-    /// The material names used by runs, layers and resource readers in the same tree.
+    /// Material sites from runs, layers and resource readers. Skips malformed lists and rows.
     pub fn worn(&self, t: &Tree<'_>) -> Vec<Id> {
-        let readers = self.resources.iter().flat_map(|&at| rows(t, at, "readers"));
-        let layers = self.components.iter().flat_map(|c| rows(t, c.table, "layers"));
-        self.components.iter().flat_map(|c| &c.runs).filter_map(|r| r.material)
-            .chain(readers.chain(layers).filter_map(|id| t.get(id, "material"))).collect()
+        self.material_sites(t).flatten().collect()
+    }
+
+    /// Collect material sites for an edit. Refuses malformed lists, rows and non-string material names.
+    /// Check the export's unread blocks separately before relying on a complete inventory.
+    pub fn checked_worn(&self, t: &Tree<'_>) -> Result<Vec<Id>, Id> {
+        self.material_sites(t).map(|site| {
+            let at = site?;
+            (t.shape(at) == Shape::String).then_some(at).ok_or(at)
+        }).collect()
+    }
+
+    fn material_sites<'t>(&'t self, t: &'t Tree<'_>) -> impl Iterator<Item = Result<Id, Id>> + 't {
+        let runs = self.components.iter().flat_map(|c| &c.runs).filter_map(|r| r.material).map(Ok);
+        let readers = self.resources.iter().filter_map(|&at| t.get(at, "readers"));
+        let layers = self.components.iter().filter_map(|c| t.get(c.table, "layers"));
+        runs.chain(readers.chain(layers).flat_map(|list| {
+            let array = crate::array(t, list);
+            let error = array.is_none().then_some(Err(list));
+            error.into_iter().chain(array.into_iter().flat_map(|at| t.children(at)).filter_map(|id| {
+                if t.is_table(id) { t.get(id, "material").map(Ok) } else { Some(Err(id)) }
+            }))
+        }))
     }
 }
 
 impl Export {
-    /// The one mesh that states vertices, else the only mesh. None where ambiguous.
+    /// The one mesh with a decodable vertex count, else the only mesh. None where ambiguous.
     pub fn only(&self) -> Option<&Mesh> {
         let mut drawing = self.meshes.iter().filter(|m| m.vertices.is_some());
         match (drawing.next(), drawing.next(), self.meshes.as_slice()) {
@@ -92,7 +112,13 @@ impl Export {
     }
 }
 
-impl File<'_> {
+impl<'a> File<'a> {
+    /// Transfer the original parse to an export editor. Refuses other file kinds.
+    pub fn into_parsed_export(self) -> Result<stave_doc::Parsed<'a>, Error> {
+        self.require(Kind::Export)?;
+        Ok(self.parsed)
+    }
+
     /// Read all export blocks. Refuses other kinds. Bad block shapes and component numbers are listed in `unread`.
     pub fn export(&self) -> Result<Export, Error> {
         Ok(Export::from_tree(self.require(Kind::Export)?))

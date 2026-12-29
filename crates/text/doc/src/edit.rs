@@ -32,7 +32,7 @@ pub struct Edits<'t, 'a> {
     cuts: Vec<(Id, u32)>,
     added: Vec<(Id, String)>,
     opened: BTreeMap<(Option<u32>, String), opened::Opened>,
-    sets: Vec<(Id, Vec<String>, String)>,
+    sets: Vec<Set>,
     copies: Vec<(Id, String)>,
     pushes: Vec<(Id, String, String)>,
     removed: BTreeSet<Id>,
@@ -43,6 +43,11 @@ pub struct Edits<'t, 'a> {
     new: Vec<(Id, String)>,
     taken: Vec<(Id, String)>,
     failure: Option<Conflict>,
+}
+
+enum Set {
+    Value(Id, Vec<String>, String),
+    Lines(Id, String),
 }
 
 struct Splice {
@@ -327,7 +332,7 @@ impl<'t, 'a> Edits<'t, 'a> {
         }
         self.read(value);
         self.filled.insert(table);
-        self.sets.push((table, keys.iter().map(|key| key.to_string()).collect(), value.to_string()));
+        self.sets.push(Set::Value(table, keys.iter().map(|key| key.to_string()).collect(), value.to_string()));
         true
     }
 
@@ -371,6 +376,14 @@ impl<'t, 'a> Edits<'t, 'a> {
             (Made::Header, _) => {
                 let range = self.doc.block(tree.node(id));
                 let blank = |at: usize| self.doc.node_at(at).is_some_and(|n| n.kind == Kind::Trivia && n.span.of(self.doc.source()).trim().is_empty());
+                if range.clone().any(|at| self.doc.kind(at) == Some(Kind::Trivia) && !blank(at)) {
+                    for at in range {
+                        if let Some(node) = self.doc.node_at(at).filter(|n| n.kind != Kind::Trivia) {
+                            self.splice(node.span, Rank::Line, String::new());
+                        }
+                    }
+                    return self.take_out_headed(id);
+                }
                 let mut first = range.start;
                 while range.end >= self.doc.len() && first > 0 && blank(first - 1) {
                     first -= 1;

@@ -1,6 +1,6 @@
 # Reading and editing mod files
 
-**Status:** built, 2026-12-26. Supported file versions, Rust examples for all five files and shorthand for format 98 descriptions.
+**Status:** built, 2026-12-29. Supported file versions, Rust examples for all five files and shorthand for format 98 descriptions.
 
 ## Choosing a reader
 
@@ -12,7 +12,7 @@
 | `.overtone/state.toml` | `File::read(Kind::State, text)` | `version = 1`, also the default |
 | `overtone.profile.toml` | `File::read(Kind::Profile, text)` | `version = 2`, also the default |
 
-Stave 0.3.1 reads the same file versions as 0.2.0 and 0.3.0. No migration is needed.
+[Stave 0.4.0](0.4.0.md) reads the same file versions as 0.3.1. No migration is needed.
 Your application opens files, coordinates writes and saves the text Stave returns.
 [Host integration](DESIGN.md#steps) tracks which readers Overtone uses.
 
@@ -23,16 +23,16 @@ Add the crates you need to `Cargo.toml`. The description examples use `stave-int
 
 ```toml
 [dependencies]
-stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.3.1" }
-stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.3.1" }
-stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.3.1" }
+stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.4.0" }
+stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.4.0" }
+stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.4.0" }
 ```
 
 Use the same Git URL and tag for each crate. For [controls](CONTROLS.md), add `stave-controls` and
 `stave-intent`. For [conditions](CONDITIONS.md), add `stave-condition`. For [TOML edits](DIALECT.md),
 add `stave-doc`.
 
-Stave 0.3.1 uses [Lexicon](../CONTRIBUTING.md#lexicon-metronome-and-tacet) for keyboard
+Since 0.3.1, Stave uses [Lexicon](../CONTRIBUTING.md#lexicon-metronome-and-tacet) for keyboard
 and texture names. Earlier tags require private crates from Clef. If your application uses
 `xxmi-key` directly with Stave, switch to `key-chord` at the [revision Stave uses](../Cargo.toml)
 so the [shared types](BOUNDARIES.md#shared-types) match.
@@ -93,6 +93,9 @@ assert_eq!(changed, source.replace("Collar", "Lapel"));
 
 `export()` also exposes buffers, remaps, palettes, shape keys, skeletons, passes, resources,
 materials, options and shaders. Check `unread` for unknown blocks or malformed structures.
+Pass the original tree to `streams` and `Component::draws`. A `Field` distinguishes absent,
+malformed and decoded values. Use its node for spans. `write_stream` appends one inline value.
+The caller picks the path and order.
 [Supply the export](CONTROLS.md#what-a-caller-gives) to resolve option variables and values.
 
 ### Inspect an import
@@ -129,7 +132,11 @@ assert_eq!(file.state().unwrap().chosen["hood"], 0.0);
 assert_eq!(file.choose("hood", 1.0, None).unwrap(), "[chosen]\nHood = 1\n");
 ```
 
-`choose` refuses ambiguous spellings and nonnumeric values.
+`choose` refuses ambiguous spellings and nonnumeric values. For several changes, pass a slice of
+`StateEdit` to `edit_state`. `Switch` writes an integer and `Slider` writes a float. Both preserve
+positions. Use `Position` to set or remove one and `ClearPositions` to remove the table. The
+batch refuses mixed-case table headers and protects malformed rows. `StateError::operation`
+identifies the offending request when possible. A failure returns no edited text.
 
 ### Read a profile
 

@@ -5,6 +5,7 @@
 
 mod assets;
 mod diagnostics;
+mod prepared;
 mod references;
 mod rewrite;
 
@@ -13,12 +14,13 @@ mod tests;
 
 use std::sync::Arc;
 
-use stave_doc::{Document, Id, Parsed, Tree};
+use stave_doc::{Id, Tree};
 use stave_intent::Intent;
 
 use crate::{Controls, Given};
 
 pub use diagnostics::{Finding, Issue};
+pub use prepared::PreparedExport;
 pub use references::{Reference, Symbol, Usage};
 pub use rewrite::{Changed, Refusal};
 
@@ -35,7 +37,7 @@ pub use rewrite::{Changed, Refusal};
 pub struct Author<'t, 'a> {
     intent: &'t Intent<'a>,
     given: Given,
-    export: Option<(Document<'a>, Tree<'a>)>,
+    export: Option<PreparedExport<'a>>,
     controls: Arc<Controls>,
     findings: std::sync::OnceLock<diagnostics::Checked<'t, 'a>>,
     index: std::sync::OnceLock<references::Index>,
@@ -44,13 +46,17 @@ pub struct Author<'t, 'a> {
 impl<'t, 'a> Author<'t, 'a> {
     /// Read with optional game facts and export text. A fault leaves the rest available to inspect.
     pub fn read(intent: &'t Intent<'a>, given: &Given, export: Option<&'a str>) -> Self {
-        Self::snapshot(intent, given, export, |facts| Arc::new(Controls::read(intent, facts)))
+        Self::snapshot(intent, given, export.map(PreparedExport::read), |facts| Arc::new(Controls::read(intent, facts)))
     }
 
-    fn snapshot(intent: &'t Intent<'a>, given: &Given, export: Option<&'a str>, resolve: impl FnOnce(&Given) -> Arc<Controls>) -> Self {
-        let export = export.map(|text| Parsed::read(text).into_parts());
+    /// Read beside a prepared export. Syntax or version faults suppress identities and edits.
+    pub fn with_export(intent: &'t Intent<'a>, given: &Given, export: &PreparedExport<'a>) -> Self {
+        Self::snapshot(intent, given, Some(export.clone()), |facts| Arc::new(Controls::read(intent, facts)))
+    }
+
+    fn snapshot(intent: &'t Intent<'a>, given: &Given, export: Option<PreparedExport<'a>>, resolve: impl FnOnce(&Given) -> Arc<Controls>) -> Self {
         let given = match &export {
-            Some((_, tree)) if Self::editable(tree) => given.using_export(tree),
+            Some(prepared) => given.with_export(prepared.identities()),
             _ => given.clone(),
         };
         let controls = resolve(&given);

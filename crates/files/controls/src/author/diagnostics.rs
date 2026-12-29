@@ -9,7 +9,7 @@ use stave_doc::{FaultKind, Id, Span};
 use stave_intent::{Intent, Site};
 use stave_schema::{correction, Validation};
 
-use super::Author;
+use super::{Author, PreparedExport};
 use crate::{Controls, Given, Wrong};
 
 /// What a reader found at one place, without conflating a future word with a misspelling.
@@ -87,7 +87,7 @@ impl<'t, 'a> Author<'t, 'a> {
     /// assert_eq!(revised.findings()[0].suggestion.as_deref(), Some("choices"));
     /// ```
     pub fn recheck<'n, 's>(&self, intent: &'n Intent<'s>, given: &Given, export: Option<&'s str>) -> Author<'n, 's> {
-        Self::revised(self.intent, &self.given, &mut self.controls.clone(), self.findings.get(), intent, given, export)
+        Self::revised(self.intent, &self.given, &mut self.controls.clone(), self.findings.get(), intent, given, export.map(PreparedExport::read))
     }
 
     /// Check the next description, moving unchanged switches when this view owns them.
@@ -104,12 +104,22 @@ impl<'t, 'a> Author<'t, 'a> {
     /// assert_eq!(view.controls().switch_called("hat").unwrap().default, 0);
     /// ```
     pub fn into_recheck<'n, 's>(mut self, intent: &'n Intent<'s>, given: &Given, export: Option<&'s str>) -> Author<'n, 's> {
-        Self::revised(self.intent, &self.given, &mut self.controls, self.findings.get(), intent, given, export)
+        Self::revised(self.intent, &self.given, &mut self.controls, self.findings.get(), intent, given, export.map(PreparedExport::read))
+    }
+
+    /// Recheck beside a prepared export, retaining this view. Syntax or version faults suppress identities.
+    pub fn recheck_with_export<'n, 's>(&self, intent: &'n Intent<'s>, given: &Given, export: &PreparedExport<'s>) -> Author<'n, 's> {
+        Self::revised(self.intent, &self.given, &mut self.controls.clone(), self.findings.get(), intent, given, Some(export.clone()))
+    }
+
+    /// Recheck beside a prepared export, moving eligible controls. Syntax or version faults suppress identities.
+    pub fn into_recheck_with_export<'n, 's>(mut self, intent: &'n Intent<'s>, given: &Given, export: &PreparedExport<'s>) -> Author<'n, 's> {
+        Self::revised(self.intent, &self.given, &mut self.controls, self.findings.get(), intent, given, Some(export.clone()))
     }
 
     fn revised<'n, 's>(
         before: &Intent<'_>, facts: &Given, controls: &mut Arc<Controls>, checked: Option<&Checked<'_, '_>>,
-        intent: &'n Intent<'s>, given: &Given, export: Option<&'s str>,
+        intent: &'n Intent<'s>, given: &Given, export: Option<PreparedExport<'s>>,
     ) -> Author<'n, 's> {
         let next = Author::snapshot(intent, given, export, |given| {
             if facts == given {

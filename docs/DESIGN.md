@@ -1,6 +1,6 @@
 # Stave design decisions
 
-**Status:** design, 2026-12-26. Stave reads and edits all five mod files. Overtone has adopted steps 1–3.
+**Status:** partly built, 2026-12-29. Stave reads and edits all five mod files. Overtone has adopted steps 1–3.
 
 ## Scope
 
@@ -10,6 +10,20 @@ without installing a game.
 
 [File formats](FILES.md) lists the supported versions and APIs.
 [Project boundaries](BOUNDARIES.md) identifies which project owns each operation.
+
+## Reader dependencies and table reuse
+
+The two file readers stand apart. Controls depend on both. Reversing either edge would bring
+the editor into a reader. The rules check build and normal dependencies, including the full
+dependency tree of the companion reader.
+
+Hosts can use `Held::read` for one judged table and its optional digest, and decide when to
+evict it. The existing `Cache` keeps one current slot per optional game. A hit requires both
+revision and source. Identical bytes can yield different decisions for written and staged
+tables. Keying only by digest would reuse the wrong decision. Supplying no game skips a
+comparison that even an empty game name requests. Recheck a seed's identity when installing
+its slot, since another reader can fill it after the first lookup. Release the mutex before
+dropping the retired value. A caller's destructor can itself ask for a table.
 
 ## Shared names
 
@@ -36,8 +50,10 @@ the text produced by the previous one.
 
 **Checking edits.** `Edits::try_apply_with` gives the file reader the document and tree it just
 checked. Both `Intent::from_parsed` and `File::from_parsed` accept that pair, so callers can
-reuse the parser's work. The reader can refuse the entire batch
-without returning changed text. This keeps version and meaning checks in the file layer.
+reuse the parser's work. A checked export passes its `Parsed` value to the editor intact.
+`Parsed::edits` binds the batch to the original tree, avoiding a separate document argument
+that could belong to another revision. The editor checks the header before opening any export
+edit. The reader can refuse a batch without returning changed text.
 Rename verification checks each distinct pair of original and updated conditions once.
 
 A general TOML serializer would rewrite unrelated text. The `toml` crate instead serves as an
@@ -119,6 +135,27 @@ Moving Overtone's entire format implementation here would introduce dependencies
 game layouts and the INI evaluator. Stave keeps its APIs independent of these components.
 The host can run in a game process, a desktop application or another environment with its own
 file access rules.
+
+**Original declarations.** `streams` and `Component::draws` borrow the original export in source
+order. `Field` retains a node even on a bad value. Flattening an override into an inherited
+stream would lose the site of a bad declaration. Treating every field error as an unread
+inventory would stop independent checks. `Mesh::checked_worn` rejects malformed lists and
+material sites for edits. This keeps a misshapen layer from being rewritten as a known row.
+Audition decides what each draw can use. Writers can share `write_stream` for the inline
+value. Ordering, paths and omission rules vary by caller.
+
+**Editor lifetime.** A `PreparedExport` shares the document, tree and option identities. It
+classifies the header once and projects records on demand. A description with local materials
+can reuse the set of worn names. Incomplete evidence suppresses advice about unused materials.
+A global cache would need an eviction policy and a key for unsaved text. The caller already
+knows when bytes change and can retain the previous view. Game facts are supplied separately.
+
+**State changes.** `edit_state` separates the numeric choice from its list position. The host
+knows when a change invalidates one position or the whole table. A list of repeated `choose`
+calls would both choose a policy implicitly and reparse every intermediate file. The batch
+indexes the requested names, walks each affected table and checks the final output once.
+A permanent index would cost every reader. Under a header, `Edits::insert_entries` groups
+new rows with plain spacing. Single `choose` calls keep their existing alignment.
 
 ## Steps
 
