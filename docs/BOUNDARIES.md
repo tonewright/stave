@@ -31,7 +31,9 @@ game. Overtone still imports it from the table codec. Move it when that game's f
 Audition reads a description and its original export through Stave. It binds references, checks
 draws against supplied file lengths and reports which checks lack evidence. Stave's
 [`Author::audit`](CONTROLS.md) also checks some mesh and material references for editors.
-The [0.4.0 plan](0.4.0.md) addresses that overlap. Stave has no dependency on Audition or XXMI.
+Use `Author::editorial` when Audition handles materials. It keeps unused condition and mesh
+findings. See the [diagnostic comparison](0.4.0.md) before combining reports. Stave has no
+dependency on Audition or XXMI.
 
 Transcription writes native text and reads it back through Stave. It checks that meshes, ranges
 and controls match the conversion it intended. A file can read correctly and still describe the

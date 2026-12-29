@@ -166,9 +166,11 @@ collection even where the tree skipped an entry. State edits require an explicit
 Profile edits find one member in the source list because projecting it can drop malformed rows.
 Neither operation allocates a serial, chooses a path or acquires a lock.
 
-`projected_runs` explicitly uses an unchanged
+Prepared facts share immutable identity maps. `projected_runs` explicitly uses an unchanged
 projection because a caller can mutate public records. `draws` keeps reading the original tree.
-Shared writers stop at the fields both producers spell alike.
+Shared writers stop at the fields both producers spell alike. `editorial` reuses the reference
+index and omits the material audit for hosts running Audition. A second validator here would
+duplicate decisions about native reachability and severity.
 
 ## Steps
 

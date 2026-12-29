@@ -56,7 +56,7 @@ impl<'t, 'a> Author<'t, 'a> {
 
     fn snapshot(intent: &'t Intent<'a>, given: &Given, export: Option<PreparedExport<'a>>, resolve: impl FnOnce(&Given) -> Arc<Controls>) -> Self {
         let given = match &export {
-            Some(prepared) => given.with_export(prepared.identities()),
+            Some(prepared) => prepared.given(given),
             _ => given.clone(),
         };
         let controls = resolve(&given);

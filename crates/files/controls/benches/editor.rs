@@ -90,6 +90,11 @@ fn editor(n: usize, repeats: u32) {
         writeln!(options, "[option.key{i}]\nchoices=[0,1,2]\ndefault=1").unwrap();
     }
     options.push_str("[mesh.body]\nscale=1\n");
+    let identities = options.replace("format=98", "export=35").replace("choices=[0,1,2]\ndefault=1", "values={a=1,b=2}");
+    let prepared = PreparedExport::read(&identities);
+    assert_eq!(prepared.given(&given).identity("KEY0").unwrap().values.len(), 2);
+    measure("prepare export options", repeats, || PreparedExport::read(&identities));
+    measure("share export options", repeats, || prepared.given(&given));
     let adjusted = options.replace("scale=1", "scale=1.5");
     let existing = Intent::read(&options);
     let revised = Intent::read(&adjusted);
@@ -133,6 +138,8 @@ fn editor(n: usize, repeats: u32) {
     let view = Author::read(&graph, &given, Some("export=35\n"));
     assert_eq!(view.audit().iter().filter(|f| f.issue == stave_controls::Issue::UnusedMaterial).count(), 1);
     measure("material audit", repeats, || view.audit());
+    assert!(view.editorial().is_empty());
+    measure("warm editorial references", repeats, || view.editorial());
 
     let record = File::read(Kind::State, &state).unwrap();
     measure("edit saved state", repeats, || record.choose("key0", 2.0, None).unwrap());
@@ -209,6 +216,9 @@ fn export_edits(n: usize, repeats: u32) {
     let audit = || original.recheck_with_export(&edit, &given, &export).audit();
     assert_eq!(audit(), Author::read(&edit, &given, Some(&materials)).audit());
     measure("prepared recheck and audit", repeats, audit);
+    let editorial = || original.recheck_with_export(&edit, &given, &export).editorial();
+    assert!(editorial().is_empty());
+    measure("recheck and editorial", repeats, editorial);
 }
 
 fn main() {

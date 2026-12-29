@@ -103,6 +103,7 @@ also run `stave_schema::validate(&intent.tree)`.
 | --- | --- |
 | `findings()` | Cached syntax, schema, control and condition diagnostics in source order. Includes original declaration spans and spelling suggestions when available. |
 | `diagnostics()` | An owned copy of the findings. |
+| `editorial()` | Unused conditions and mesh references when Audition checks materials. |
 | `audit()` | Unused conditions and materials, missing or unchecked targets, and cycles in `over` or `like`. |
 | `symbols()` | Declared names for completion. |
 | `uses(symbol)` | Borrowed occurrences from the lazy reference index, including the declaration. |
@@ -124,9 +125,11 @@ Keep the previous view until the new one has been checked. Pass the current game
 export each time. The new view borrows the new description and export. You can drop the old
 view as soon as `recheck` returns.
 
-For many edits beside one export, the [0.4.0 API](0.4.0.md) offers
-`PreparedExport::read`. To reuse an existing parse, give `PreparedExport::from_file`
-a checked export. Pass it to `Author::with_export`, then `recheck_with_export` or
+Prepare an export with `PreparedExport::read`, `from_file` for a checked export or `from_parsed`
+for an existing parse including a fragment. `prepared.given(&facts)` shares identities with
+`Controls::read`. `Given::identity` uses the first table per ASCII-folded key. An absent table falls
+back to caller facts. Invalid fields in an existing table are skipped. Pass the snapshot to
+`Author::with_export`, then `recheck_with_export` or
 `into_recheck_with_export`. Prepare again whenever the export bytes change, even for a comment.
 Check `is_versioned()` and `records().unread` before relying on a complete inventory.
 

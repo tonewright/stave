@@ -328,6 +328,16 @@ impl Author<'_, '_> {
     /// Check declarations and their targets separately from syntax and type checks. Missing export facts
     /// leave mesh names unchecked. A named condition used nowhere is advisory.
     pub fn audit(&self) -> Vec<Finding> {
+        self.check_references(true)
+    }
+
+    /// Check unused conditions and mesh references when a native validator handles materials.
+    /// Missing export facts leave mesh names unchecked. Rename checks are unchanged.
+    pub fn editorial(&self) -> Vec<Finding> {
+        self.check_references(false)
+    }
+
+    fn check_references(&self, include_materials: bool) -> Vec<Finding> {
         let t = &self.intent.tree;
         let mut out = Vec::new();
         let exported = self.export.as_ref().filter(|e| e.is_versioned());
@@ -339,7 +349,36 @@ impl Author<'_, '_> {
                 }
             }
         }
-        let mut meshes = BTreeSet::new();
+        if include_materials {
+            self.check_materials(index, exported, &mut out);
+        }
+        if let Some(entries) = index.names.get(&Space::Mesh) {
+            let mut meshes = BTreeSet::new();
+            let mut complete = false;
+            if let Some(prepared) = exported {
+                let export = prepared.records();
+                complete = export.unread.is_empty();
+                meshes.extend(export.meshes.iter().map(|mesh| prepared.tree().key(mesh.table)));
+            }
+            for (name, entry) in entries {
+                if meshes.contains(name.as_str()) {
+                    continue;
+                }
+                let suggestion = stave_schema::correction(name, meshes.iter().copied());
+                for r in &entry.found {
+                    let issue = if complete { Issue::MissingMesh } else { Issue::UncheckedMesh };
+                    out.push(Finding::new(r.span, issue, suggestion));
+                }
+            }
+        }
+        out.sort_by_key(|f| f.span.from);
+        out
+    }
+
+    fn check_materials(&self, index: &Index, exported: Option<&super::PreparedExport<'_>>, out: &mut Vec<Finding>) {
+        let t = &self.intent.tree;
+        let Some(entries) = index.names.get(&Space::Material) else { return };
+        let declared = &self.intent.materials;
         let mut materials = BTreeSet::new();
         let mut worn = None;
         let mut complete = false;
@@ -348,17 +387,16 @@ impl Author<'_, '_> {
             let export = prepared.records();
             complete = export.unread.is_empty();
             for mesh in &export.meshes {
-                meshes.insert(tree.key(mesh.table));
                 materials.extend(mesh.materials.iter().map(|&id| tree.key(id)));
             }
-            if !self.intent.materials.is_empty() {
+            if !declared.is_empty() {
                 worn = prepared.worn();
             }
         }
-        let local: BTreeMap<_, _> = self.intent.materials.iter().enumerate().map(|(i, m)| (t.key(m.table), i)).collect();
+        let local: BTreeMap<_, _> = declared.iter().enumerate().map(|(i, m)| (t.key(m.table), i)).collect();
         materials.extend(local.keys().copied());
         let mut links = BTreeMap::new();
-        let edges: Vec<_> = self.intent.materials.iter().map(|m| {
+        let edges: Vec<_> = declared.iter().map(|m| {
             [m.over, m.like].map(|id| {
                 let at = id?;
                 links.insert(at, m.like == id);
@@ -370,31 +408,29 @@ impl Author<'_, '_> {
             })
         }).collect();
         let mut roots = Vec::new();
-        for (space, valid) in [(Space::Material, &materials), (Space::Mesh, &meshes)] {
-            let Some(entries) = index.names.get(&space) else { continue };
-            for (name, e) in entries {
-                if let Some(worn) = worn.filter(|_| space == Space::Material) {
-                    if let Some(&i) = local.get(name.as_str()) {
-                        let direct = e.found.iter().any(|r| Some(r.at) != e.declaration && !links.contains_key(&r.at));
-                        if direct || worn.contains(name.as_str()) {
-                            roots.push(i);
-                        }
+        for (name, e) in entries {
+            if let Some(worn) = worn {
+                if let Some(&i) = local.get(name.as_str()) {
+                    let direct = e.found.iter().any(|r| Some(r.at) != e.declaration && !links.contains_key(&r.at));
+                    if direct || worn.contains(name.as_str()) {
+                        roots.push(i);
                     }
                 }
-                let mut suggestion = None;
-                for r in &e.found {
-                    let issue = match space {
-                        Space::Material if links.get(&r.at) == Some(&true) && !local.contains_key(name.as_str()) => Issue::MissingMaterial,
-                        _ if valid.contains(name.as_str()) => continue,
-                        Space::Material if matches!(name.as_str(), "game" | "neutral") || name == "own" && t.key(r.at) == "over" => continue,
-                        Space::Material if !complete => Issue::UncheckedMaterial,
-                        Space::Material => Issue::MissingMaterial,
-                        _ if !complete => Issue::UncheckedMesh,
-                        _ => Issue::MissingMesh,
-                    };
-                    let suggested = *suggestion.get_or_insert_with(|| stave_schema::correction(name, valid.iter().copied()));
-                    out.push(Finding::new(r.span, issue, suggested));
-                }
+            }
+            let mut suggestion = None;
+            for r in &e.found {
+                let issue = if links.get(&r.at) == Some(&true) && !local.contains_key(name.as_str()) {
+                    Issue::MissingMaterial
+                } else if materials.contains(name.as_str()) || matches!(name.as_str(), "game" | "neutral")
+                    || name == "own" && t.key(r.at) == "over" {
+                    continue;
+                } else if complete {
+                    Issue::MissingMaterial
+                } else {
+                    Issue::UncheckedMaterial
+                };
+                let suggested = *suggestion.get_or_insert_with(|| stave_schema::correction(name, materials.iter().copied()));
+                out.push(Finding::new(r.span, issue, suggested));
             }
         }
         if worn.is_some() {
@@ -405,7 +441,7 @@ impl Author<'_, '_> {
                     roots.extend(edges[i].iter().flatten().map(|&(_, next)| next));
                 }
             }
-            for (material, used) in self.intent.materials.iter().zip(used) {
+            for (material, used) in declared.iter().zip(used) {
                 if !used {
                     out.push(Finding::new(t.key_span(material.table), Issue::UnusedMaterial, None));
                 }
@@ -428,7 +464,5 @@ impl Author<'_, '_> {
                 }
             }
         }
-        out.sort_by_key(|f| f.span.from);
-        out
     }
 }
