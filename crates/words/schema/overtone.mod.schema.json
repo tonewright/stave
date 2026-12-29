@@ -820,6 +820,10 @@
         "effectmask": {
           "description": "Where a passing effect of the game lands on this part, replaced on this part only.",
           "$ref": "#/definitions/role"
+        },
+        "dyemask": {
+          "description": "Which of the game's dyes colours each spot, one dye a channel, replaced on this part only; black keeps them all off.",
+          "$ref": "#/definitions/role"
         }
       }
     },
@@ -1208,6 +1212,10 @@
         "effectmask": {
           "description": "Where a passing effect of the game lands on this part, replaced on this part only.",
           "$ref": "#/definitions/role"
+        },
+        "dyemask": {
+          "description": "Which of the game's dyes colours each spot, one dye a channel, replaced on this part only; black keeps them all off.",
+          "$ref": "#/definitions/role"
         }
       }
     },
@@ -1594,6 +1602,10 @@
         },
         "effectmask": {
           "description": "Where a passing effect of the game lands on this part, replaced on this part only.",
+          "$ref": "#/definitions/role"
+        },
+        "dyemask": {
+          "description": "Which of the game's dyes colours each spot, one dye a channel, replaced on this part only; black keeps them all off.",
           "$ref": "#/definitions/role"
         },
         "hlsl": {

@@ -137,7 +137,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 [[package]]
 name = "key-chord"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/lexicon?rev=e68bb672b3be987ebc1716f772505715d948c92c#e68bb672b3be987ebc1716f772505715d948c92c"
+source = "git+https://github.com/tonewright/lexicon?rev=4dab5ae69238ac363e3dd6b2e2ea73b5571ecd6b#4dab5ae69238ac363e3dd6b2e2ea73b5571ecd6b"
 dependencies = [
  "serde",
 ]
@@ -386,7 +386,7 @@ dependencies = [
 [[package]]
 name = "texture-words"
 version = "0.1.0"
-source = "git+https://github.com/tonewright/lexicon?rev=e68bb672b3be987ebc1716f772505715d948c92c#e68bb672b3be987ebc1716f772505715d948c92c"
+source = "git+https://github.com/tonewright/lexicon?rev=4dab5ae69238ac363e3dd6b2e2ea73b5571ecd6b#4dab5ae69238ac363e3dd6b2e2ea73b5571ecd6b"
 
 [[package]]
 name = "tinyvec"
