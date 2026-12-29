@@ -248,7 +248,10 @@ fn refused(src: &str, change: impl Fn(&Tree<'_>, &mut Edits<'_, '_>)) {
 #[test]
 fn a_value_or_name_that_does_not_read_is_refused_whatever_the_file_held() {
     let src = "a = tru\nb = [\n  1,\n]\n\n[c.d]\nx = 1\n";
-    for value in ["[1", "", "1 2", "{ x = 1, x = 2 }", "{ x = 1 } y", "1\n[z]", "\"\"\"x\"\"\""] {
+    for value in ["0xF", "-2", "1_000", "+1.5e-2"] {
+        assert_eq!(edited("a=1", |tree, e| e.replace(at(tree, &["a"]), value)), format!("a={value}"));
+    }
+    for value in ["01", "1e", "0x", "+2__0", "[1", "", "1 2", "{ x = 1, x = 2 }", "{ x = 1 } y", "1\n[z]", "\"\"\"x\"\"\""] {
         refused(src, |tree, e| e.replace(at(tree, &["a"]), value));
         refused(src, |tree, e| e.push(at(tree, &["b"]), value));
         refused(src, |tree, e| e.add_line_before(tree.children(at(tree, &["b"])).next().unwrap(), value));

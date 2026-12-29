@@ -90,7 +90,10 @@ impl Edits<'_, '_> {
 
 fn checked<'a>(source: &'a str, written: &[Span]) -> Result<Parsed<'a>, Conflict> {
     let parsed = Parsed::read(source);
-    let new = |span: Span| written.iter().any(|w| span.from < w.to && w.from < span.to.max(span.from + 1));
+    let new = |span: Span| {
+        let next = written.partition_point(|w| w.to <= span.from);
+        written.get(next).is_some_and(|w| w.from < span.to.max(span.from + 1))
+    };
     if parsed.tree.faults().iter().any(|fault| new(fault.span)) {
         return Err(Conflict::InvalidOutput);
     }

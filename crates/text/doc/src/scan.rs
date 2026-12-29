@@ -29,6 +29,8 @@ pub struct Node {
     /// rest.
     pub(crate) tail: Span,
     pub(crate) double: bool,
+    /// The entry reached the end of the source inside a collection, even if its key was skipped.
+    pub unclosed: bool,
 }
 
 impl Node {
@@ -39,6 +41,7 @@ impl Node {
             head: Span::default(),
             tail: Span::default(),
             double: false,
+            unclosed: false,
         }
     }
 
@@ -49,16 +52,18 @@ impl Node {
             head: name,
             tail: Span::default(),
             double,
+            unclosed: false,
         }
     }
 
-    pub(crate) fn entry(span: Span, key: Span, value: Span) -> Self {
+    pub(crate) fn entry(span: Span, key: Span, value: Span, unclosed: bool) -> Self {
         Self {
             kind: Kind::Entry,
             span,
             head: key,
             tail: value,
             double: false,
+            unclosed,
         }
     }
 }
@@ -146,28 +151,29 @@ fn entry(b: &[u8], start: usize, at: usize, i: &mut usize) -> Option<Node> {
     while vs < b.len() && matches!(b[vs], b' ' | b'\t' | b'\r') {
         vs += 1;
     }
-    let (value_end, node_end) = value(b, vs);
+    let (value_end, node_end, unclosed) = value(b, vs);
     *i = node_end;
     Some(Node::entry(
         Span::new(start, node_end),
         key,
         trimmed(b, vs, value_end),
+        unclosed,
     ))
 }
 
-fn value(b: &[u8], start: usize) -> (usize, usize) {
+fn value(b: &[u8], start: usize) -> (usize, usize, bool) {
     let mut i = start;
     let mut depth = 0i32;
     loop {
         if i >= b.len() {
-            return (i, i);
+            return (i, i, depth > 0);
         }
         match b[i] {
             b'\'' => i = literal(b, i),
             b'"' => i = basic(b, i),
             b'#' => {
                 if depth <= 0 {
-                    return (i, line_end(b, i));
+                    return (i, line_end(b, i), false);
                 }
                 // A comment inside an array is the array's, not the value's
                 // end: `draw = [` spans lines and a note between its entries
@@ -176,7 +182,7 @@ fn value(b: &[u8], start: usize) -> (usize, usize) {
             }
             b'\n' => {
                 if depth <= 0 {
-                    return (i, i + 1);
+                    return (i, i + 1, false);
                 }
                 i += 1;
             }

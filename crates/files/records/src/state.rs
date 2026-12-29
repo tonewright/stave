@@ -3,9 +3,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use stave_doc::{Id, Tree};
+use stave_doc::{Id, Parsed, Tree};
 
-use crate::{rows, Error, File, Kind};
+mod legacy;
+#[cfg(test)]
+mod tests;
+pub(super) use legacy::check_legacy;
+
+use crate::{rows, Error, File, Kind, Reader};
 
 /// Exact values and list positions by folded variable, and the shape values as stated.
 #[derive(Debug, Default, PartialEq)]
@@ -19,15 +24,55 @@ pub(crate) fn values(t: &Tree<'_>, at: Id) -> BTreeMap<String, f64> {
     t.entries(at).filter_map(|(name, v)| Some((name.to_ascii_lowercase(), t.float(v)?))).collect()
 }
 
-impl File<'_> {
+/// How an explicit value edit treats case variants already present in `chosen`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ChoiceKeys {
+    /// Refuse an ambiguous choice.
+    Unique,
+    /// Update every numeric spelling. Other tables still require unique keys.
+    All,
+}
+
+/// What to do if the destination of a rename already exists.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Taken {
+    /// Refuse the rename.
+    Refuse,
+    /// Remove a valid destination only where the original key is present.
+    Replace,
+}
+
+impl<'a> File<'a> {
+    /// Read a hand-edited state with semicolon comments, opaque `[*]` blocks and case-insensitive
+    /// headers. Refuses unsupported versions, ambiguous sections and dotted or inline state tables.
+    ///
+    /// ```
+    /// use stave_records::{File, StateEdit};
+    /// let state = File::read_legacy_state("; note\n[Chosen]\nHat=0").unwrap();
+    /// assert_eq!(state.edit_state(&[StateEdit::Switch("hat", 1)]).unwrap(), "; note\n[Chosen]\nHat=1");
+    /// ```
+    pub fn read_legacy_state(source: &'a str) -> Result<Self, Error> {
+        Self::checked(Reader::LegacyState, Parsed::read(source))
+    }
+
+    fn spelling(&self, key: &'static str) -> &str {
+        if self.reader == Reader::LegacyState {
+            let t = self.tree();
+            if let Some((name, _)) = t.entries(t.root()).find(|(name, _)| name.eq_ignore_ascii_case(key)) {
+                return name;
+            }
+        }
+        key
+    }
+
     /// Read a state, skipping non-numbers and taking the last value of a variable. Refuses other kinds.
     pub fn state(&self) -> Result<State, Error> {
         let t = self.require(Kind::State)?;
         let root = t.root();
         Ok(State {
-            chosen: t.get(root, "chosen").map(|at| values(t, at)).unwrap_or_default(),
-            at: rows(t, root, "at").filter_map(|v| Some((t.key(v).to_ascii_lowercase(), t.integer(v)?.try_into().ok()?))).collect(),
-            shape: rows(t, root, "shape").filter_map(|v| Some((t.key(v).to_string(), t.float(v)?))).collect(),
+            chosen: t.get(root, self.spelling("chosen")).map(|at| values(t, at)).unwrap_or_default(),
+            at: rows(t, root, self.spelling("at")).filter_map(|v| Some((t.key(v).to_ascii_lowercase(), t.integer(v)?.try_into().ok()?))).collect(),
+            shape: rows(t, root, self.spelling("shape")).filter_map(|v| Some((t.key(v).to_string(), t.float(v)?))).collect(),
         })
     }
 
@@ -39,11 +84,39 @@ impl File<'_> {
         } else {
             StateEdit::Slider(name, value)
         };
-        self.write_state(&[change, StateEdit::Position(name, position)], Style::Aligned).map_err(|why| why.reason)
+        self.write_state(&[change, StateEdit::Position(name, position)], Style::Aligned, ChoiceKeys::Unique).map_err(|why| why.reason)
+    }
+
+    /// Rename a variable in `chosen` and `at` together. Refuses malformed or ambiguous
+    /// matches and a different existing destination unless `Taken::Replace` is requested.
+    pub fn rename_state(&self, from: &str, to: &str, taken: Taken) -> Result<String, Error> {
+        let t = self.require(Kind::State)?;
+        let mut moves = [None; 2];
+        for (slot, key) in moves.iter_mut().zip([self.spelling("chosen"), self.spelling("at")]) {
+            let find = |name| {
+                let mut request = [Request { index: 0, name, value: None, target: None }];
+                locate(t, key, &mut request, Style::Plain, None).map_err(|why| why.reason)?;
+                Ok::<_, Error>(request[0].target)
+            };
+            let Some(id) = find(from)? else { continue };
+            let other = if from.eq_ignore_ascii_case(to) { None } else { find(to)? };
+            if other.is_some() && taken == Taken::Refuse {
+                return Err(Error::Conflict(stave_doc::Conflict::NameTaken));
+            }
+            *slot = Some((id, other));
+        }
+        self.edit(|e| {
+            for (id, other) in moves.into_iter().flatten() {
+                if let Some(other) = other {
+                    e.remove(other);
+                }
+                e.rekey(id, to);
+            }
+        })
     }
 
     /// Apply changes in one batch. Refuses ambiguous keys, invalid numbers and overlapping requests.
-    /// Use lowercase table headers. Omit position changes to preserve all positions.
+    /// Use lowercase table headers for strict files. Omit position changes to preserve all positions.
     ///
     /// ```
     /// use stave_records::{File, Kind, StateEdit::*};
@@ -52,13 +125,20 @@ impl File<'_> {
     /// assert_eq!(out, "[chosen]\nx=1 # keep\n");
     /// ```
     pub fn edit_state(&self, changes: &[StateEdit<'_>]) -> Result<String, StateError> {
-        self.write_state(changes, Style::Plain)
+        self.edit_state_with(changes, ChoiceKeys::Unique)
     }
 
-    fn write_state(&self, changes: &[StateEdit<'_>], style: Style) -> Result<String, StateError> {
+    /// Like [`Self::edit_state`] with an explicit rule for existing choice spellings.
+    /// Refuses duplicate requests and malformed targets even when editing all spellings.
+    pub fn edit_state_with(&self, changes: &[StateEdit<'_>], keys: ChoiceKeys) -> Result<String, StateError> {
+        self.write_state(changes, Style::Plain, keys)
+    }
+
+    fn write_state(&self, changes: &[StateEdit<'_>], style: Style, keys: ChoiceKeys) -> Result<String, StateError> {
         let t = self.require(Kind::State).map_err(StateError::file)?;
         let mut chosen = Vec::new();
         let mut positions = Vec::new();
+        let mut shapes = Vec::new();
         let mut clear = None;
         for (index, &change) in changes.iter().enumerate() {
             let invalid = || StateError::at(index, Error::InvalidNumber);
@@ -71,6 +151,12 @@ impl File<'_> {
                     let value = n.map(i64::try_from).transpose().map_err(|_| invalid())?;
                     (&mut positions, name, value.map(|v| v.to_string()))
                 }
+                StateEdit::Shape(name, n) => {
+                    if n.is_some_and(|x| !x.is_finite()) {
+                        return Err(invalid());
+                    }
+                    (&mut shapes, name, n.map(stave_doc::float))
+                }
                 StateEdit::ClearPositions => {
                     if clear.is_some() || !positions.is_empty() {
                         return Err(StateError::overlap(index));
@@ -81,10 +167,13 @@ impl File<'_> {
             };
             batch.push(Request { index, name, value, target: None });
         }
-        locate(t, "chosen", &mut chosen, style)?;
-        locate(t, "at", &mut positions, style)?;
+        let (values, at, shape) = (self.spelling("chosen"), self.spelling("at"), self.spelling("shape"));
+        let mut extra = Vec::new();
+        locate(t, values, &mut chosen, style, (keys == ChoiceKeys::All).then_some(&mut extra))?;
+        locate(t, at, &mut positions, style, None)?;
+        locate(t, shape, &mut shapes, style, None)?;
         let remove = if let Some(index) = clear {
-            let table = section(t, "at", index)?;
+            let table = section(t, at, index)?;
             if let Some(id) = table {
                 let mut names = BTreeSet::new();
                 for (key, at) in t.entries(id) {
@@ -98,10 +187,14 @@ impl File<'_> {
             None
         };
         self.edit(|e| {
-            apply(e, t.root(), "chosen", chosen, style);
-            apply(e, t.root(), "at", positions, style);
+            for (id, index) in extra {
+                e.replace(id, chosen[index].value.as_ref().unwrap());
+            }
+            apply(e, t.root(), values, chosen, style);
+            apply(e, t.root(), at, positions, style);
+            apply(e, t.root(), shape, shapes, style);
             if let Some(table) = remove {
-                e.remove(table);
+                if self.reader == Reader::LegacyState { e.remove_in_place(table); } else { e.remove(table); }
             }
         }).map_err(StateError::file)
     }
@@ -116,6 +209,8 @@ pub enum StateEdit<'a> {
     Slider(&'a str, f64),
     /// Set a position, or remove just this entry with `None`.
     Position(&'a str, Option<usize>),
+    /// Write a finite number in `shape` or delete that key with `None`. Zero is a value.
+    Shape(&'a str, Option<f64>),
     /// Remove the whole position table. Refuses malformed rows and any other position operation.
     ClearPositions,
 }
@@ -151,6 +246,10 @@ struct Request<'a> {
     target: Option<Id>,
 }
 
+fn valid_value(t: &Tree<'_>, key: &str, id: Id) -> bool {
+    if key.eq_ignore_ascii_case("at") { position(t, id) } else { t.float(id).is_some() }
+}
+
 fn position(t: &Tree<'_>, id: Id) -> bool {
     t.integer(id).is_some_and(|n| n >= 0)
 }
@@ -165,7 +264,7 @@ fn section(t: &Tree<'_>, key: &str, index: usize) -> Result<Option<Id>, StateErr
     Ok(table)
 }
 
-fn locate(t: &Tree<'_>, key: &str, requests: &mut [Request<'_>], style: Style) -> Result<(), StateError> {
+fn locate(t: &Tree<'_>, key: &str, requests: &mut [Request<'_>], style: Style, mut extra: Option<&mut Vec<(Id, usize)>>) -> Result<(), StateError> {
     let Some(first) = requests.first() else { return Ok(()) };
     let table = match style {
         Style::Plain => section(t, key, first.index)?,
@@ -194,15 +293,18 @@ fn locate(t: &Tree<'_>, key: &str, requests: &mut [Request<'_>], style: Style) -
             };
             let Some(i) = found else { continue };
             let request = &mut requests[i];
-            if request.target.replace(id).is_some() {
-                return Err(StateError::at(request.index, Error::Field(id)));
+            if let Some(previous) = request.target.replace(id) {
+                let Some(extra) = &mut extra else { return Err(StateError::at(request.index, Error::Field(id))) };
+                if t.float(previous).is_none() {
+                    return Err(StateError::at(request.index, Error::Field(previous)));
+                }
+                extra.push((previous, i));
             }
         }
     }
     for request in requests {
         if let Some(id) = request.target {
-            let valid = if key == "chosen" { t.float(id).is_some() } else { position(t, id) };
-            if !valid {
+            if !valid_value(t, key, id) {
                 return Err(StateError::at(request.index, Error::Field(id)));
             }
         }

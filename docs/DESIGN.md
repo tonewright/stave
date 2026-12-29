@@ -154,8 +154,15 @@ knows when bytes change and can retain the previous view. Game facts are supplie
 knows when a change invalidates one position or the whole table. A list of repeated `choose`
 calls would both choose a policy implicitly and reparse every intermediate file. The batch
 indexes the requested names, walks each affected table and checks the final output once.
+The text editor checks numeric replacements with the tree's number parser. Building a temporary
+document for each number adds allocations without checking anything else about that value.
 A permanent index would cost every reader. Under a header, `Edits::insert_entries` groups
 new rows with plain spacing. Single `choose` calls keep their existing alignment.
+
+**[0.5.0](0.5.0.md) editing.** An opt-in state reader checks the original document and retains
+the same policy for output. Prefixing old lines with comment markers shifts every later span.
+Permitting them in the general reader would change all files. The scanner reports an open
+collection even where the tree skipped an entry. State edits require an explicit collision rule.
 
 ## Steps
 

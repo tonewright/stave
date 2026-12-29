@@ -50,6 +50,11 @@ impl<'a> Parsed<'a> {
         Self { doc, tree }
     }
 
+    /// The original statements and trivia, using the same source offsets as the tree.
+    pub fn document(&self) -> &Document<'a> {
+        &self.doc
+    }
+
     /// The resolved tree, including any syntax faults.
     pub fn tree(&self) -> &Tree<'a> {
         &self.tree

@@ -143,6 +143,11 @@ fn editor(n: usize, repeats: u32) {
         assert_eq!(run().matches("=2\n").count(), size);
         measure(&format!("batch {size} state changes"), repeats, run);
     }
+    let legacy = state.replace("key", "; saved\nkey");
+    let legacy = File::read_legacy_state(&legacy).unwrap();
+    let run = || legacy.edit_state(&state_edits).unwrap();
+    assert_eq!(run().matches("=2\n").count(), n);
+    measure("batch with legacy comments", repeats, run);
     let upper = state.replace("key", "KEY");
     let case = File::read(Kind::State, &upper).unwrap();
     let run = || case.edit_state(&state_edits[..n.min(32)]).unwrap();

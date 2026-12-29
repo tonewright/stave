@@ -43,6 +43,10 @@ OVERTONE_LIBRARY="$library" cargo test --locked --release --no-fail-fast \
 | `stave-controls` | Valid format 98 descriptions expand unchanged. Spans are valid. Controls and findings match a fresh read after a prefix edit and a swap of two choices where available. |
 | `stave-records` | Export, state, import and profile views read successfully and empty edit batches preserve the original bytes. |
 
+The records check compares an in-memory state change with both readers on canonical files.
+It counts strict-only, legacy or mixed-case, and refused inputs separately. The strict corpus
+gate still reports syntax refusals. Use synthetic cases to exercise spellings absent from a library.
+
 ## Interpret failures
 
 One malformed file can fail both the independent parser comparison and the description check.

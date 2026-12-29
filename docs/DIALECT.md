@@ -10,6 +10,11 @@ without ending the key or header. An entry can span several lines if brackets
 remain open. The spans cover every byte. Until an edit occurs, `Document::render` returns the original
 string by reference, even for malformed input.
 
+`Parsed::document` exposes those nodes beside the resolved tree. `Node::unclosed` marks an entry
+that reaches the end inside a collection. In `[*]` followed by `x=[` it matters even though the
+invalid header keeps the entry out of the tree. The [legacy state reader](0.5.0.md) refuses
+this case because appending a section would put it inside the array.
+
 ## Meaning
 
 `Tree::of` resolves a document into tables, arrays and values. The following three **separate files**
@@ -111,6 +116,9 @@ fields. Additions to the same new mesh share a header.
 An unchanged result borrows the input. On failure, `Failure` identifies the operation by index
 when possible. The convenience functions `preamble` and `mesh` return the input unchanged on
 failure, which makes `batch` the better choice when a caller needs to distinguish failure from a no-op.
+
+`Edits::remove_in_place` keeps blank lines above a final table, including space a preceding
+opaque section owns. Ordinary `remove` may consume those lines.
 
 ## Spelling
 

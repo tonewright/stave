@@ -134,9 +134,9 @@ assert_eq!(file.choose("hood", 1.0, None).unwrap(), "[chosen]\nHood = 1\n");
 
 `choose` refuses ambiguous spellings and nonnumeric values. For several changes, pass a slice of
 `StateEdit` to `edit_state`. `Switch` writes an integer and `Slider` writes a float. Both preserve
-positions. Use `Position` to set or remove one and `ClearPositions` to remove the table. The
-batch refuses mixed-case table headers and protects malformed rows. `StateError::operation`
-identifies the offending request when possible. A failure returns no edited text.
+positions. `Position` sets or removes one and `ClearPositions` removes the table. The strict batch
+refuses mixed-case headers. `StateError::operation` identifies a bad request where possible.
+See [0.5.0](0.5.0.md) for `read_legacy_state`, shape changes, alias handling and renames.
 
 ### Read a profile
 
