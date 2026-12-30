@@ -43,15 +43,15 @@ fn editor(n: usize, repeats: u32) {
     let revised = source.replacen("when='hat'", "when='not hat'", 1);
     let next = Intent::read(&revised);
     let given = Given::default();
-    let author = Author::read(&it, &given, Some("export=35\n"));
-    let fresh = || Author::read(&next, &given, Some("export=35\n")).diagnostics();
+    let author = Author::read(&it, &given, Some("export=36\n"));
+    let fresh = || Author::read(&next, &given, Some("export=36\n")).diagnostics();
     assert!(author.findings().is_empty() && fresh().is_empty());
     let doc = Document::parse(&source);
     measure("scan document", repeats, || Document::parse(black_box(&source)));
     measure("build tree", repeats, || Tree::of(black_box(&doc)));
     measure("read description", repeats, || Intent::read(black_box(&source)));
     measure("fresh diagnostics", repeats, fresh);
-    let update = || author.recheck(&next, &given, Some("export=35\n")).diagnostics();
+    let update = || author.recheck(&next, &given, Some("export=36\n")).diagnostics();
     assert_eq!(update(), fresh());
     measure("incremental diagnostics", repeats, update);
     measure("paired switch rename", repeats, || author.rename(Symbol::Switch("hat"), "cap").unwrap());
@@ -90,7 +90,7 @@ fn editor(n: usize, repeats: u32) {
         writeln!(options, "[option.key{i}]\nchoices=[0,1,2]\ndefault=1").unwrap();
     }
     options.push_str("[mesh.body]\nscale=1\n");
-    let identities = options.replace("format=98", "export=35").replace("choices=[0,1,2]\ndefault=1", "values={a=1,b=2}");
+    let identities = options.replace("format=98", "export=36").replace("choices=[0,1,2]\ndefault=1", "values={a=1,b=2}");
     let prepared = PreparedExport::read(&identities);
     assert_eq!(prepared.given(&given).identity("KEY0").unwrap().values.len(), 2);
     measure("prepare export options", repeats, || PreparedExport::read(&identities));
@@ -135,7 +135,7 @@ fn editor(n: usize, repeats: u32) {
     }
 
     let graph = Intent::read(&materials);
-    let view = Author::read(&graph, &given, Some("export=35\n"));
+    let view = Author::read(&graph, &given, Some("export=36\n"));
     assert_eq!(view.audit().iter().filter(|f| f.issue == stave_controls::Issue::UnusedMaterial).count(), 1);
     measure("material audit", repeats, || view.audit());
     assert!(view.editorial().is_empty());
@@ -184,7 +184,7 @@ fn editor(n: usize, repeats: u32) {
 
 fn export_edits(n: usize, repeats: u32) {
     println!("\n{n} export runs");
-    let mut source = String::from("export=35\n[mesh.body.component.0]\nruns=[\n");
+    let mut source = String::from("export=36\n[mesh.body.component.0]\nruns=[\n");
     for i in 0..n {
         writeln!(source, "{{piece='piece{i}',at=[{},3]}},", i * 3).unwrap();
     }

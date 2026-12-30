@@ -123,7 +123,7 @@ use stave_controls::{Author, Given, PreparedExport};
 use stave_intent::Intent;
 
 let given = Given::default();
-let export = PreparedExport::read("export=35\n[option.hat]\nvariable='cap'\n");
+let export = PreparedExport::read("export=36\n[option.hat]\nvariable='cap'\n");
 let old = Intent::read("format=98\n[option.hat]\n");
 let view = Author::with_export(&old, &given, &export);
 assert!(view.findings().is_empty());

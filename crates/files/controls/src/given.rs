@@ -82,7 +82,7 @@ impl Given {
 
 #[test]
 fn bad_option_rows_cannot_hide_supplied_identities_and_the_first_spelling_wins() {
-    let text = "export=35\n[option]\nbad=1\n[option.hat]\nvariable='first'\n[option.Hat]\nvariable='last'\n";
+    let text = "export=36\n[option]\nbad=1\n[option.hat]\nvariable='first'\n[option.Hat]\nvariable='last'\n";
     let prepared = crate::PreparedExport::read(text);
     assert!(!prepared.records().unread.is_empty());
     let host = Identity { variable: Some("host".into()), values: Vec::new() };

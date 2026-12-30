@@ -17,7 +17,7 @@ use crate::given::Identities;
 /// ```
 /// use stave_controls::{Author, Given, PreparedExport};
 /// use stave_intent::Intent;
-/// let export = PreparedExport::read("export=35\n[mesh.body]\n");
+/// let export = PreparedExport::read("export=36\n[mesh.body]\n");
 /// let given = Given::default();
 /// let it = Intent::read("format=98\n[mesh.body]\nscale=1\n");
 /// let view = Author::with_export(&it, &given, &export);
@@ -136,7 +136,7 @@ fn prepared_facts_share_one_projection_and_never_reuse_an_old_export() {
     let host = Identity { variable: Some("fallback".into()), values: Vec::new() };
     let base = Given::default().identified("hat", host.clone());
     for text in ["[option.Hat]\nvalues={a=1,b=0x10,bad='x'}",
-        "export=35\n[option.hat.values]\na=1\nb=0x10\nbad='x'"] {
+        "export=36\n[option.hat.values]\na=1\nb=0x10\nbad='x'"] {
         let parsed = Parsed::read(text);
         let id = parsed.tree().get(parsed.tree().root(), "option").unwrap();
         let prepared = PreparedExport::from_parsed(parsed);
@@ -156,7 +156,7 @@ fn prepared_facts_share_one_projection_and_never_reuse_an_old_export() {
 
 #[test]
 fn checking_editorial_references_alone_never_walks_material_uses() {
-    let source = PreparedExport::read("export=35\n[mesh.a.component.0]\nruns=[{material='blue'}]");
+    let source = PreparedExport::read("export=36\n[mesh.a.component.0]\nruns=[{material='blue'}]");
     let empty = stave_intent::Intent::read("[option.hat]\n");
     assert!(Author::with_export(&empty, &Given::default(), &source).audit().is_empty());
     assert!(source.0.records.get().is_none());
