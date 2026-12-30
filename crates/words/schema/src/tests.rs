@@ -151,17 +151,16 @@ fn the_editor_offers_the_words_and_lists_the_control_reader_takes() {
 
 #[test]
 fn validation_uses_the_published_version_and_accepts_compute_buffers_and_rule_targets() {
-    let source = "format=98\n[[rule]]\nwhen='x'\nwear.Hat='Silk'\n[pass.fx]\ninputs.cs-cb1=false\nunknown=['cs-cb1']\n";
+    let source = &format!("format={}\n[[rule]]\nwhen='x'\nwear.Hat='Silk'\n[pass.fx]\ninputs.cs-cb1=false\nunknown=['cs-cb1']\n", crate::FORMAT);
     let tree = stave_doc::Tree::of(&stave_doc::Document::parse(source));
     let errors = crate::validate(&tree);
-    assert_eq!(tree.integer(tree.get(tree.root(), "format").unwrap()), Some(crate::FORMAT.into()));
     assert!(errors.iter().all(|v| matches!(v.expected, crate::Expected::Required(_)) && tree.key(v.at) == "fx"), "{errors:?}");
 }
 
 #[test]
 fn strict_validation_checks_required_fields_bounds_and_collection_types() {
     use crate::Expected;
-    let source = "format=97\n[option.x]\nchoices=[]\non.show=[3]\n[finish.M]\nrim={width=0}\n";
+    let source = "format=1\n[option.x]\nchoices=[]\non.show=[3]\n[finish.M]\nrim={width=0}\n";
     let tree = stave_doc::Tree::of(&stave_doc::Document::parse(source));
     let errors = crate::validate(&tree);
     assert!(errors.iter().any(|e| matches!(e.expected, Expected::Constant(_))));
@@ -176,18 +175,18 @@ fn rechecking_matches_a_full_validation_after_structural_and_value_edits() {
     use crate::{Validation, validate};
     use stave_doc::{Document, Tree};
     let versions = [
-        "format=98\n[option.x]\nchoices=['A','B']\nA.show=['X']\n[mesh.a]\nscale=1\n",
-        "format=98\n[mesh.a]\nscale=1\n[option.x]\nchoices=['A','B']\nA.show=['X']\n",
-        "format=98\n[option.y]\n[option.x]\nchoices=['A','B']\nA.show=[0]\n[mesh.a]\nscale=1\n",
-        "format=98\n[option.x]\nchoices=[]\nA.show=[0]\n[mesh.a]\nscale=1\n",
-        "format=98\n[option.x]\nchoices=[]\nA.show=[0]\n[mesh.a]\nscale='bad'\n",
-        "format=97\n[option.x]\nchoices=['A',3]\nA.show=[0]\n",
-        "format=98\n[option.x]\nchoices=[1,2]\n[option.x]\nchoices=[0]\n",
-        "format=98\noption={x={choices=['A','B']}}\n",
-        "format=98\n[[rule]]\nwhen='x'\n[[rule]]\nwhen=5\n",
-        "format=98\n[[rule]]\nwhen=5\n[[rule]]\nwhen='x'\n",
+        "format=NOW\n[option.x]\nchoices=['A','B']\nA.show=['X']\n[mesh.a]\nscale=1\n",
+        "format=NOW\n[mesh.a]\nscale=1\n[option.x]\nchoices=['A','B']\nA.show=['X']\n",
+        "format=NOW\n[option.y]\n[option.x]\nchoices=['A','B']\nA.show=[0]\n[mesh.a]\nscale=1\n",
+        "format=NOW\n[option.x]\nchoices=[]\nA.show=[0]\n[mesh.a]\nscale=1\n",
+        "format=NOW\n[option.x]\nchoices=[]\nA.show=[0]\n[mesh.a]\nscale='bad'\n",
+        "format=1\n[option.x]\nchoices=['A',3]\nA.show=[0]\n",
+        "format=NOW\n[option.x]\nchoices=[1,2]\n[option.x]\nchoices=[0]\n",
+        "format=NOW\noption={x={choices=['A','B']}}\n",
+        "format=NOW\n[[rule]]\nwhen='x'\n[[rule]]\nwhen=5\n",
+        "format=NOW\n[[rule]]\nwhen=5\n[[rule]]\nwhen='x'\n",
         "[option.x]\nchoices=['A','B']\nA.show=['X']\n",
-    ];
+    ].map(|text| text.replace("NOW", &crate::FORMAT.to_string()));
     let trees: Vec<_> = versions.iter().map(|s| Tree::of(&Document::parse(s))).collect();
     for a in &trees {
         let old = Validation::new(a);

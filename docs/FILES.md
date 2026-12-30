@@ -1,6 +1,6 @@
 # Reading and editing mod files
 
-**Status:** built, 2026-12-30. Supported file versions, Rust examples for all five files and shorthand for format 98 descriptions.
+**Status:** built, 2026-12-30. Supported file versions, Rust examples for all five files and shorthand for descriptions.
 
 ## Choosing a reader
 
@@ -26,14 +26,15 @@ Run each Rust example inside `fn main()`.
 
 ```rust
 use stave_intent::{edit::{batch, Change}, Intent};
+use stave_schema::FORMAT;
 
-let source = "format = 98\n[mesh.coat]\nscale = 1.0 # fit\n";
-let intent = Intent::read(source);
+let source = format!("format = {FORMAT}\n[mesh.coat]\nscale = 1.0 # fit\n");
+let intent = Intent::read(&source);
 assert!(intent.tree.faults().is_empty());
 assert!(stave_schema::validate(&intent.tree).is_empty());
 
 let updated = batch(&intent, &[Change::Mesh("coat", "scale", "1.25")]).unwrap();
-assert_eq!(updated, "format = 98\n[mesh.coat]\nscale = 1.25 # fit\n");
+assert_eq!(updated, source.replace("1.0", "1.25"));
 ```
 
 `Intent::read` can return a partial description. Check `tree.faults()` for syntax errors and
@@ -60,8 +61,8 @@ export, use a [paired edit](CONTROLS.md#rename-a-symbol).
 ```rust
 use stave_records::{File, Kind};
 
-let source = "export = 36\n[mesh.coat.component.0]\nruns = [{ piece = 'Collar', at = [0, 3] }]\n";
-let file = File::read(Kind::Export, source).unwrap();
+let source = Kind::Export.header() + "[mesh.coat.component.0]\nruns = [{ piece = 'Collar', at = [0, 3] }]\n";
+let file = File::read(Kind::Export, &source).unwrap();
 let export = file.export().unwrap();
 let run = &export.only().unwrap().components[0].runs[0];
 let changed = file.edit(|edits| edits.replace(run.piece.unwrap(), "'Lapel'")).unwrap();
@@ -92,12 +93,11 @@ Both run iterators keep the original row numbers, including malformed rows.
 ```rust
 use stave_records::{File, Kind};
 
-let source = "version = 24
-derive = 7
+let source = Kind::Import.header() + "derive = 7
 [picks]
 slots = [{ mesh = 'coat', place = 'cloth', replaces = [1, 2] }]
 ";
-let file = File::read(Kind::Import, source).unwrap();
+let file = File::read(Kind::Import, &source).unwrap();
 let import = file.import().unwrap();
 assert_eq!(import.picks[0].mesh, "coat");
 assert!(import.conflicts.is_empty());
@@ -167,14 +167,15 @@ malformed lists and non-string locations. Your application manages the serial.
 
 ## Shorter drafts
 
-`Intent::expand` converts inline choices to format 98. Use distinct names and one choice
+`Intent::expand` converts inline choices to the current format. Use distinct names and one choice
 syntax per list. Duplicate content fails expansion.
 
 ```rust
 use stave_intent::Intent;
+use stave_schema::FORMAT;
 
-let draft = "format = 98\n[option.Hair]\nchoices = [{ name = 'Short', show = 'Cap' }]\n";
-let expanded = Intent::read(draft).expand().unwrap();
+let draft = format!("format = {FORMAT}\n[option.Hair]\nchoices = [{{ name = 'Short', show = 'Cap' }}]\n");
+let expanded = Intent::read(&draft).expand().unwrap();
 let published = Intent::read(&expanded);
 assert!(published.tree.faults().is_empty());
 assert!(stave_schema::validate(&published.tree).is_empty());

@@ -7,15 +7,16 @@
 //!
 //! ```
 //! use stave_intent::{edit, Intent};
+//! use stave_schema::FORMAT;
 //!
-//! let text = "format = 98\n\n[option.Hair] # the one on F6\nchoices = [\"Short\", \"Long\"]\n";
-//! let intent = Intent::read(text);
+//! let text = format!("format = {FORMAT}\n\n[option.Hair] # the one on F6\nchoices = [\"Short\", \"Long\"]\n");
+//! let intent = Intent::read(&text);
 //! let hair = &intent.options[0];
 //! assert_eq!(intent.key(hair.table), "Hair");
 //! assert!(intent.unread.is_empty());
 //!
-//! let named = edit::preamble(text, "name", Some("\"Summer\""));
-//! assert_eq!(named, text.replace("format = 98\n", "format = 98\nname   = \"Summer\"\n"));
+//! let named = edit::preamble(&text, "name", Some("\"Summer\""));
+//! assert_eq!(named, text.replacen("\n", "\nname   = \"Summer\"\n", 1));
 //! ```
 
 mod card;

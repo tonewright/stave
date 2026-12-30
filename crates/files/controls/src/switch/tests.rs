@@ -76,8 +76,8 @@ fn what_moves_a_switch_is_its_kind_or_whether_a_key_does() {
 }
 
 #[test]
-fn format_98_keeps_display_keys_distinct_from_loader_aliases() {
-    let controls = read("format = 98\n[option.hat]\nkey = ['-', 'Subtract', 'CTRL VK_F6']\n");
+fn a_key_list_keeps_display_keys_distinct_from_loader_aliases() {
+    let controls = read("[option.hat]\nkey = ['-', 'Subtract', 'CTRL VK_F6']\n");
     assert!(controls.faults.is_empty());
     let keys = &controls.switches[0].binding.forward;
     assert_eq!(keys.iter().map(key_chord::printed).collect::<Vec<_>>(), ["-", "Subtract", "Ctrl+F6"]);

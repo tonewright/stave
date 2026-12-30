@@ -32,9 +32,9 @@ pub enum Failure {
 ///
 /// ```
 /// use stave_intent::{Intent, edit::{batch, Change}};
-/// let it = Intent::read("format = 98\n");
+/// let it = Intent::read("[mesh.hat]\nscale = 2\n");
 /// let text = batch(&it, &[Change::Mesh("coat", "scale", "1.5")]).unwrap();
-/// assert_eq!(text, "format = 98\n\n[mesh.coat]\nscale = 1.5\n");
+/// assert_eq!(text, "[mesh.hat]\nscale = 2\n\n[mesh.coat]\nscale = 1.5\n");
 /// ```
 pub fn batch<'a>(it: &Intent<'a>, changes: &[Change<'_>]) -> Result<Cow<'a, str>, Failure> {
     let tree = &it.tree;

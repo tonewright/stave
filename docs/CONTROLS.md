@@ -59,7 +59,7 @@ Conditions can still reference the switch. Use its default until the choices are
 Switches and looks accept one chord or a list of chords in `key` and `back`. The first chord
 is the display binding. A slider accepts one chord in each direction.
 
-Format 98 uses keyboard names such as `Ctrl+F6` and `Numpad7`. Use `-` for the main keyboard's
+A description uses keyboard names such as `Ctrl+F6` and `Numpad7`. Use `-` for the main keyboard's
 minus key and `Subtract` for the numeric keypad. Stave also reads legacy spellings such as
 `NO_CTRL VK_UP` and `CTRL VK_F6`. The slider writer prints `CTRL VK_F6` as `Ctrl+F6`.
 
@@ -121,14 +121,16 @@ If the export stays the same, prepare it once and reuse it across edits.
 ```rust
 use stave_controls::{Author, Given, PreparedExport};
 use stave_intent::Intent;
+use stave_records::Kind;
 
 let given = Given::default();
-let export = PreparedExport::read("export=36\n[option.hat]\nvariable='cap'\n");
-let old = Intent::read("format=98\n[option.hat]\n");
+let source = Kind::Export.header() + "[option.hat]\nvariable='cap'\n";
+let export = PreparedExport::read(&source);
+let old = Intent::read("[option.hat]\n");
 let view = Author::with_export(&old, &given, &export);
 assert!(view.findings().is_empty());
 
-let text = "format=98\n[option.hat]\nchoicse=[]\n";
+let text = "[option.hat]\nchoicse=[]\n";
 let next = Intent::read(text);
 let updated = view.recheck_with_export(&next, &given, &export);
 assert_eq!(updated.findings()[0].span.of(text), "choicse");
@@ -152,7 +154,7 @@ uses the supplied facts. It skips malformed fields in an existing table.
 `recheck` and `recheck_with_export` keep the old view usable. Their `into_recheck` variants
 consume it and can move unchanged controls. Both paths report locations in the new text.
 Call `editorial` or `audit` separately for reference checks. See
-[reuse rules](DESIGN.md#editing-format-98) for what triggers a fresh check.
+[reuse rules](DESIGN.md#editing-a-description) for what triggers a fresh check.
 
 ### Rename a symbol
 

@@ -79,10 +79,10 @@ impl<'t, 'a> Author<'t, 'a> {
     /// use stave_controls::{Author, Given};
     /// use stave_intent::Intent;
     /// let given = Given::default();
-    /// let first = Intent::read("format=98\n[option.hat]\n");
+    /// let first = Intent::read("[option.hat]\n");
     /// let view = Author::read(&first, &given, None);
     /// assert!(view.findings().is_empty());
-    /// let next = Intent::read("format=98\n[option.hat]\nchoicse=[]\n");
+    /// let next = Intent::read("[option.hat]\nchoicse=[]\n");
     /// let revised = view.recheck(&next, &given, None);
     /// assert_eq!(revised.findings()[0].suggestion.as_deref(), Some("choices"));
     /// ```
@@ -97,9 +97,9 @@ impl<'t, 'a> Author<'t, 'a> {
     /// use stave_controls::{Author, Given};
     /// use stave_intent::Intent;
     /// let given = Given::default();
-    /// let first = Intent::read("format=98\n[option.hat]\ndefault='on'\n[option.coat]\n");
+    /// let first = Intent::read("[option.hat]\ndefault='on'\n[option.coat]\n");
     /// let view = Author::read(&first, &given, None);
-    /// let second = Intent::read("format=98\n[option.hat]\ndefault='off'\n[option.coat]\n");
+    /// let second = Intent::read("[option.hat]\ndefault='off'\n[option.coat]\n");
     /// let view = view.into_recheck(&second, &given, None);
     /// assert_eq!(view.controls().switch_called("hat").unwrap().default, 0);
     /// ```

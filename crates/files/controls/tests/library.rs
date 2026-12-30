@@ -132,7 +132,7 @@ fn authoring_is_lossless_for_published_descriptions() {
     for path in &found {
         let text = std::fs::read_to_string(path).unwrap();
         let it = Intent::read(&text);
-        if it.format.and_then(|v| it.integer(v)) != Some(98) {
+        if it.format.and_then(|v| it.integer(v)) != Some(stave_schema::FORMAT.into()) {
             continue;
         }
         if !it.tree.faults().is_empty() {
@@ -187,7 +187,7 @@ fn authoring_is_lossless_for_published_descriptions() {
             swaps += 1;
         }
     }
-    eprintln!("{files} format 98 descriptions, {swaps} choice swaps, {refused} syntax refusals, findings {counts:?}, unused materials [current, base] {unused:?}");
+    eprintln!("{files} descriptions of this format, {swaps} choice swaps, {refused} syntax refusals, findings {counts:?}, unused materials [current, base] {unused:?}");
 }
 
 fn compare(next: &Author<'_, '_>, fresh: &Author<'_, '_>, path: &Path) {

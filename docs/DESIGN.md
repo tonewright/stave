@@ -58,7 +58,7 @@ valid header. Rename verification checks each distinct pair of old and new condi
 Tests compare results with the `toml` crate. The [dialect guide](DIALECT.md#meaning)
 lists the input Stave accepts for editing beyond standard TOML.
 
-## Editing format 98
+## Editing a description
 
 **Validation.** Stave loads the [JSON schema](../crates/words/schema/overtone.mod.schema.json)
 on demand. Editors can use the same nested keys, limits and patterns. Syntax faults remain
@@ -90,7 +90,7 @@ because the two links resolve different properties.
 An incomplete export cannot establish that a material is unused.
 
 **Authoring.** [Draft expansion](FILES.md#shorter-drafts) preserves choice order and
-produces format 98 without requiring other readers to upgrade. Authors choose which
+produces the current format without requiring other readers to upgrade. Authors choose which
 conditions to extract and name. Automatic extraction can separate a short expression
 from the piece it controls.
 

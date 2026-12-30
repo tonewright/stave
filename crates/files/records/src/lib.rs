@@ -39,7 +39,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// The version key and versions read, including the default for an omitted version.
+    /// The version key and versions read, including the default for an omitted version. This is the one place each
+    /// number is stated: a host reads its own from here.
     pub const fn versions(self) -> (&'static str, Versions) {
         match self {
             Self::State => ("version", Versions::new(1, 1).unstated_as(1)),
@@ -107,8 +108,9 @@ impl<'a> File<'a> {
     /// ```
     /// use stave_doc::Parsed;
     /// use stave_records::{File, Kind};
-    /// let parsed = Parsed::read("export = 36\n");
-    /// assert_eq!(File::from_parsed(Kind::Export, parsed).unwrap().version(), 36);
+    /// let source = Kind::Export.header();
+    /// let file = File::from_parsed(Kind::Export, Parsed::read(&source)).unwrap();
+    /// assert_eq!(file.version(), Kind::Export.versions().1.version());
     /// ```
     pub fn from_parsed(kind: Kind, parsed: Parsed<'a>) -> Result<Self, Error> {
         Self::checked(Reader::Strict(kind), parsed)
