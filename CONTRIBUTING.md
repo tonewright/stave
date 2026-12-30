@@ -1,5 +1,8 @@
 # Contributing to Stave
 
+For security issues affecting `main`, [report privately](https://github.com/tonewright/stave/security).
+Include the revision and relevant file format version.
+
 ## Set up the workspace
 
 Install [rustup](https://rustup.rs/) and Git. Rustup reads [rust-toolchain.toml](rust-toolchain.toml)

@@ -93,4 +93,4 @@ and reuse it until the export changes. To save several choices, use
 
 ## Project
 
-[Documentation](DECISIONS.md) · [Design](docs/DESIGN.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [GPL-3.0-or-later](LICENSE)
+[Documentation](DECISIONS.md) · [Design](docs/DESIGN.md) · [Contributing](CONTRIBUTING.md) · [Security](https://github.com/tonewright/stave/security) · [GPL-3.0-or-later](LICENSE)
