@@ -17,18 +17,10 @@ See the [0.5.0 upgrade notes](0.5.0.md) for API changes.
 
 ## Add the crates
 
+Follow the [install example](../README.md#install) for each crate you need.
 Use `stave-intent` and `stave-schema` for descriptions and `stave-records` for companion files.
-Add the crates you need to `Cargo.toml`. Run each Rust example inside `fn main()`.
-
-```toml
-[dependencies]
-stave-intent = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
-stave-schema = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
-stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
-```
-
-Use the same URL and tag for [other Stave crates](../README.md#choose-a-crate).
 Keep [shared dependency revisions](BOUNDARIES.md#shared-types) aligned.
+Run each Rust example inside `fn main()`.
 
 ## Edit a description
 
@@ -112,7 +104,7 @@ passes, grouping and composition data.
 
 ### Change a saved choice
 
-`state()` folds ASCII case in choice and position keys. [`choose`](../README.md#change-a-saved-choice-in-rust)
+`state()` folds ASCII case in choice and position keys. [`choose`](../README.md#install)
 keeps the original spelling. Pass a list position or `None` to clear it.
 
 Use `edit_state` to apply several operations together. A refusal returns no edited text.
