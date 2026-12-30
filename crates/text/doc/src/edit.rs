@@ -152,7 +152,7 @@ impl<'t, 'a> Edits<'t, 'a> {
                         return false;
                     }
                     self.overwrite(found);
-                    self.take_out(found);
+                    self.take_out(found, true);
                     return self.insert(at, &keys[n..], value);
                 }
                 Some(found) if tree.is_table(found) => at = found,
@@ -192,7 +192,13 @@ impl<'t, 'a> Edits<'t, 'a> {
     /// file takes the blank lines above it, as [`Edits::append`] would have written them.
     pub fn remove(&mut self, id: Id) {
         self.removed.insert(id);
-        self.take_out(id);
+        self.take_out(id, true);
+    }
+
+    /// Like `remove`, keeping the blank lines above a final table.
+    pub fn remove_in_place(&mut self, id: Id) {
+        self.removed.insert(id);
+        self.take_out(id, false);
     }
 
     /// A table or key's name spelled `spelled` wherever the file writes it: each header and dotted key through it.
@@ -364,13 +370,13 @@ impl<'t, 'a> Edits<'t, 'a> {
         self.splices.push(Splice { span, above: span.from, rank, text });
     }
 
-    fn take_out(&mut self, id: Id) {
+    fn take_out(&mut self, id: Id, trim_above: bool) {
         let tree = self.tree;
         match (tree.made(id), tree.shape(id)) {
             (Made::Root, _) => {}
             (Made::Header, Shape::Array) | (Made::Implicit | Made::Dotted, _) => {
                 for c in tree.children(id) {
-                    self.take_out(c);
+                    self.take_out(c, trim_above);
                 }
             }
             (Made::Header, _) => {
@@ -382,17 +388,17 @@ impl<'t, 'a> Edits<'t, 'a> {
                             self.splice(node.span, Rank::Line, String::new());
                         }
                     }
-                    return self.take_out_headed(id);
+                    return self.take_out_headed(id, trim_above);
                 }
                 let mut first = range.start;
-                while range.end >= self.doc.len() && first > 0 && blank(first - 1) {
+                while trim_above && range.end >= self.doc.len() && first > 0 && blank(first - 1) {
                     first -= 1;
                 }
                 let from = |node: usize| self.doc.node_at(node).map_or(0, |n| n.span.from);
                 let (above, from) = (from(first), from(range.start));
                 let to = self.doc.node_at(range.end.saturating_sub(1)).map_or(from, |n| n.span.to);
                 self.splices.push(Splice { span: Span { from, to }, above, rank: Rank::Line, text: String::new() });
-                self.take_out_headed(id);
+                self.take_out_headed(id, trim_above);
             }
             (Made::Inline, _) => {
                 let Some(node) = self.doc.node_at(tree.node(id)) else { return };
@@ -405,12 +411,12 @@ impl<'t, 'a> Edits<'t, 'a> {
         }
     }
 
-    fn take_out_headed(&mut self, id: Id) {
+    fn take_out_headed(&mut self, id: Id, trim_above: bool) {
         let tree = self.tree;
         for c in tree.children(id) {
             match tree.made(c) {
-                Made::Header | Made::Implicit => self.take_out(c),
-                Made::Dotted => self.take_out_headed(c),
+                Made::Header | Made::Implicit => self.take_out(c, trim_above),
+                Made::Dotted => self.take_out_headed(c, trim_above),
                 _ => {}
             }
         }
@@ -443,6 +449,9 @@ impl<'t, 'a> Edits<'t, 'a> {
 }
 
 fn reads(value: &str) -> bool {
+    if matches!(value.as_bytes().first(), Some(b'0'..=b'9' | b'+' | b'-')) && crate::tree::number(value).is_some() {
+        return true;
+    }
     let line = format!("x = {value}");
     let doc = Document::parse(&line);
     doc.len() == 1 && doc.entry(0).is_some_and(|entry| entry.value == value.trim()) && Tree::of(&doc).faults().is_empty()

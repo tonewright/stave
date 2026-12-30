@@ -11,7 +11,7 @@ use stave_doc::Tree;
 /// Optional facts from the mod's export and the game's figure and form tables.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Given {
-    identities: BTreeMap<String, Identity>,
+    identities: Identities,
     export: Identities,
     figures: Option<Vec<String>>,
     forms: Vec<FormNames>,
@@ -28,34 +28,42 @@ impl Given {
     }
 
     /// Register the first identity supplied for a switch key, ignoring ASCII case.
-    pub fn identified(mut self, key: &str, identity: Identity) -> Given {
-        self.identities.entry(key.to_ascii_lowercase()).or_insert(identity);
-        self
+    pub fn identified(self, key: &str, identity: Identity) -> Given {
+        self.register(std::iter::once((key, identity)))
     }
 
     /// Add option identities from an export tree. Skip values that are not signed 32-bit integers.
-    pub fn exported(mut self, tree: &Tree<'_>) -> Given {
-        for (key, identity) in stave_records::options(tree) {
-            self = self.identified(key, identity);
+    pub fn exported(self, tree: &Tree<'_>) -> Given {
+        self.register(stave_records::options(tree))
+    }
+
+    fn register<'a>(mut self, rows: impl Iterator<Item = (&'a str, Identity)>) -> Self {
+        let mut rows = rows.peekable();
+        if rows.peek().is_some() {
+            let map = Arc::make_mut(self.identities.get_or_insert_with(Default::default));
+            for (key, identity) in rows {
+                map.entry(key.to_ascii_lowercase()).or_insert(identity);
+            }
         }
         self
     }
 
     pub(crate) fn identities(tree: &Tree<'_>) -> Identities {
-        let identities = Self::default().exported(tree).identities;
-        (!identities.is_empty()).then(|| Arc::new(identities))
+        Self::default().exported(tree).identities
     }
 
     pub(crate) fn with_export(&self, export: Identities) -> Self {
         Self { export, ..self.clone() }
     }
 
-    pub(crate) fn identity(&self, key: &str) -> Option<&Identity> {
-        if self.export.is_none() && self.identities.is_empty() {
+    /// The first identity for a key ignoring ASCII case. A prepared export takes precedence
+    /// over supplied facts. Returns `None` for an unknown key.
+    pub fn identity(&self, key: &str) -> Option<&Identity> {
+        if self.export.is_none() && self.identities.is_none() {
             return None;
         }
         let key = stave_condition::folded(key);
-        self.export.as_ref().and_then(|map| map.get(key.as_ref())).or_else(|| self.identities.get(key.as_ref()))
+        self.export.as_ref().and_then(|map| map.get(key.as_ref())).or_else(|| self.identities.as_ref()?.get(key.as_ref()))
     }
 
     pub(crate) fn tells_figures(&self) -> bool {
@@ -78,7 +86,7 @@ fn bad_option_rows_cannot_hide_supplied_identities_and_the_first_spelling_wins()
     let prepared = crate::PreparedExport::read(text);
     assert!(!prepared.records().unread.is_empty());
     let host = Identity { variable: Some("host".into()), values: Vec::new() };
-    let given = Given::default().identified("bad", host.clone()).with_export(Given::identities(prepared.tree()));
+    let given = prepared.given(&Given::default().identified("bad", host.clone()));
     assert_eq!(given.identity("Bad"), Some(&host));
     assert_eq!(given.identity("HAT").unwrap().variable.as_deref(), Some("first"));
 }

@@ -24,10 +24,10 @@ use file_version::{Unread, Versions};
 use stave_doc::{stated_version_in, Conflict, Edits, Fault, Id, Parsed, Shape, Tree};
 
 pub use export::{options, Component, Export, Identity, Mesh, Run};
-pub use draw::{streams, write_stream, Draw, DrawKind, Field, Stream};
+pub use draw::{draw_range, streams, write_range_fields, write_run_fields, write_stream, Draw, DrawKind, Field, Stream};
 pub use import::{Import, Merge, Pick};
-pub use profile::{Keeps, Member, Preset, Profile, Group, Mix};
-pub use state::{State, StateEdit, StateError};
+pub use profile::{Keeps, Member, MemberList, Preset, Profile, Group, Mix};
+pub use state::{ChoiceKeys, State, StateEdit, StateError, Taken};
 
 /// The four records beside a description.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,9 +74,24 @@ impl From<Conflict> for Error {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reader {
+    Strict(Kind),
+    LegacyState,
+}
+
+impl Reader {
+    fn kind(self) -> Kind {
+        match self {
+            Self::Strict(kind) => kind,
+            Self::LegacyState => Kind::State,
+        }
+    }
+}
+
 /// A checked record. All node ids in its views refer to this tree.
 pub struct File<'a> {
-    kind: Kind,
+    reader: Reader,
     version: u32,
     parsed: Parsed<'a>,
 }
@@ -96,13 +111,20 @@ impl<'a> File<'a> {
     /// assert_eq!(File::from_parsed(Kind::Export, parsed).unwrap().version(), 35);
     /// ```
     pub fn from_parsed(kind: Kind, parsed: Parsed<'a>) -> Result<Self, Error> {
+        Self::checked(Reader::Strict(kind), parsed)
+    }
+
+    fn checked(reader: Reader, parsed: Parsed<'a>) -> Result<Self, Error> {
+        let kind = reader.kind();
         let tree = parsed.tree();
         let (key, versions) = kind.versions();
         let version = versions.read(key, stated_version_in(&versions, tree, key)).map_err(Error::Version)?;
-        if let Some(fault) = tree.faults().first() {
+        if reader == Reader::LegacyState {
+            state::check_legacy(&parsed)?;
+        } else if let Some(fault) = tree.faults().first() {
             return Err(Error::Syntax(*fault));
         }
-        let file = Self { kind, version, parsed };
+        let file = Self { reader, version, parsed };
         if kind == Kind::Import {
             file.derive_number()?;
         }
@@ -114,7 +136,8 @@ impl<'a> File<'a> {
         self.version
     }
 
-    /// Every statement, including ones no current reader interprets.
+    /// Original declarations and source spans. Legacy state trees retain tolerated syntax
+    /// faults and omit entries under opaque wildcard headers.
     pub fn tree(&self) -> &Tree<'a> {
         self.parsed.tree()
     }
@@ -126,7 +149,7 @@ impl<'a> File<'a> {
         if edits.is_empty() && edits.failure().is_none() {
             return Ok(self.tree().source().to_owned());
         }
-        let (text, version) = edits.try_apply_with(|parsed| File::from_parsed(self.kind, parsed).map(|file| file.version))?;
+        let (text, version) = edits.try_apply_with(|parsed| File::checked(self.reader, parsed).map(|file| file.version))?;
         if self.version != version {
             return Err(Error::ChangedVersion);
         }
@@ -134,7 +157,7 @@ impl<'a> File<'a> {
     }
 
     fn require(&self, kind: Kind) -> Result<&Tree<'a>, Error> {
-        if self.kind == kind { Ok(self.tree()) } else { Err(Error::WrongKind) }
+        if self.reader.kind() == kind { Ok(self.tree()) } else { Err(Error::WrongKind) }
     }
 }
 

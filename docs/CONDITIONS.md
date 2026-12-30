@@ -1,9 +1,8 @@
 # Conditions
 
-**Status:** built, 2026-12-26. Condition syntax, name resolution, limits, game facts and canonical output in `stave-condition`.
+**Status:** built, 2026-12-29. Condition syntax, name resolution, limits, game facts and canonical output in `stave-condition`.
 
-A condition controls when a piece appears or when a control is available. The description stores
-the condition as a TOML string. For example, this piece appears when the hat is on and the hair
+Write conditions as TOML strings. This piece appears when the hat is on and the hair
 choice is Long.
 
 ```toml
@@ -16,18 +15,17 @@ choices = ["Short", "Long"]
 when = "hat and hair is Long"
 ```
 
-`Intent::conditions` lists string conditions in source order. It includes named conditions, look
-steps, input and parameter rows, and a piece's string `cut`. Boolean cuts and unrelated captions
-called `when` are excluded. `Intent::condition_sites` also includes values of the wrong type so an
-editor can highlight them.
+`Intent::conditions` lists string conditions in source order, including named conditions,
+look steps, input and parameter rows, and a piece's string `cut`. It skips boolean cuts
+and unrelated captions named `when`. Use `Intent::condition_sites` to include type errors.
 
-Use `stave_condition::read` when you need to evaluate or spell the condition. For diagnostics
-alone, `stave_condition::check` returns the same errors and figure warnings as `read_doubted`
-without returning a condition. Reuse the same `Choices` for expressions in one description
-so repeated references to a toggle share its test. `Choices::replace_steps` replaces all
-names and values of one variable from a second vocabulary. It returns `false` if either
-side has no values. Use [`Author::recheck`](CONTROLS.md#recheck-after-an-edit) for a file
-edit so Stave can account for variables that several switches move.
+- Use `stave_condition::read` to evaluate or print an expression.
+- Use `stave_condition::check` for the errors and figure warnings of `read_doubted`
+  without building a result for the caller.
+- Reuse `Choices` across a description to share toggle tests. `Choices::replace_steps`
+  copies one variable's names and values from another vocabulary. It returns `false`
+  if either side lacks values. For file edits, [`Author::recheck`](CONTROLS.md#recheck-after-an-edit)
+  accounts for variables shared by several switches.
 
 ## Syntax and limits
 

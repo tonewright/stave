@@ -308,3 +308,32 @@ fn a_comma_on_a_later_line_belongs_to_the_removed_item() {
         }
     }
 }
+
+#[test]
+fn shared_fields_leave_optional_export_data_and_order_to_the_writer() {
+    let mut source = String::from("export=35\n[mesh.a.component.0]\nreplaces = { ");
+    crate::write_range_fields(&mut source, [7, 9]);
+    source.push_str(", buffer = 2 }\nruns = [0, { ");
+    crate::write_run_fields(&mut source, "a\"\\b", [0, 3]);
+    source.push_str(", cut = true }, {at=false}, {}]");
+    assert!(source.ends_with("replaces = { first = 7, count = 9, buffer = 2 }\nruns = [0, { piece = \"a\\\"\\\\b\", at = [0, 3], cut = true }, {at=false}, {}]"));
+    let file = File::read(Kind::Export, &source).unwrap();
+    let t = file.tree();
+    let export = file.export().unwrap();
+    let part = &export.only().unwrap().components[0];
+    assert_eq!(part.replaces, Some([7, 9]));
+    assert_eq!(part.runs.len(), 3);
+    let mut draws = part.projected_runs(t).value().unwrap();
+    assert!(part.projected_runs(t).value().unwrap().eq(part.draws(t, crate::DrawKind::Run).value().unwrap()));
+    assert_eq!(draws.next().unwrap().table, export.unread[0]);
+    for (i, run) in part.runs.iter().enumerate() {
+        let draw = draws.next().unwrap();
+        assert_eq!(draw.ordinal, i + 1);
+        assert_eq!(draw.range, run.range_field(t));
+    }
+    assert_eq!(part.runs[0].range, Some([0, 3]));
+    assert_eq!(t.string(part.runs[0].piece.unwrap()).unwrap(), "a\"\\b");
+    let crate::Field::Malformed(id) = part.runs[1].range_field(t) else { panic!() };
+    assert_eq!(t.span(id).of(&source), "false");
+    assert_eq!(part.runs[2].range_field(t), crate::Field::Absent);
+}

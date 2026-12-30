@@ -4,158 +4,130 @@
 
 ## Scope
 
-A tool should be able to read an Overtone file, explain a problem at its source location and
-change a single value without reformatting the file. A tool should also be able to use the parser
-without installing a game.
-
-[File formats](FILES.md) lists the supported versions and APIs.
-[Project boundaries](BOUNDARIES.md) identifies which project owns each operation.
+Stave reads [mod files](FILES.md) from text, reports problems at their source locations
+and returns edited text. The [host](BOUNDARIES.md) supplies game data and handles file I/O.
 
 ## Reader dependencies and table reuse
 
-The two file readers stand apart. Controls depend on both. Reversing either edge would bring
-the editor into a reader. The rules check build and normal dependencies, including the full
-dependency tree of the companion reader.
+`stave-intent` and `stave-records` work independently. `stave-controls` depends on both.
+The dependency checks cover normal and build dependencies, including transitive dependencies
+of `stave-records`, to keep editor code out of the readers.
 
-Hosts can use `Held::read` for one judged table and its optional digest, and decide when to
-evict it. The existing `Cache` keeps one current slot per optional game. A hit requires both
-revision and source. Identical bytes can yield different decisions for written and staged
-tables. Keying only by digest would reuse the wrong decision. Supplying no game skips a
-comparison that even an empty game name requests. Recheck a seed's identity when installing
-its slot, since another reader can fill it after the first lookup. Release the mutex before
-dropping the retired value. A caller's destructor can itself ask for a table.
+Use `Held::read` when the caller manages a table and its optional digest. `Cache` keeps
+one slot per optional game. A hit requires matching source and revision. Identical bytes
+can produce different decisions for written and staged tables. An absent game skips a
+comparison that even an empty game name requests.
+
+On installation, the cache rechecks the seed because another reader may have filled the
+slot since lookup. It releases the mutex before dropping the old value so a caller's
+destructor can request another table.
 
 ## Shared names
 
-Stave reads keyboard chords and texture names through [Lexicon](BOUNDARIES.md#shared-types).
-Keeping copies here would let the importer and editor accept different spellings. Taking these
-crates from Clef required access to the evaluator repository to build a description editor.
-Stave enables only the `serde` feature of `key-chord` for public keys. Its display parser
-accepts legacy key names in format 98 without the `xxmi` feature. Using the INI parser for
-descriptions would change the meaning of keys such as `-`.
+[Lexicon](BOUNDARIES.md#shared-types) gives editors and importers the same key and texture
+names without a dependency on Clef. Stave enables only `key-chord`'s `serde` feature.
+The display parser accepts legacy format 98 names. The INI parser would change the
+meaning of keys such as `-`.
 
 ## Preserve the original text
 
-A typed model alone loses comments, unknown keys and the user's spelling. Stave keeps three views
-of the same source.
+A typed model loses comments, unknown keys and spelling. `Document` records the spans of
+headers, entries and intervening text. `Tree` resolves paths, including inline tables and
+dotted keys. File readers keep node IDs so a tool can trace a switch or import conflict
+back to the source.
 
-1. `Document` records the spans of entries, headers and intervening text.
-2. `Tree` resolves TOML paths, including inline tables and dotted keys.
-3. File readers use node IDs to connect domain concepts such as a switch or an import conflict
-   to the original source.
+`Parsed::edits` binds a [batch](DIALECT.md#edits) to one document and tree. Every edit
+uses the original offsets. `Edits::try_apply_with` passes the checked output to the file
+reader, which can reject the entire batch or reuse the parse. Export edits require a
+valid header. Rename verification checks each distinct pair of old and new conditions once.
 
-A batch of [edits](DIALECT.md#edits) targets the original tree. The caller receives a single
-result or a refusal. This avoids the offset errors that occur when each change starts from
-the text produced by the previous one.
-
-**Checking edits.** `Edits::try_apply_with` gives the file reader the document and tree it just
-checked. Both `Intent::from_parsed` and `File::from_parsed` accept that pair, so callers can
-reuse the parser's work. A checked export passes its `Parsed` value to the editor intact.
-`Parsed::edits` binds the batch to the original tree, avoiding a separate document argument
-that could belong to another revision. The editor checks the header before opening any export
-edit. The reader can refuse a batch without returning changed text.
-Rename verification checks each distinct pair of original and updated conditions once.
-
-A general TOML serializer would rewrite unrelated text. The `toml` crate instead serves as an
-independent reference in tests. Stave tolerates some nonstandard input to support editors.
-[The dialect guide](DIALECT.md#meaning) lists those differences.
+Tests compare results with the `toml` crate. The [dialect guide](DIALECT.md#meaning)
+lists the input Stave accepts for editing beyond standard TOML.
 
 ## Editing format 98
 
-**Validation.** The checker reads the editor's JSON schema on demand. This gives tools the same
-nested keys, limits and patterns without maintaining a second set of validation rules. Syntax
-faults remain available even if a caller skips schema validation.
+**Validation.** The checker loads the editor's JSON schema on demand to share the same
+nested keys, limits and patterns. Syntax faults remain available without schema validation.
+Rechecks compare keys, order, shapes and literal values. They skip unchanged valid subtrees
+and revisit invalid nodes and changed alternatives.
 
-**Controls.** Rebuilding every switch after a mesh edit repeats work. `Author::recheck` shares
-the resolved controls when both trees parse cleanly and the game facts, including those from
-the export, agree. It compares the typed inputs and their source subtrees. Matching values
-alone would let a control point to the wrong node after an insertion, so IDs must also match.
-The new view can outlive the old one.
+**Controls.** `Author::recheck` can share resolved controls when both trees parse cleanly
+and the game facts, export facts, typed inputs and source subtrees agree. Node IDs must
+also match because an insertion can move a reference without changing its value.
+When an option changes, Stave compares individual tables and reuses matching switches.
+`recheck` keeps the old view usable. `into_recheck` consumes it so unchanged switches
+can move into the new view without changing the public `Vec<Switch>`.
 
-When an option changes, the reader compares each option table and reuses matching switches.
-`recheck` keeps the old view usable. `into_recheck` gives up the old view so an editor can
-move its switches without changing the public `Vec<Switch>` or sharing mutable state.
+**Choices.** For one changed switch with the same key, variable and riders,
+`Choices::replace_steps` preserves rank and aliases. Stave rebuilds the vocabulary when
+several switches or riders share the variable, several tables contribute to the switch,
+or the old controls have faults. It rechecks dependent conditions and looks.
 
-**Choice edits.** Rebuilding the whole vocabulary repeats every name lookup. For one changed
-switch with the same key, variable and riders, `Choices::replace_steps` can replace that
-variable's choices and preserve its rank and aliases. The reader checks dependent conditions
-and looks again. A switch sharing its variable with another switch or rider requires the
-combined steps, so Stave rebuilds the vocabulary. Faults in the previous controls or several
-tables contributing to one switch also prevent individual replacement.
+**Conditions.** Stave reuses results by decoded text only while the vocabulary and named
+definitions agree. It computes byte offsets from the new source. Option and control lookup
+use `stave_condition::folded` for the same ASCII case rules as conditions. Lowercase names
+need no temporary copy.
 
-**Incremental checks.** A new option can change the meaning of a condition elsewhere.
-Stave reuses expression results by decoded text only when the vocabulary and named
-definitions still agree. It never reuses a byte offset. Schema checks compare keys, order,
-shapes and literal values. Unchanged valid subtrees can be skipped. Invalid nodes and changed
-alternatives are checked again.
+**References.** A text search can match captions or a choice on another switch.
+`Author` indexes typed references on first use and shares the index across
+[renames and audits](CONTROLS.md#editing-a-description). `editorial` skips the material
+audit for hosts running Audition. `audit` follows both material links from known uses
+and checks cycles separately because the links resolve different properties.
+An incomplete export cannot establish that a material is unused.
 
-**Names.** The option reader and control lookups use `stave_condition::folded` to compare
-names with the same ASCII case rules as conditions. Lowercase names need no temporary copy.
-
-A text search for a choice can also find a caption or a choice on another switch.
-`Author` indexes typed references on the first lookup. Repeated lookups reuse the index.
-[Renames](CONTROLS.md#editing-a-description) can update a description and its export together.
-
-**Material use.** A reference count misses chains and cycles that no part or exported run uses.
-The audit follows both material links from known uses. It checks each kind of cycle separately
-because the two links resolve different properties. An incomplete export cannot prove absence.
-
-**Shorthand.** An editor can [expand a draft](FILES.md#shorter-drafts) into format 98 before
-saving. An immediate format change would require all existing readers to upgrade. Expansion
-keeps the order explicit and leaves ordinary descriptions unchanged.
-
-**Repeated conditions.** Authors choose which expressions to extract and what to call them.
-Automatic extraction could make a short condition harder to understand by moving it away from
-the piece it controls.
+**Authoring.** [Draft expansion](FILES.md#shorter-drafts) preserves choice order and
+produces format 98 without requiring other readers to upgrade. Authors choose which
+conditions to extract and name. Automatic extraction can separate a short expression
+from the piece it controls.
 
 ## Conditions and game data
 
-Diagnostics use the same parser as evaluation. With up to four single-variable tests there
-are at most 16 truth assignments, so validation can skip the diagram. A named condition
-can expand beyond those limits, and figure warnings depend on meaning. Both use full
-evaluation. When a caller needs the diagram, the vocabulary caches each toggle test on
-first use. Changing a variable's steps discards its cached test and the set of reachable
-states. The other tests remain available.
+Diagnostics and evaluation share a parser. With up to four single-variable tests there
+are at most 16 truth assignments, so validation can skip the decision diagram. Named
+conditions can exceed that limit. Stave uses full evaluation for named conditions and
+figure warnings.
 
-Tacet represents the states in which a condition holds as a decision diagram. Enumerating
-all combinations of alternatives joined by `and` can grow exponentially. The parser limits
-variables, diagram tests and alternatives. See [condition limits](CONDITIONS.md#syntax-and-limits).
+Tacet represents the states in which a condition holds as a decision diagram. Expanding
+alternatives joined by `and` can require exponentially many combinations. The parser
+[limits variables, tests and alternatives](CONDITIONS.md#syntax-and-limits).
+The vocabulary caches each toggle test on first use. Changing a variable's steps
+invalidates its test and the set of reachable states. Other tests remain available.
 
-The host supplies facts such as figure names and switch values. A missing fact leaves a
-reference unchecked. Supplying an empty list explicitly tells the checker that there are
-no entries. The host decides whether unresolved data should prevent rendering.
+An absent list of game facts leaves references unchecked. An empty list means the host
+knows there are no entries. The host decides whether unresolved data prevents rendering.
 
 ## Companion files
 
-The four [companion readers](FILES.md#choosing-a-reader) share version checks and a lossless
-edit path. Structured views expose fields needed by editors. Other details, including shader
-bindings and import evidence, remain accessible through node IDs.
+The four [companion readers](FILES.md#read-a-companion-file) share version checks and
+the edit path. Node IDs give access to details outside the typed views, including shader
+bindings and import evidence.
 
-Moving Overtone's entire format implementation here would introduce dependencies on rendering,
-game layouts and the INI evaluator. Stave keeps its APIs independent of these components.
-The host can run in a game process, a desktop application or another environment with its own
-file access rules.
+**Export declarations.** `streams` and `Component::draws` read the original tree in source
+order. `Field` keeps the node of a malformed value so tools can report an invalid override
+and continue checking other fields. `projected_runs` reuses decoded ranges only on request
+because callers can mutate public records. `Mesh::checked_worn` rejects malformed lists
+and material sites before editing. [Shared writers](FILES.md#inspect-an-export) cover
+fields that producers spell alike. Each producer chooses ordering, paths and omissions.
 
-**Original declarations.** `streams` and `Component::draws` borrow the original export in source
-order. `Field` retains a node even on a bad value. Flattening an override into an inherited
-stream would lose the site of a bad declaration. Treating every field error as an unread
-inventory would stop independent checks. `Mesh::checked_worn` rejects malformed lists and
-material sites for edits. This keeps a misshapen layer from being rewritten as a known row.
-Audition decides what each draw can use. Writers can share `write_stream` for the inline
-value. Ordering, paths and omission rules vary by caller.
+**Export reuse.** `PreparedExport` shares the parse and option identities, checks the
+header once and projects records on demand. A description with local materials can reuse
+the set of worn names. The caller knows when unsaved text changes and when to discard
+the parse. A global cache would need its own keys and eviction policy.
 
-**Editor lifetime.** A `PreparedExport` shares the document, tree and option identities. It
-classifies the header once and projects records on demand. A description with local materials
-can reuse the set of worn names. Incomplete evidence suppresses advice about unused materials.
-A global cache would need an eviction policy and a key for unsaved text. The caller already
-knows when bytes change and can retain the previous view. Game facts are supplied separately.
+**State changes.** `edit_state` separates a numeric choice from its list position so the
+host can invalidate one position or the whole table. A batch indexes requested names,
+walks each affected table and checks the output once. Numeric replacements use the
+tree's number parser without a temporary document per value. `Edits::insert_entries`
+groups new rows under a header with plain spacing. Single `choose` calls keep the
+existing alignment.
 
-**State changes.** `edit_state` separates the numeric choice from its list position. The host
-knows when a change invalidates one position or the whole table. A list of repeated `choose`
-calls would both choose a policy implicitly and reparse every intermediate file. The batch
-indexes the requested names, walks each affected table and checks the final output once.
-A permanent index would cost every reader. Under a header, `Edits::insert_entries` groups
-new rows with plain spacing. Single `choose` calls keep their existing alignment.
+**Legacy state.** The [opt-in reader](FILES.md#legacy-state) accepts old syntax without
+inserting comment markers that shift source spans. It checks output under the same rules.
+The scanner detects open collections even when an invalid header hides an entry from
+the tree. The caller chooses how to handle aliases and rename collisions.
+
+**Profiles.** `relocate_member` checks the source list because a projected view can omit
+malformed rows and make a duplicate ID appear unique. The host chooses the path and serial.
 
 ## Steps
 

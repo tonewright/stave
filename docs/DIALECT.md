@@ -4,11 +4,14 @@
 
 ## Lines
 
-`Document::parse` borrows the input. It records spans for headers, entries and the text between them,
-including comments, blank lines and unrecognized lines. Quoted keys can contain `=` or `]`
-without ending the key or header. An entry can span several lines if brackets
-remain open. The spans cover every byte. Until an edit occurs, `Document::render` returns the original
-string by reference, even for malformed input.
+`Document::parse` borrows the input. Its spans cover every byte, including comments, blank
+lines and unrecognized text. Quoted keys can contain `=` or `]`. Open brackets can extend
+an entry across lines. `Document::render` borrows unchanged input even if it is malformed.
+
+`Parsed::document` exposes entries that the resolved tree may omit. For example, after
+an invalid `[*]` header, `x=[` still sets `Node::unclosed`. The
+[legacy state reader](FILES.md#legacy-state) rejects this input because a new section
+would fall inside the array.
 
 ## Meaning
 
@@ -55,17 +58,17 @@ Stave differs from a strict TOML reader in several places.
 
 ## Edits
 
-`Edits::new` takes a document and its tree. Each operation addresses the original source.
-For example, setting a field and renaming its parent in one batch updates the renamed table.
+`Parsed::edits` starts a batch on one document and tree. Operations use the original
+source locations, so you can change a field and rename its parent together.
 
 ```rust
-use stave_doc::{Document, Edits, Tree};
+use stave_doc::Parsed;
 
 let source = "[option.hat]\nkey = 'F6' # toggle\n";
-let doc = Document::parse(source);
-let tree = Tree::of(&doc);
+let parsed = Parsed::read(source);
+let tree = parsed.tree();
 let hat = tree.path(tree.root(), &["option", "hat"]).unwrap();
-let mut edits = Edits::new(&doc, &tree);
+let mut edits = parsed.edits();
 edits.set(hat, &["key"], "'F7'");
 edits.rekey(hat, "cap");
 assert_eq!(edits.try_apply().unwrap(), "[option.cap]\nkey = 'F7' # toggle\n");
@@ -76,6 +79,7 @@ assert_eq!(edits.try_apply().unwrap(), "[option.cap]\nkey = 'F7' # toggle\n");
 | `set` | Replace a value or insert a key using the surrounding table's style. The value argument is TOML text. |
 | `insert_entries` | Insert new values in a top-level table. New lines under a header use `key = value` spacing. An implicit parent opens before its first child. |
 | `remove` | Remove an entry, an array item and its separator, or the blocks belonging to a table. |
+| `remove_in_place` | Like `remove`, but keeps blank lines above a final table. Use it when the preceding section owns that space. |
 | `rekey` | Rename a key everywhere its path occurs, quoting the new name as needed. |
 | `rename` | Like `rekey` with the new key already spelled as TOML. |
 | `duplicate` | Copy a header block, or copy a dotted or inline table as an inline value without comments. Nested headers prevent duplication. |
@@ -88,19 +92,19 @@ same array keep their insertion order.
 Array insertions accept bracketed values such as `items = [1, 2]`. Other targets, including
 arrays of tables written as `[[items]]`, return `Conflict::Blocked` when you apply the batch.
 
-`try_apply` returns the edited text or a `Conflict`. The older `apply` method returns `None` on failure.
-Use `try_apply_with` to inspect the parsed output in the same pass. The callback runs only
-after edit conflicts and new syntax errors have been checked. It can return its own error
-to refuse the change.
+`try_apply` returns the edited text or a `Conflict`. The older `apply` returns `None` on
+failure. `try_apply_with` also lets a callback inspect the checked parse and refuse the
+change without a second parse.
 
-A batch fails when operations overlap, a path is blocked by a scalar, a name collides, a new value
-is invalid or the output introduces a syntax fault in the edited spans. Removing both a table and
-one of its children counts as one removal.
+A batch fails on overlapping edits, blocked paths, name collisions, invalid values or new
+syntax faults in edited spans. Removing a table and its child counts as one removal.
 
-A pre-existing fault outside the edits can remain. Editing a duplicate key changes its first occurrence
-and leaves the later one in place. A removed line takes its own trailing comment. Standalone
-comments between entries stay, including when a separator follows a comment on the next line.
-A removed header block also leaves standalone comments in place. For edits inside a string, `string_offsets` maps decoded bytes back to source bytes, including escapes.
+Existing faults outside the edit can remain. Editing a duplicate key changes its first
+occurrence. Removing a line removes its trailing comment. Standalone comments survive
+entry and header removal, even when a separator follows a comment on the next line.
+
+For edits inside a string, `string_offsets` maps decoded bytes back to source bytes,
+including escapes.
 
 ### Description batches
 

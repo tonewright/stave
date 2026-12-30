@@ -4,7 +4,7 @@
 
 | Guide | What it covers |
 | --- | --- |
-| [Getting started](README.md) | A format 98 example, the five mod files and a first edit |
+| [Getting started](README.md) | A format 98 example, a saved choice edit and crate selection |
 | [File formats](docs/FILES.md) | Supported versions, Rust examples for each file and shorthand for format 98 |
 | [Controls and editing](docs/CONTROLS.md) | Switches, sliders, looks, diagnostics, symbol lookup and renames |
 | [Conditions](docs/CONDITIONS.md) | Syntax, name resolution, game facts and equivalence |
@@ -19,4 +19,5 @@
 | [Testing a library](docs/COMPARE.md) | Optional read-only checks against real files |
 | [Project boundaries](docs/BOUNDARIES.md) | Ownership across Stave, Audition, Transcription, Overtone and shared libraries |
 | [Design decisions](docs/DESIGN.md) | Implementation choices, alternatives and stages of host adoption |
-| [Stave 0.4.0 plan](docs/0.4.0.md) | Implemented APIs, consumer comparisons, performance goals and release order |
+| [Stave 0.5.0](docs/0.5.0.md) | Upgrade notes, API changes and release checks |
+| [Stave 0.4.0](docs/0.4.0.md) | Previous release plan and consumer comparisons |

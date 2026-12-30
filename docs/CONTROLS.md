@@ -2,9 +2,8 @@
 
 **Status:** built, 2026-12-29. Reading switches, sliders and looks, diagnosing invalid controls and editing references with `stave-controls`.
 
-Use `Controls::read` to inspect controls. Use `Author::read` when you also need diagnostics,
-reference lookup or edits. Both take a parsed `Intent` and a `Given` with optional information
-from the host. A condition can refer to a switch declared later in the file.
+Use `Controls::read` to inspect switches, sliders and looks. Choose `Author::read` for
+diagnostics, references and edits. Both take a parsed `Intent` and caller facts in `Given`.
 
 ```rust
 use stave_controls::{Author, Given, Symbol};
@@ -25,13 +24,12 @@ assert_eq!(view.uses(Symbol::Switch("hat")).len(), 2);
 | Raw export text for paired edits | Third argument of `Author::read` | An edit that needs the export can return `NeedsExport`. |
 | Object figures and game forms | `Given::figured` | Figure names remain unchecked. |
 
-When export text is supplied, its option identities take precedence over the same keys in `Given`.
-Passing empty figure and form lists explicitly tells Stave that the object has none.
-See [figure conditions](CONDITIONS.md#figure).
+A supplied export takes precedence over matching keys in `Given`. An empty figure list
+means the object has no figures. See [figure conditions](CONDITIONS.md#figure).
 
 ## A switch's choices
 
-A switch is an `[option.<key>]` table. A key press, a menu or an external variable can control it.
+Declare a switch in `[option.<key>]`. Conditions can reference a switch before its declaration.
 
 | Declaration | Values without an export | Default if omitted |
 | --- | --- | --- |
@@ -44,10 +42,9 @@ An export can assign different values to named choices. Numeric choices keep the
 including quoted integer strings. `default` accepts a choice or a number. A mod may start at
 a value that the user cannot reach by cycling.
 
-An empty list, mixed names and numbers, or an incomplete export mapping can leave a switch
-in `Controls::stuck`. The reader reports the first error in the choice list and skips the rest
-of that switch's settings. It retains enough information to parse conditions that reference
-the switch. Overtone holds it at its default.
+Empty lists, mixed names and numbers, or incomplete export mappings can leave a switch in
+`Controls::stuck`. Stave reports the first choice error and skips the remaining settings.
+Conditions can still reference the switch. Overtone holds it at its default.
 
 - `kind` determines how a switch moves. Without an explicit kind, a switch with a key cycles
   and a switch without one uses the menu.
@@ -66,31 +63,27 @@ minus key and `Subtract` for the numeric keypad. Stave also reads legacy spellin
 
 ## Sliders
 
-A slider defines its `range`, `default`, driven values and movement. A binding can step through
-`stops` or move by `rate` per second while held. A slider can drive shape keys, mesh scale or the
-position of pieces along a limb. The implicit default is 1 for mesh scale and 0 otherwise.
-`Slider::write` serializes a slider as a block.
+A slider moves through `stops` or by `rate` per second while held. It can drive shape keys,
+mesh scale or piece positions along a limb. The default is 1 for mesh scale and 0 otherwise.
+`Slider::write` writes the slider block.
 
 ## Looks
 
-A look without `steps` applies the choices next to its own settings as a single step.
-With `steps`, only the choices in those steps apply. Each step can specify choices directly
-or contain groups of alternatives. For each group, the first alternative whose `when` condition
-holds supplies its choices.
+A look applies its choices in one step unless it declares `steps`. In that case only the
+steps apply. A step can list choices or group alternatives. Each group uses the first
+alternative whose `when` condition holds.
 
 ## Handling faults
 
-`Controls::faults` pairs a source node with a `Wrong` value. `Wrong::is_read` indicates whether
-Stave still used the input. For example, a switch called `Figure` can be read but conflicts with
-a reserved word. A malformed range or an invalid pull can be omitted from the parsed result.
+`Controls::faults` pairs a source node with a `Wrong` value. `Wrong::is_read` indicates
+whether Stave used the input despite the fault. For example, `Figure` conflicts with a
+reserved word but can still name a switch.
 
-An invalid `when` can leave a control effectively unconditional. Check the faults before applying
-a control to a running mod. Rebuilding the file from a partial model can also discard invalid
-fields. Use a [targeted edit](DIALECT.md#edits) to repair the source.
+Check faults before applying a control. An invalid `when` can leave it unconditional.
+[Edit the source](DIALECT.md#edits) to avoid dropping invalid fields from a partial read.
 
-`Intent::unread` lists unsupported keys and blocks of the wrong shape. `Intent::ahead` identifies
-texture words unknown to this build. The host checks external issues such as missing images,
-binding conflicts and stale choices in a saved loadout.
+`Intent::unread` lists unsupported keys and malformed blocks. `Intent::ahead` identifies
+unknown texture words. The host checks missing images, key conflicts and stale saved choices.
 
 ## Editing a description
 
@@ -103,63 +96,58 @@ also run `stave_schema::validate(&intent.tree)`.
 | --- | --- |
 | `findings()` | Cached syntax, schema, control and condition diagnostics in source order. Includes original declaration spans and spelling suggestions when available. |
 | `diagnostics()` | An owned copy of the findings. |
+| `editorial()` | Unused conditions and problems with mesh references. Use when Audition checks materials. |
 | `audit()` | Unused conditions and materials, missing or unchecked targets, and cycles in `over` or `like`. |
 | `symbols()` | Declared names for completion. |
 | `uses(symbol)` | Borrowed occurrences from the lazy reference index, including the declaration. |
 | `references(symbol)` | An owned copy of those occurrences. |
 | `repeated()` | Groups of identical decoded condition strings in first-use order. |
 
-If the export contains unread blocks, the audit can confirm references it finds. It leaves unresolved
-export targets unchecked and skips unused material warnings.
+With incomplete export data, Stave can confirm known references but leaves unresolved
+export targets unchecked. `audit` skips unused material warnings in that case.
 
-The audit starts from materials used by parts, pieces, adjustments, layers, wear targets and the
-paired export. It follows both `like` and `over`. Each declaration it cannot reach receives an
-`UnusedMaterial` advisory, including members of isolated chains and cycles. Review the findings
-before deleting anything. Stave never removes declarations automatically.
-`Finding::risks_loss` flags cases where rewriting from the parsed facts could discard information.
+The full audit follows `like` and `over` from known material uses, including exported runs.
+`UnusedMaterial` covers unreachable declarations, including isolated chains and cycles.
+`Finding::risks_loss` flags cases where rebuilding from the model could discard data.
 
 ### Recheck after an edit
 
-Keep the previous view until the new one has been checked. Pass the current game facts and
-export each time. The new view borrows the new description and export. You can drop the old
-view as soon as `recheck` returns.
-
-For many edits beside one export, the [0.4.0 API](0.4.0.md) offers
-`PreparedExport::read`. To reuse an existing parse, give `PreparedExport::from_file`
-a checked export. Pass it to `Author::with_export`, then `recheck_with_export` or
-`into_recheck_with_export`. Prepare again whenever the export bytes change, even for a comment.
-Check `is_versioned()` and `records().unread` before relying on a complete inventory.
+Parse each new description with `Intent::read`. Pass the current game facts and export.
+If the export stays the same, prepare it once and reuse it across edits.
 
 ```rust
-use stave_controls::{Author, Given};
+use stave_controls::{Author, Given, PreparedExport};
 use stave_intent::Intent;
 
 let given = Given::default();
+let export = PreparedExport::read("export=35\n[option.hat]\nvariable='cap'\n");
 let old = Intent::read("format=98\n[option.hat]\n");
-let view = Author::read(&old, &given, None);
+let view = Author::with_export(&old, &given, &export);
 assert!(view.findings().is_empty());
 
 let text = "format=98\n[option.hat]\nchoicse=[]\n";
 let next = Intent::read(text);
-let updated = view.recheck(&next, &given, None);
+let updated = view.recheck_with_export(&next, &given, &export);
 assert_eq!(updated.findings()[0].span.of(text), "choicse");
 ```
 
-Read each revision with `Intent::read`. A mesh scale edit can reuse all controls. After an
-option edit, Stave reuses unchanged switches when their inputs and node IDs still match.
-When one switch has its own variable, Stave can update just that variable's choices.
-It resolves dependent conditions and looks against the new choices. A change to `when`
-alone leaves the vocabulary intact.
+| Input | Prepare the export with |
+| --- | --- |
+| Source text | `PreparedExport::read` |
+| Existing parse, including a fragment | `PreparedExport::from_parsed` |
+| Checked export file | `PreparedExport::from_file` |
 
-Use `view.into_recheck(&next, &given, None)` if you can give up the old view. This lets
-Stave move unchanged switches instead of copying them. A default change can update a
-single switch in place if no other view shares the controls. Both methods return a new
-view and report the same findings. Pass the current export in place of `None` if available.
+Prepare again after any change to the export, including a comment. Check `is_versioned()`
+and `records().unread` before assuming the inventory is complete.
 
-If the previous view has findings cached, Stave skips valid, unchanged schema subtrees and
-reuses expression checks when the vocabulary and named conditions still match. Syntax errors
-in either version force a fresh check. Locations and suggestions always refer to the new text.
-Call `audit()` separately for reference checks.
+For `Controls::read`, pass `&export.given(&given)` to share the option identities.
+`Given::identity` uses the first option table for each key, ignoring ASCII case.
+An absent table falls back to caller facts. Invalid fields in an existing table are skipped.
+
+`recheck` and `recheck_with_export` keep the old view usable. Their `into_recheck` variants
+consume it and can move unchanged controls. Both paths report locations in the new text.
+Call `editorial` or `audit` separately for reference checks. See
+[reuse rules](DESIGN.md#editing-format-98) for what triggers a fresh check.
 
 ### Rename a symbol
 

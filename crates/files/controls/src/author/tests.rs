@@ -208,12 +208,14 @@ fn the_audit_separates_missing_facts_from_missing_targets_and_finds_cycles() {
     assert_eq!(list.iter().map(|f| &f.issue).collect::<Vec<_>>(),
         [&Issue::UnusedCondition, &Issue::CircularMaterial, &Issue::UncheckedMaterial, &Issue::UncheckedMesh]);
     assert!(list[1].first.is_some());
+    assert_eq!(view.editorial(), [list[0].clone(), list[3].clone()]);
     let view = Author::read(&it, &Given::default(), Some("export=35\n[mesh.main]\n"));
     let list = view.audit();
     assert_eq!(list.iter().map(|f| &f.issue).collect::<Vec<_>>(), [
         &Issue::UnusedCondition, &Issue::UnusedMaterial, &Issue::CircularMaterial, &Issue::UnusedMaterial,
         &Issue::MissingMaterial, &Issue::MissingMesh,
     ]);
+    assert_eq!(view.editorial(), [list[0].clone(), list[5].clone()]);
 }
 
 #[test]

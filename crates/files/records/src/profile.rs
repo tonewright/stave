@@ -1,6 +1,9 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+mod edit;
+pub use edit::MemberList;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use stave_doc::{Id, Shape, Tree};

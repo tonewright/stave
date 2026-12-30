@@ -55,7 +55,11 @@ fn header(tree: &Tree<'_>) -> Header {
 impl<'a> PreparedExport<'a> {
     /// Parse once. Fragments can supply identities. Syntax faults or an unsupported version prevent edits.
     pub fn read(text: &'a str) -> Self {
-        let parsed = Parsed::read(text);
+        Self::from_parsed(Parsed::read(text))
+    }
+
+    /// Take an existing parse, including a fragment. Syntax or version faults suppress identities and edits.
+    pub fn from_parsed(parsed: Parsed<'a>) -> Self {
         let header = header(parsed.tree());
         Self::new(parsed, header)
     }
@@ -108,8 +112,10 @@ impl<'a> PreparedExport<'a> {
         }).as_ref()
     }
 
-    pub(super) fn identities(&self) -> Identities {
-        self.0.identities.clone()
+    /// Share this export's identities with a controls reader. Absent or non-table options
+    /// fall back to caller facts. Replaces any previous prepared export.
+    pub fn given(&self, facts: &Given) -> Given {
+        facts.with_export(self.0.identities.clone())
     }
 }
 
@@ -122,4 +128,42 @@ impl Author<'_, '_> {
             Ok(self.given.with_export(Given::identities(parsed.tree())))
         })
     }
+}
+
+#[test]
+fn prepared_facts_share_one_projection_and_never_reuse_an_old_export() {
+    use crate::Identity;
+    let host = Identity { variable: Some("fallback".into()), values: Vec::new() };
+    let base = Given::default().identified("hat", host.clone());
+    for text in ["[option.Hat]\nvalues={a=1,b=0x10,bad='x'}",
+        "export=35\n[option.hat.values]\na=1\nb=0x10\nbad='x'"] {
+        let parsed = Parsed::read(text);
+        let id = parsed.tree().get(parsed.tree().root(), "option").unwrap();
+        let prepared = PreparedExport::from_parsed(parsed);
+        assert_eq!(prepared.tree().key(id), "option");
+        let facts = prepared.given(&base);
+        let identity = facts.identity("HAT").unwrap();
+        assert_eq!(identity.values, [("a".to_owned(), 1), ("b".to_owned(), 16)]);
+        assert!(std::ptr::eq(identity, prepared.given(&base).identity("hat").unwrap()));
+        assert!(prepared.0.records.get().is_none());
+        let empty = PreparedExport::read("[option.hat]\nvariable=5\nvalues={bad='x'}");
+        assert_eq!(empty.given(&base).identity("hat"), Some(&Identity::default()));
+        for next in ["", "export=999\n[option.hat]", "[option.hat]\nx=["] {
+            assert_eq!(PreparedExport::read(next).given(&facts).identity("hat"), Some(&host));
+        }
+    }
+}
+
+#[test]
+fn checking_editorial_references_alone_never_walks_material_uses() {
+    let source = PreparedExport::read("export=35\n[mesh.a.component.0]\nruns=[{material='blue'}]");
+    let empty = stave_intent::Intent::read("[option.hat]\n");
+    assert!(Author::with_export(&empty, &Given::default(), &source).audit().is_empty());
+    assert!(source.0.records.get().is_none());
+    let it = stave_intent::Intent::read("[material.blue]\n[material.red]\n");
+    let view = Author::with_export(&it, &Given::default(), &source);
+    assert!(view.editorial().is_empty());
+    assert!(source.0.records.get().is_none());
+    assert_eq!(view.audit().len(), 1);
+    assert!(source.0.worn.get().is_some());
 }
