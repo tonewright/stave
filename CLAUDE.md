@@ -39,8 +39,10 @@ A crate of `base` has a plain name, which means the same in any project (`file-v
 - **No effects.** A library crate opens no file, writes none, takes no lock, reads no setting or environment and logs
   nothing. It is handed text and gives back text or data.
 - **No game in the code.** A game's facts are an argument, and code compares no game's name.
-- **File versions.** Adding, removing or reinterpreting a key requires a new file version. Use the version
-  assigned by the Overtone format and name the file and version in the commit.
+- **File versions.** Adding, removing or reinterpreting a key requires a new file version, the number past
+  main's, and the commit names the file and version. Each number is stated once in the code, in `Kind::versions` or as
+  `stave_schema::FORMAT`, where Overtone and Audition read it. Tests, benches and Rust examples build a header from
+  there.
 - **One subject, one implementation.** Find the existing one first. A replacement deletes the old one in the same change.
 - **Small crates, small files.** A crate is one subject, at most 5,000 lines of code, its tests aside; a file at most 500,
   tests included. At the ceiling, find the second subject. No crate, folder or file is called `util`, `common`,

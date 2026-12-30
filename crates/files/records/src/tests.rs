@@ -3,6 +3,10 @@
 
 use crate::{Error, File, Kind, Keeps};
 
+fn export(rest: &str) -> String {
+    Kind::Export.header() + rest
+}
+
 #[test]
 fn the_version_is_checked_before_and_after_a_batch() {
     for kind in [Kind::State, Kind::Profile, Kind::Import, Kind::Export] {
@@ -15,11 +19,12 @@ fn the_version_is_checked_before_and_after_a_batch() {
         assert_eq!(file.edit(|_| {}).unwrap(), source);
         assert!(file.edit(|e| { e.set(file.tree().root(), &[key], "100"); }).is_err());
     }
-    let import = File::read(Kind::Import, "version=23\nderive=7\n").unwrap();
+    let newest = Kind::Import.versions().1.version();
+    let import = File::read(Kind::Import, "version=1\nderive=7\n").unwrap();
     let root = import.tree().root();
-    assert_eq!(import.edit(|e| { e.set(root, &["version"], "24"); }), Err(Error::ChangedVersion));
+    assert_eq!(import.edit(|e| { e.set(root, &["version"], &newest.to_string()); }), Err(Error::ChangedVersion));
     assert!(matches!(import.edit(|e| e.remove(import.tree().get(root, "derive").unwrap())), Err(Error::Field(_))));
-    assert!(matches!(File::read(Kind::Import, "version=24"), Err(Error::Field(_))));
+    assert!(matches!(File::read(Kind::Import, &Kind::Import.header()), Err(Error::Field(_))));
     assert!(File::read(Kind::Profile, "[drawn]\nselected=[{id='a'},").is_err());
 }
 
@@ -73,8 +78,8 @@ fn older_imports_keep_their_evidence_when_a_conflict_changes() {
 
 #[test]
 fn an_export_edit_reaches_a_run_through_a_quoted_mesh() {
-    let s = "export=36\n[mesh.'a.b'.component.4]\nreplaces={first=1,count=2}\nruns=[{piece='Hat',at=[3,6]}] # keep\n\
-             [[mesh.'a.b'.pass]]\nwhen='x'\n[shader.'a.hlsl']\nunknown=true\n";
+    let s = &export("[mesh.'a.b'.component.4]\nreplaces={first=1,count=2}\nruns=[{piece='Hat',at=[3,6]}] # keep\n\
+             [[mesh.'a.b'.pass]]\nwhen='x'\n[shader.'a.hlsl']\nunknown=true\n");
     let file = File::read(Kind::Export, s).unwrap();
     let export = file.export().unwrap();
     let mesh = export.only().unwrap();
@@ -97,7 +102,7 @@ fn a_new_state_can_start_with_a_position_and_an_exact_value() {
 
 #[test]
 fn malformed_export_blocks_are_reported_at_their_keys_and_remain_editable() {
-    let s = "export=36\n[mesh.a.component.wrong]\n[mesh.a.component.7]\nreplaces={count=3}\n";
+    let s = &export("[mesh.a.component.wrong]\n[mesh.a.component.7]\nreplaces={count=3}\n");
     let file = File::read(Kind::Export, s).unwrap();
     let export = file.export().unwrap();
     let t = file.tree();
@@ -112,8 +117,8 @@ fn malformed_export_blocks_are_reported_at_their_keys_and_remain_editable() {
 #[test]
 fn stream_overrides_keep_their_declarations_even_when_malformed() {
     use crate::{streams, Field};
-    let text = "export=36\n[mesh.a]\nvertices=-1\n[mesh.a.buffers]\nposition={file='p',stride=12}\n\
-        index={file='i',format='R16_UINT',stride=0}\n[mesh.a.source.alt]\nindex={file=3,stride=4294967296}\n";
+    let text = &export("[mesh.a]\nvertices=-1\n[mesh.a.buffers]\nposition={file='p',stride=12}\n\
+        index={file='i',format='R16_UINT',stride=0}\n[mesh.a.source.alt]\nindex={file=3,stride=4294967296}\n");
     let file = File::read(Kind::Export, text).unwrap();
     let t = file.tree();
     let export = file.export().unwrap();
@@ -140,11 +145,11 @@ fn stream_overrides_keep_their_declarations_even_when_malformed() {
 #[test]
 fn draw_ranges_keep_bad_rows_and_count_their_original_positions() {
     use crate::{DrawKind, Field};
-    let text = "export=36\n[mesh.a.component.0]\nreplaces={first=17,count=6}\n\
+    let text = &export("[mesh.a.component.0]\nreplaces={first=17,count=6}\n\
         runs=[{piece='p',at=[0x10,+3],material='m'}]\n\
         layers=[0,{layer='a',at=[-1,2]}, {layer='a',source='alt',at=[1_024, # row\n 3,]},\
         {at=[1,2,3]}, {at=[4294967296,1]}, {at=[1]}, {at=[0,4294967295]}]\n\
-        [mesh.a.component.1]\nlayers={bad={layer='a'}}\n";
+        [mesh.a.component.1]\nlayers={bad={layer='a'}}\n");
     let file = File::read(Kind::Export, text).unwrap();
     let t = file.tree();
     let export = file.export().unwrap();
@@ -224,7 +229,7 @@ fn invalid_state_requests_refuse_the_whole_batch_at_the_offending_operation() {
 
 #[test]
 fn written_streams_round_trip_quoted_paths_and_source_overrides() {
-    let mut text = String::from("export=36\n[mesh.m.source.alt]\nindex       = ");
+    let mut text = export("[mesh.m.source.alt]\nindex       = ");
     let file = "dir\\a\"b.buf";
     crate::write_stream(&mut text, file, "R32_UINT", 0);
     assert!(text.ends_with(r#"index       = { file = "dir\\a\"b.buf", format = "R32_UINT", stride = 0 }"#));
@@ -258,7 +263,8 @@ fn clearing_positions_keeps_standalone_comments() {
 
 #[test]
 fn a_malformed_vertex_count_is_still_a_declaration() {
-    let file = File::read(Kind::Export, "export=36\n[mesh.a]\nvertices=1\n[mesh.b]\nvertices=-1\n").unwrap();
+    let text = export("[mesh.a]\nvertices=1\n[mesh.b]\nvertices=-1\n");
+    let file = File::read(Kind::Export, &text).unwrap();
     let export = file.export().unwrap();
     assert_eq!(export.only().unwrap().vertices, Some(1));
     assert_eq!(export.meshes.iter().filter(|m| m.vertex_count(file.tree()).id().is_some()).count(), 2);
@@ -278,7 +284,7 @@ fn removing_inline_positions_keeps_comments_beside_surviving_keys() {
 
 #[test]
 fn option_identities_require_tables_and_keep_valid_siblings() {
-    let source = "export=36\n[option]\nbad=1\n[option.hat]\nvalues=[1,2]\n[option.Hat.values]\na=0x10\nb=1_000\n";
+    let source = &export("[option]\nbad=1\n[option.hat]\nvalues=[1,2]\n[option.Hat.values]\na=0x10\nb=1_000\n");
     let file = File::read(Kind::Export, source).unwrap();
     let mut options = crate::options(file.tree());
     let (key, hat) = options.next().unwrap();
@@ -288,7 +294,8 @@ fn option_identities_require_tables_and_keep_valid_siblings() {
     assert_eq!(key, "Hat");
     assert_eq!(other.values, [("a".to_owned(), 16), ("b".to_owned(), 1000)]);
     assert!(options.next().is_none());
-    let file = File::read(Kind::Export, "export=36\noption=[{variable='x'}]").unwrap();
+    let source = export("option=[{variable='x'}]");
+    let file = File::read(Kind::Export, &source).unwrap();
     assert_eq!(crate::options(file.tree()).count(), 0);
 }
 
@@ -311,7 +318,7 @@ fn a_comma_on_a_later_line_belongs_to_the_removed_item() {
 
 #[test]
 fn shared_fields_leave_optional_export_data_and_order_to_the_writer() {
-    let mut source = String::from("export=36\n[mesh.a.component.0]\nreplaces = { ");
+    let mut source = export("[mesh.a.component.0]\nreplaces = { ");
     crate::write_range_fields(&mut source, [7, 9]);
     source.push_str(", buffer = 2 }\nruns = [0, { ");
     crate::write_run_fields(&mut source, "a\"\\b", [0, 3]);

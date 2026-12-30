@@ -10,6 +10,10 @@ use stave_doc::{Document, Edits, Tree};
 use stave_intent::{edit::{batch, Change}, Intent};
 use stave_records::{File, Kind, StateEdit};
 
+fn export(rest: &str) -> String {
+    Kind::Export.header() + rest
+}
+
 fn measure<T>(label: &str, repeats: u32, mut run: impl FnMut() -> T) {
     drop(black_box(run()));
     let mut samples = [0; 11];
@@ -26,9 +30,9 @@ fn measure<T>(label: &str, repeats: u32, mut run: impl FnMut() -> T) {
 
 fn editor(n: usize, repeats: u32) {
     println!("\n{n} entries");
-    let mut source = String::from("format=98\n[option.hat]\n");
-    let mut state = String::from("version=1\n[chosen]\n");
-    let mut materials = String::from("format=98\n[part.body]\nmaterial='last'\n[material.m0]\n");
+    let mut source = String::from("[option.hat]\n");
+    let mut state = Kind::State.header() + "[chosen]\n";
+    let mut materials = String::from("[part.body]\nmaterial='last'\n[material.m0]\n");
     let mut arrays = String::new();
     let mut names = Vec::new();
     for i in 0..n {
@@ -43,20 +47,21 @@ fn editor(n: usize, repeats: u32) {
     let revised = source.replacen("when='hat'", "when='not hat'", 1);
     let next = Intent::read(&revised);
     let given = Given::default();
-    let author = Author::read(&it, &given, Some("export=36\n"));
-    let fresh = || Author::read(&next, &given, Some("export=36\n")).diagnostics();
+    let header = export("");
+    let author = Author::read(&it, &given, Some(&header));
+    let fresh = || Author::read(&next, &given, Some(&header)).diagnostics();
     assert!(author.findings().is_empty() && fresh().is_empty());
     let doc = Document::parse(&source);
     measure("scan document", repeats, || Document::parse(black_box(&source)));
     measure("build tree", repeats, || Tree::of(black_box(&doc)));
     measure("read description", repeats, || Intent::read(black_box(&source)));
     measure("fresh diagnostics", repeats, fresh);
-    let update = || author.recheck(&next, &given, Some("export=36\n")).diagnostics();
+    let update = || author.recheck(&next, &given, Some(&header)).diagnostics();
     assert_eq!(update(), fresh());
     measure("incremental diagnostics", repeats, update);
     measure("paired switch rename", repeats, || author.rename(Symbol::Switch("hat"), "cap").unwrap());
 
-    let mut distinct = String::from("format=98\n");
+    let mut distinct = String::from("");
     let width = n.isqrt() + 1;
     for i in 0..width {
         writeln!(distinct, "[option.a{i}]\n[option.b{i}]").unwrap();
@@ -85,12 +90,12 @@ fn editor(n: usize, repeats: u32) {
     assert_eq!(update(), fresh());
     measure("incremental distinct", repeats, update);
 
-    let mut options = String::from("format=98\n");
+    let mut options = String::from("");
     for i in 0..n {
         writeln!(options, "[option.key{i}]\nchoices=[0,1,2]\ndefault=1").unwrap();
     }
     options.push_str("[mesh.body]\nscale=1\n");
-    let identities = options.replace("format=98", "export=36").replace("choices=[0,1,2]\ndefault=1", "values={a=1,b=2}");
+    let identities = export(&options).replace("choices=[0,1,2]\ndefault=1", "values={a=1,b=2}");
     let prepared = PreparedExport::read(&identities);
     assert_eq!(prepared.given(&given).identity("KEY0").unwrap().values.len(), 2);
     measure("prepare export options", repeats, || PreparedExport::read(&identities));
@@ -135,7 +140,7 @@ fn editor(n: usize, repeats: u32) {
     }
 
     let graph = Intent::read(&materials);
-    let view = Author::read(&graph, &given, Some("export=36\n"));
+    let view = Author::read(&graph, &given, Some(&header));
     assert_eq!(view.audit().iter().filter(|f| f.issue == stave_controls::Issue::UnusedMaterial).count(), 1);
     measure("material audit", repeats, || view.audit());
     assert!(view.editorial().is_empty());
@@ -168,7 +173,7 @@ fn editor(n: usize, repeats: u32) {
     assert_eq!(run().matches("=1").count(), n / 2);
     measure("remove alternate positions", repeats, run);
 
-    let empty = Intent::read("format=98\n");
+    let empty = Intent::read("");
     let changes: Vec<_> = names.iter().map(|name| Change::Mesh(name, "scale", "1.5")).collect();
     measure("append mesh tables", repeats, || batch(&empty, &changes).unwrap());
     let doc = Document::parse(&arrays);
@@ -184,14 +189,14 @@ fn editor(n: usize, repeats: u32) {
 
 fn export_edits(n: usize, repeats: u32) {
     println!("\n{n} export runs");
-    let mut source = String::from("export=36\n[mesh.body.component.0]\nruns=[\n");
+    let mut source = export("[mesh.body.component.0]\nruns=[\n");
     for i in 0..n {
         writeln!(source, "{{piece='piece{i}',at=[{},3]}},", i * 3).unwrap();
     }
     source.push_str("]\n");
     let given = Given::default();
-    let first = Intent::read("format=98\n[mesh.body]\nscale=1\n");
-    let next = Intent::read("format=98\n[mesh.body]\nscale=2\n");
+    let first = Intent::read("[mesh.body]\nscale=1\n");
+    let next = Intent::read("[mesh.body]\nscale=2\n");
     let export = PreparedExport::read(&source);
     let before = Author::with_export(&first, &given, &export);
     assert!(before.findings().is_empty());
@@ -210,8 +215,8 @@ fn export_edits(n: usize, repeats: u32) {
 
     let materials = source.replace("piece=", "material='Blue',piece=");
     let export = PreparedExport::read(&materials);
-    let intent = Intent::read("format=98\n[material.Blue]\nover='own'\n[mesh.body]\nscale=1\n");
-    let edit = Intent::read("format=98\n[material.Blue]\nover='own'\n[mesh.body]\nscale=2\n");
+    let intent = Intent::read("[material.Blue]\nover='own'\n[mesh.body]\nscale=1\n");
+    let edit = Intent::read("[material.Blue]\nover='own'\n[mesh.body]\nscale=2\n");
     let original = Author::with_export(&intent, &given, &export);
     let audit = || original.recheck_with_export(&edit, &given, &export).audit();
     assert_eq!(audit(), Author::read(&edit, &given, Some(&materials)).audit());

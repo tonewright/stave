@@ -40,7 +40,7 @@ OVERTONE_LIBRARY="$library" cargo test --locked --release --no-fail-fast \
 | `stave-intent` | Descriptions parse without unread keys or syntax faults. |
 | `stave-controls` | Condition checks agree with full reads. Spelling and reparsing preserve meaning. |
 | `stave-controls` | Sliders round-trip. The test reports control faults for review. |
-| `stave-controls` | Valid format 98 descriptions expand unchanged. Spans are valid. Controls and findings match a fresh read after a prefix edit and a swap of two choices where available. |
+| `stave-controls` | Valid descriptions of the current format expand unchanged. Spans are valid. Controls and findings match a fresh read after a prefix edit and a swap of two choices where available. |
 | `stave-records` | Export, state, import and profile views read successfully and empty edit batches preserve the original bytes. |
 
 The records test compares the strict and legacy readers on canonical state files.

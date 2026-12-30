@@ -27,7 +27,7 @@ use Seg::{Lit, Name, Number};
 /// The bundled JSON schema for validating a complete description in an editor.
 pub const JSON_SCHEMA: &str = include_str!("../overtone.mod.schema.json");
 
-/// The description format supported by the bundled schema.
+/// The description format supported by the bundled schema, and the one place it is stated: a host reads its own from here.
 pub const FORMAT: u32 = 98;
 
 /// A condition site. A missing table or key matches any table or key respectively.

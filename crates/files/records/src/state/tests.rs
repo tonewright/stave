@@ -44,7 +44,7 @@ fn wildcard_sections_cannot_hide_active_tables_or_lose_their_trailing_space() {
 
 #[test]
 fn compatibility_is_limited_to_known_trivia_and_unambiguous_sections() {
-    for s in ["version=2", "chosen.x=1", "[at.x]", "shape={}", "[chosen]\na.x=1",
+    for s in ["version=999", "chosen.x=1", "[at.x]", "shape={}", "[chosen]\na.x=1",
         "[chosen]\n[Chosen]", "[[At]]", "[*]\nx=1\n[chosen]\nbad", "[?]", "[[*]]", "x=1 ; comment"] {
         assert!(File::read_legacy_state(s).is_err(), "{s}");
     }

@@ -25,12 +25,12 @@ impl From<Conflict> for DraftError {
 }
 
 impl<'a> Intent<'a> {
-    /// Expand ordered choice records and single `show` or `still` strings for format 98. Rejects
+    /// Expand ordered choice records and single `show` or `still` strings for this [`FORMAT`](stave_schema::FORMAT). Rejects
     /// conflicting names, mixed lists, damaged text and other versions. Check the result as an ordinary description.
     ///
     /// ```
     /// use stave_intent::Intent;
-    /// let draft = Intent::read("format = 98\n[option.Hair]\nchoices = [{name='Short'}, {name='Long',show='Coat'}]\n");
+    /// let draft = Intent::read("[option.Hair]\nchoices = [{name='Short'}, {name='Long',show='Coat'}]\n");
     /// let text = draft.expand().unwrap();
     /// let read = Intent::read(&text);
     /// assert_eq!(read.tree.texts(read.options[0].choices.unwrap()), ["Short", "Long"]);
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn lowering_keeps_order_comments_and_quoted_names_and_is_idempotent() {
-        let draft = "format=98\r\n[option.x]\r\nchoices=[{name='Z',show='A'}, # here\r\n {still='B',name='A.B',wear.hat='Silk'}]\r\n";
+        let draft = "[option.x]\r\nchoices=[{name='Z',show='A'}, # here\r\n {still='B',name='A.B',wear.hat='Silk'}]\r\n";
         let expanded = Intent::read(draft).expand().unwrap();
         assert!(expanded.contains("choices=['Z', # here\r\n 'A.B']"));
         let it = Intent::read(&expanded);
@@ -132,6 +132,6 @@ mod tests {
             assert!(Intent::read(&format!("[option.x]\nchoices={tail}")).expand().is_err());
         }
         assert!(Intent::read("[[option.x.choices]]\nname='A'\n").expand().is_err());
-        assert_eq!(Intent::read("format=99").expand(), Err(DraftError::Version));
+        assert_eq!(Intent::read("format=999").expand(), Err(DraftError::Version));
     }
 }
