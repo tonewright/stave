@@ -70,7 +70,7 @@ pub struct Stream<'t> {
 ///
 /// ```
 /// use stave_records::{streams, File, Kind};
-/// let file = File::read(Kind::Export, "export=35\n[mesh.a.buffers]\nindex={file='i',stride=0}").unwrap();
+/// let file = File::read(Kind::Export, "export=36\n[mesh.a.buffers]\nindex={file='i',stride=0}").unwrap();
 /// let export = file.export().unwrap();
 /// let buffers = export.only().unwrap().buffers.unwrap();
 /// let index = streams(file.tree(), buffers).next().unwrap();
@@ -125,7 +125,7 @@ impl Component {
     ///
     /// ```
     /// use stave_records::{DrawKind, File, Kind};
-    /// let file = File::read(Kind::Export, "export=35\n[mesh.a.component.0]\nlayers=[{layer='A',at=[0,3]}]").unwrap();
+    /// let file = File::read(Kind::Export, "export=36\n[mesh.a.component.0]\nlayers=[{layer='A',at=[0,3]}]").unwrap();
     /// let export = file.export().unwrap();
     /// let part = &export.only().unwrap().components[0];
     /// let mut layers = part.draws(file.tree(), DrawKind::Layer).value().unwrap();

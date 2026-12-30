@@ -7,7 +7,7 @@
 | File | Reader | Supported header |
 | --- | --- | --- |
 | `overtone.mod.toml` | `Intent::read` | `format = 98` for full validation. Fragments can omit it. |
-| `.overtone/export.toml` | `File::read(Kind::Export, text)` | `export = 35` |
+| `.overtone/export.toml` | `File::read(Kind::Export, text)` | `export = 36` |
 | `.overtone/import.toml` | `File::read(Kind::Import, text)` | `version` 1 through 24 and a `derive` number |
 | `.overtone/state.toml` | `File::read(Kind::State, text)` | `version = 1` or omitted |
 | `overtone.profile.toml` | `File::read(Kind::Profile, text)` | `version = 2` or omitted |
@@ -60,7 +60,7 @@ export, use a [paired edit](CONTROLS.md#rename-a-symbol).
 ```rust
 use stave_records::{File, Kind};
 
-let source = "export = 35\n[mesh.coat.component.0]\nruns = [{ piece = 'Collar', at = [0, 3] }]\n";
+let source = "export = 36\n[mesh.coat.component.0]\nruns = [{ piece = 'Collar', at = [0, 3] }]\n";
 let file = File::read(Kind::Export, source).unwrap();
 let export = file.export().unwrap();
 let run = &export.only().unwrap().components[0].runs[0];

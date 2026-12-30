@@ -163,7 +163,7 @@ fn schema_checks_reach_nested_values_and_keep_suggestions() {
 fn the_index_connects_a_switch_to_its_look_card_and_condition_while_preserving_its_variable() {
     let source = "[option.Hat]\n[look.Warm]\nhat='on'\n[[card.section]]\ncontrols=['HAT']\n[piece.X]\nwhen='Hat'\n[material.Silk]\nparams.x='Hat'\nparams.y=[{when='Hat',value='Hat'}]\n";
     let it = Intent::read(source);
-    let e = "export=35\n[option.Hat]\nvariable='hat_saved'\n";
+    let e = "export=36\n[option.Hat]\nvariable='hat_saved'\n";
     let a = Author::read(&it, &Given::default(), Some(e));
     let hat = Symbol::Switch("hat");
     assert_eq!(a.uses(hat).len(), 7);
@@ -177,7 +177,7 @@ fn the_index_connects_a_switch_to_its_look_card_and_condition_while_preserving_i
 #[test]
 fn paired_asset_renames_do_not_touch_free_text_or_unrelated_keys() {
     let s = "[piece.Hat]\nmaterial='Blue'\n[material.Blue]\nover='own'\n[adjust.x]\nmaterial='Blue'\n[mesh.m]\n[part.1]\nmesh='m'\n[option.x]\ndrawn=['m']\non.show=['Hat']\n[look.Out]\ndrawn=['m']\n[[rule]]\nwhen='x'\nwear.Hat={over='Blue'}\n";
-    let e = "export=35\n[mesh.m]\nname='Hat'\ntwo_exports={piece='Hat'}\n[mesh.m.component.0]\nruns=[{piece='Hat',material='Blue'}]\nlayers=[{material='Blue'}]\n[[mesh.m.resource]]\nreaders=[{material='Blue'}]\n";
+    let e = "export=36\n[mesh.m]\nname='Hat'\ntwo_exports={piece='Hat'}\n[mesh.m.component.0]\nruns=[{piece='Hat',material='Blue'}]\nlayers=[{material='Blue'}]\n[[mesh.m.resource]]\nreaders=[{material='Blue'}]\n";
     let it = Intent::read(s);
     let a = Author::read(&it, &Given::default(), Some(e));
     let out = a.rename(Symbol::Piece("Hat"), "Cap").unwrap();
@@ -194,7 +194,7 @@ fn paired_asset_renames_do_not_touch_free_text_or_unrelated_keys() {
         let a = Author::read(&it, &Given::default(), Some(&bad));
         assert_eq!(a.rename(Symbol::Material("Blue"), "Red"), Err(Refusal::InvalidExport));
     }
-    let newer = e.replace("35", "36");
+    let newer = e.replace("36", "37");
     let a = Author::read(&it, &Given::default(), Some(&newer));
     assert_eq!(a.rename(Symbol::Piece("Hat"), "Cap"), Err(Refusal::InvalidExport));
 }
@@ -209,7 +209,7 @@ fn the_audit_separates_missing_facts_from_missing_targets_and_finds_cycles() {
         [&Issue::UnusedCondition, &Issue::CircularMaterial, &Issue::UncheckedMaterial, &Issue::UncheckedMesh]);
     assert!(list[1].first.is_some());
     assert_eq!(view.editorial(), [list[0].clone(), list[3].clone()]);
-    let view = Author::read(&it, &Given::default(), Some("export=35\n[mesh.main]\n"));
+    let view = Author::read(&it, &Given::default(), Some("export=36\n[mesh.main]\n"));
     let list = view.audit();
     assert_eq!(list.iter().map(|f| &f.issue).collect::<Vec<_>>(), [
         &Issue::UnusedCondition, &Issue::UnusedMaterial, &Issue::CircularMaterial, &Issue::UnusedMaterial,
@@ -221,7 +221,7 @@ fn the_audit_separates_missing_facts_from_missing_targets_and_finds_cycles() {
 #[test]
 fn an_incomplete_export_can_confirm_uses_but_cannot_rule_them_out() {
     let it = Intent::read("[material.Blue]\n[part.1]\nmesh='main'\n[part.2]\nmesh='other'\nmaterial='Red'\n");
-    let export = "export=35\n[mesh.main.component.bad]\nruns=[{material='Blue'}]\n";
+    let export = "export=36\n[mesh.main.component.bad]\nruns=[{material='Blue'}]\n";
     let view = Author::read(&it, &Given::default(), Some(export));
     let findings = view.audit();
     assert_eq!(findings.iter().map(|f| &f.issue).collect::<Vec<_>>(), [&Issue::UncheckedMesh, &Issue::UncheckedMaterial]);
@@ -231,7 +231,7 @@ fn an_incomplete_export_can_confirm_uses_but_cannot_rule_them_out() {
 fn an_asset_rename_refuses_qualified_targets_and_unsupported_versions() {
     let source = "[piece.Hat]\n[layer.a]\non='body/Hat'\n";
     let it = Intent::read(source);
-    let export = "export=35\n[mesh.m.component.0]\nruns=[{piece='Hat'}]\n";
+    let export = "export=36\n[mesh.m.component.0]\nruns=[{piece='Hat'}]\n";
     let a = Author::read(&it, &Given::default(), Some(export));
     assert_eq!(a.rename(Symbol::Piece("Hat"), "Cap"), Err(Refusal::Ambiguous));
     let it = Intent::read("format=99\n[piece.Hat]\n");
@@ -249,7 +249,7 @@ fn a_wear_target_cannot_change_which_exported_asset_it_names() {
         (Symbol::Piece("Blue"), "[piece.Blue]", "piece='Blue',material='Red'"),
     ] {
         let s = format!("{source}{declaration}\n");
-        let e = format!("export=35\n[mesh.m.component.0]\nruns=[{{{run}}}]\n");
+        let e = format!("export=36\n[mesh.m.component.0]\nruns=[{{{run}}}]\n");
         let it = Intent::read(&s);
         let a = Author::read(&it, &Given::default(), Some(&e));
         assert_eq!(a.rename(symbol, "Red"), Err(Refusal::Ambiguous));
@@ -259,7 +259,7 @@ fn a_wear_target_cannot_change_which_exported_asset_it_names() {
 #[test]
 fn a_new_switch_key_keeps_the_old_variable_even_without_a_previous_option_table() {
     let it = Intent::read("[option.Hat]\n[piece.Hat]\nwhen='Hat'\n");
-    for export in ["export=35\n", "export=35\n[option.Hat]\n"] {
+    for export in ["export=36\n", "export=36\n[option.Hat]\n"] {
         let view = Author::read(&it, &Given::default(), Some(export));
         let out = view.rename(Symbol::Switch("Hat"), "Cap").unwrap();
         let text = out.export.unwrap();
@@ -287,7 +287,7 @@ fn the_index_includes_reopened_parent_keys_in_nested_headers() {
 fn material_use_follows_both_links_from_description_and_export_roots() {
     let source = "[material.Leaf]\n[material.Middle]\nover='Leaf'\n[material.Top]\nlike='Middle'\n\
         [material.Side]\nlike='Leaf'\n[material.Fork]\nlike='Side'\nover='Middle'\n";
-    let exported = "export=35\n[mesh.m.component.0]\nruns=[{material='Top'}]\n";
+    let exported = "export=36\n[mesh.m.component.0]\nruns=[{material='Top'}]\n";
     let unused = |s: &str, e| {
         let it = Intent::read(s);
         let a = Author::read(&it, &Given::default(), Some(e));
@@ -296,10 +296,10 @@ fn material_use_follows_both_links_from_description_and_export_roots() {
             f.span.of(s).to_string()
         }).collect::<Vec<_>>()
     };
-    assert_eq!(unused(source, "export=35\n"), ["Leaf", "Middle", "Top", "Side", "Fork"]);
+    assert_eq!(unused(source, "export=36\n"), ["Leaf", "Middle", "Top", "Side", "Fork"]);
     assert_eq!(unused(source, exported), ["Side", "Fork"]);
     let worn = format!("{source}[[rule]]\nwear.Hat={{over='Fork'}}\n");
-    assert_eq!(unused(&worn, "export=35\n"), ["Top"]);
+    assert_eq!(unused(&worn, "export=36\n"), ["Top"]);
     assert!(unused(&worn, exported).is_empty());
     let local = "[material.Top]\nlike='own'\nover='neutral'\n[material.own]\n[material.neutral]\n";
     assert_eq!(unused(local, exported), ["neutral"]);
@@ -341,7 +341,7 @@ fn rechecks_share_controls_only_while_their_inputs_and_node_ids_match() {
     let source = "format=98\n[option.Hat]\nchoices=['Cap','Hood']\ndefault='Cap'\n[when]\nready='Hat is Cap'\n\
         [slider.size]\ndefault=0.25\n[look.Day]\nHat='Cap'\n[mesh.body]\nscale=1\n";
     let given = Given::default();
-    let export = "export=35\n[option.Hat]\nvalues={Cap=3,Hood=7}\n";
+    let export = "export=36\n[option.Hat]\nvalues={Cap=3,Hood=7}\n";
     let it = Intent::read(source);
     let view = Author::read(&it, &given, Some(export));
     let _ = view.findings();
@@ -463,11 +463,11 @@ fn replacing_choices_preserves_other_sources_of_steps_and_rechecks_cached_expres
 #[test]
 fn views_share_one_export_until_its_bytes_change() {
     use stave_records::{File, Kind};
-    let text = "export=35\n[mesh.m.component.0]\nruns=[{piece='Hat'}]\n";
+    let text = "export=36\n[mesh.m.component.0]\nruns=[{piece='Hat'}]\n";
     let file = File::read(Kind::Export, text).unwrap();
     let prepared = PreparedExport::from_file(file).unwrap();
     assert!(prepared.is_versioned());
-    for version in ["35", "0x23", "34", "36", "'35'", "true", "-1"] {
+    for version in ["36", "0x24", "35", "37", "'36'", "true", "-1"] {
         let source = format!("export={version}\n");
         assert_eq!(PreparedExport::read(&source).is_versioned(), File::read(Kind::Export, &source).is_ok());
     }
@@ -488,7 +488,7 @@ fn views_share_one_export_until_its_bytes_change() {
         assert!(std::ptr::eq(export.tree(), prepared.tree()));
         assert!(std::ptr::eq(export.records(), prepared.records()));
     }
-    for source in [format!("# shifted\n{text}"), text.replace("35", "36"), text.replace("export=35", "")] {
+    for source in [format!("# shifted\n{text}"), text.replace("36", "37"), text.replace("export=36", "")] {
         let changed = PreparedExport::read(&source);
         let next = retained.recheck_with_export(&new, &given, &changed);
         let full = Author::read(&new, &given, Some(&source));

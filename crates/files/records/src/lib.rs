@@ -45,7 +45,7 @@ impl Kind {
             Self::State => ("version", Versions::new(1, 1).unstated_as(1)),
             Self::Profile => ("version", Versions::new(2, 2).unstated_as(2)),
             Self::Import => ("version", Versions::new(24, 1)),
-            Self::Export => ("export", Versions::new(35, 35)),
+            Self::Export => ("export", Versions::new(36, 36)),
         }
     }
 
@@ -107,8 +107,8 @@ impl<'a> File<'a> {
     /// ```
     /// use stave_doc::Parsed;
     /// use stave_records::{File, Kind};
-    /// let parsed = Parsed::read("export = 35\n");
-    /// assert_eq!(File::from_parsed(Kind::Export, parsed).unwrap().version(), 35);
+    /// let parsed = Parsed::read("export = 36\n");
+    /// assert_eq!(File::from_parsed(Kind::Export, parsed).unwrap().version(), 36);
     /// ```
     pub fn from_parsed(kind: Kind, parsed: Parsed<'a>) -> Result<Self, Error> {
         Self::checked(Reader::Strict(kind), parsed)

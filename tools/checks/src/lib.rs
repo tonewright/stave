@@ -24,7 +24,7 @@ fn the_readme_look_selects_the_raincoat_and_raises_the_hood() {
     let (_, example) = readme.split_once("```toml").unwrap();
     let (source, _) = example.split_once("```").unwrap();
     let intent = Intent::read(source);
-    let export = "export = 35\n[option.outerwear.values]\nJacket = 0\nRaincoat = 1\n";
+    let export = "export = 36\n[option.outerwear.values]\nJacket = 0\nRaincoat = 1\n";
     let view = Author::read(&intent, &Given::default(), Some(export));
     assert!(view.findings().is_empty(), "{:?}", view.findings());
     let rain = &view.controls().looks[0];
