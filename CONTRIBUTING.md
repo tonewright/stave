@@ -70,6 +70,11 @@ Use a temporary Cargo `[patch]` to test a local dependency. Remove it before com
 and pin a published revision. Check [shared types](docs/BOUNDARIES.md#shared-types)
 when changing dependencies that appear in Stave's public API.
 
+## Pull requests
+
+For an architectural change, link the relevant section of [the design](docs/DESIGN.md). Identify
+each affected file format and version. Keep examples synthetic and remove personal paths from logs.
+
 ## Commits
 
 Use a Conventional Commit subject of at most 72 characters, `type(scope): summary`.
