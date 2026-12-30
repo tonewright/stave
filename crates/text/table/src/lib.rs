@@ -3,7 +3,7 @@
 
 //! Read and write typed TOML tables.
 //! Implement [`Table`] to decode rows with [`Fields`] and [`Written`] to serialize them with [`Spell`].
-//! [`Source`] sets error handling policy. [`Cache`] reuses results by revision.
+//! [`Source`] sets error handling policy. [`Cache`] reuses results by source, revision and optional game.
 
 mod cache;
 mod cell;

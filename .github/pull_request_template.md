@@ -1,6 +1,6 @@
 ## Summary
 
-Describe the user-visible change and the problem it solves. Link the relevant design step in `docs/DESIGN.md`.
+Describe the user-visible change and the problem it solves. For architectural changes, link the relevant section of `docs/DESIGN.md`.
 
 ## Verification
 

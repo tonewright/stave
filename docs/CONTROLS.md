@@ -1,9 +1,11 @@
 # Controls and editing
 
-**Status:** built, 2026-12-29. Reading switches, sliders and looks, diagnosing invalid controls and editing references with `stave-controls`.
+**Status:** built, 2026-12-30. Reading switches, sliders and looks, diagnosing invalid controls and editing references with `stave-controls`.
 
-Use `Controls::read` to inspect switches, sliders and looks. Choose `Author::read` for
-diagnostics, references and edits. Both take a parsed `Intent` and caller facts in `Given`.
+Use `Controls::read` to inspect switches, sliders and looks. Use `Author::read` for
+diagnostics, references and edits. Both take a parsed `Intent` and optional facts in `Given`.
+
+For this example, [install](../README.md#install) `stave-controls` and `stave-intent`.
 
 ```rust
 use stave_controls::{Author, Given, Symbol};
@@ -44,7 +46,7 @@ a value that the user cannot reach by cycling.
 
 Empty lists, mixed names and numbers, or incomplete export mappings can leave a switch in
 `Controls::stuck`. Stave reports the first choice error and skips the remaining settings.
-Conditions can still reference the switch. Overtone holds it at its default.
+Conditions can still reference the switch. Use its default until the choices are valid.
 
 - `kind` determines how a switch moves. Without an explicit kind, a switch with a key cycles
   and a switch without one uses the menu.
@@ -83,7 +85,8 @@ Check faults before applying a control. An invalid `when` can leave it unconditi
 [Edit the source](DIALECT.md#edits) to avoid dropping invalid fields from a partial read.
 
 `Intent::unread` lists unsupported keys and malformed blocks. `Intent::ahead` identifies
-unknown texture words. The host checks missing images, key conflicts and stale saved choices.
+unknown texture names. Your application checks image availability, key conflicts and
+stale saved choices.
 
 ## Editing a description
 
@@ -96,7 +99,7 @@ also run `stave_schema::validate(&intent.tree)`.
 | --- | --- |
 | `findings()` | Cached syntax, schema, control and condition diagnostics in source order. Includes original declaration spans and spelling suggestions when available. |
 | `diagnostics()` | An owned copy of the findings. |
-| `editorial()` | Unused conditions and problems with mesh references. Use when Audition checks materials. |
+| `editorial()` | Unused conditions and problems with mesh references. Use when another tool checks materials. |
 | `audit()` | Unused conditions and materials, missing or unchecked targets, and cycles in `over` or `like`. |
 | `symbols()` | Declared names for completion. |
 | `uses(symbol)` | Borrowed occurrences from the lazy reference index, including the declaration. |
@@ -141,8 +144,10 @@ Prepare again after any change to the export, including a comment. Check `is_ver
 and `records().unread` before assuming the inventory is complete.
 
 For `Controls::read`, pass `&export.given(&given)` to share the option identities.
-`Given::identity` uses the first option table for each key, ignoring ASCII case.
-An absent table falls back to caller facts. Invalid fields in an existing table are skipped.
+`Given::identity` uses the first matching option table in source order, ignoring ASCII case.
+Values can come from an inline or nested table. Stave accepts TOML integers that fit in
+`i32`, including hexadecimal values and digit separators. If the table is absent, Stave
+uses the supplied facts. It skips malformed fields in an existing table.
 
 `recheck` and `recheck_with_export` keep the old view usable. Their `into_recheck` variants
 consume it and can move unchanged controls. Both paths report locations in the new text.
@@ -161,8 +166,8 @@ rename can succeed while leaving stale references in exported runs and resource 
 A switch rename preserves its underlying variable. Qualified piece names, ambiguous targets,
 reserved names, collisions and changes in condition meaning can cause a refusal.
 
-Apply the returned description and changed export together. The host owns the transaction and
-any references in profiles, other mods, assets or import history.
+[Save the description and export together](BOUNDARIES.md#save-an-edit-safely).
+Check references in profiles, other mods, assets and import history separately.
 
 ### Extract a condition
 

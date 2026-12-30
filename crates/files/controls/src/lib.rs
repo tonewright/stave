@@ -45,13 +45,13 @@ pub use switch::{Choice, Kind, Rider, Switch};
 #[derive(Debug, Clone, Default)]
 pub struct Controls {
     pub switches: Vec<Switch>,
-    /// Switches with invalid choices. Conditions can reference them, but the host keeps them at their defaults.
+    /// Switches with invalid choices. Conditions can still reference their defaults.
     pub stuck: Vec<Switch>,
     pub sliders: Vec<Slider>,
     pub looks: Vec<Look>,
-    /// The words the description's conditions are written in: its switches and their choices, and the figures given.
+    /// Names and values available to conditions, including any supplied figures.
     pub words: Choices,
-    /// Each condition named under `[when]` that reads.
+    /// Successfully parsed definitions from `[when]`.
     pub named: Named,
     /// Control errors and warnings in discovery order. See [`Intent::unread`] for unsupported keys and blocks.
     pub faults: Vec<Fault>,

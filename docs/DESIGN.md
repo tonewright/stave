@@ -1,33 +1,47 @@
 # Stave design decisions
 
-**Status:** partly built, 2026-12-29. Stave reads and edits all five mod files. Overtone has adopted steps 1–3.
+**Status:** built, 2026-12-30. Crate dependencies, lossless editing and incremental validation.
 
-## Scope
+## Crate layers
 
-Stave reads [mod files](FILES.md) from text, reports problems at their source locations
-and returns edited text. The [host](BOUNDARIES.md) supplies game data and handles file I/O.
+Stave reads [mod files](FILES.md) from text and reports problems at their source locations.
+The [application](BOUNDARIES.md) supplies game data and handles file I/O.
 
-## Reader dependencies and table reuse
+Each layer can use crates in its own row or earlier rows. Base crates have no dependencies
+on other workspace crates.
 
-`stave-intent` and `stave-records` work independently. `stave-controls` depends on both.
-The dependency checks cover normal and build dependencies, including transitive dependencies
-of `stave-records`, to keep editor code out of the readers.
+| Layer | Responsibility |
+| :--- | :--- |
+| `base` | File versions, digests and relative paths |
+| `text` | TOML parsing, source spans, edits and typed tables |
+| `words` | Description schema, localization, piece names and condition syntax |
+| `files` | File readers, controls, diagnostics and paired edits |
 
-Use `Held::read` when the caller manages a table and its optional digest. `Cache` keeps
-one slot per optional game. A hit requires matching source and revision. Identical bytes
-can produce different decisions for written and staged tables. An absent game skips a
-comparison that even an empty game name requests.
+Within `files`, `stave-intent` and `stave-records` work independently. `stave-controls`
+depends on both. A tool that edits saved choices can build without the description schema
+or condition evaluator. The [dependency tests](../tools/rules/rules.rs) check this across
+direct and transitive build and runtime dependencies.
 
-On installation, the cache rechecks the seed because another reader may have filled the
-slot since lookup. It releases the mutex before dropping the old value so a caller's
-destructor can request another table.
+## Table caching
+
+Use `Held::read` to manage the lifetime of a table and its optional digest. `Cache` keeps
+one slot per optional game. Passing `None` skips the game comparison. An empty name
+requests a comparison.
+
+`Cache::get` checks both source and revision. Identical bytes can produce different
+decisions for written and staged tables. `Cache::seed` can recognize the same static
+string without recomputing its digest.
+
+Before replacing a slot, the cache checks whether another reader filled it during lookup.
+It releases the mutex before dropping the old value so a caller's destructor can request
+another table.
 
 ## Shared names
 
-[Lexicon](BOUNDARIES.md#shared-types) gives editors and importers the same key and texture
-names without a dependency on Clef. Stave enables only `key-chord`'s `serde` feature.
-The display parser accepts legacy format 98 names. The INI parser would change the
-meaning of keys such as `-`.
+[Lexicon](BOUNDARIES.md#shared-types) supplies keyboard and texture names. Stave uses
+the display parser in `key-chord` with only the `serde` feature enabled. It accepts
+[legacy shortcuts](CONTROLS.md#keys) and distinguishes the main keyboard's minus key
+from the numeric keypad's subtract key.
 
 ## Preserve the original text
 
@@ -46,22 +60,22 @@ lists the input Stave accepts for editing beyond standard TOML.
 
 ## Editing format 98
 
-**Validation.** The checker loads the editor's JSON schema on demand to share the same
-nested keys, limits and patterns. Syntax faults remain available without schema validation.
-Rechecks compare keys, order, shapes and literal values. They skip unchanged valid subtrees
-and revisit invalid nodes and changed alternatives.
+**Validation.** Stave loads the [JSON schema](../crates/words/schema/overtone.mod.schema.json)
+on demand. Editors can use the same nested keys, limits and patterns. Syntax faults remain
+available without schema validation. Rechecks compare keys, order, shapes and literal
+values. They skip unchanged valid subtrees and revisit invalid nodes and changed alternatives.
 
 **Controls.** `Author::recheck` can share resolved controls when both trees parse cleanly
 and the game facts, export facts, typed inputs and source subtrees agree. Node IDs must
 also match because an insertion can move a reference without changing its value.
 When an option changes, Stave compares individual tables and reuses matching switches.
 `recheck` keeps the old view usable. `into_recheck` consumes it so unchanged switches
-can move into the new view without changing the public `Vec<Switch>`.
+can move into the new view without copying them.
 
-**Choices.** For one changed switch with the same key, variable and riders,
-`Choices::replace_steps` preserves rank and aliases. Stave rebuilds the vocabulary when
-several switches or riders share the variable, several tables contribute to the switch,
-or the old controls have faults. It rechecks dependent conditions and looks.
+**Choices.** If one switch changes but keeps its key, variable and `also` bindings,
+`Choices::replace_steps` preserves the variable's rank and aliases. Stave rebuilds the
+vocabulary if switches share a variable, several tables contribute to a switch or the old
+controls have faults. It rechecks dependent conditions and looks.
 
 **Conditions.** Stave reuses results by decoded text only while the vocabulary and named
 definitions agree. It computes byte offsets from the new source. Option and control lookup
@@ -70,9 +84,9 @@ need no temporary copy.
 
 **References.** A text search can match captions or a choice on another switch.
 `Author` indexes typed references on first use and shares the index across
-[renames and audits](CONTROLS.md#editing-a-description). `editorial` skips the material
-audit for hosts running Audition. `audit` follows both material links from known uses
-and checks cycles separately because the links resolve different properties.
+[renames and audits](CONTROLS.md#editing-a-description). `editorial` skips material checks.
+`audit` follows `like` and `over` from known material uses. It checks cycles separately
+because the two links resolve different properties.
 An incomplete export cannot establish that a material is unused.
 
 **Authoring.** [Draft expansion](FILES.md#shorter-drafts) preserves choice order and
@@ -93,8 +107,8 @@ alternatives joined by `and` can require exponentially many combinations. The pa
 The vocabulary caches each toggle test on first use. Changing a variable's steps
 invalidates its test and the set of reachable states. Other tests remain available.
 
-An absent list of game facts leaves references unchecked. An empty list means the host
-knows there are no entries. The host decides whether unresolved data prevents rendering.
+Omitting the figure list leaves figure names unchecked. Supplying an empty list means
+the object has no figures.
 
 ## Companion files
 
@@ -105,17 +119,18 @@ bindings and import evidence.
 **Export declarations.** `streams` and `Component::draws` read the original tree in source
 order. `Field` keeps the node of a malformed value so tools can report an invalid override
 and continue checking other fields. `projected_runs` reuses decoded ranges only on request
-because callers can mutate public records. `Mesh::checked_worn` rejects malformed lists
-and material sites before editing. [Shared writers](FILES.md#inspect-an-export) cover
-fields that producers spell alike. Each producer chooses ordering, paths and omissions.
+because callers can mutate public records. `Mesh::checked_worn` rejects malformed lists,
+malformed rows and non-string material names before editing.
+[Export writers](FILES.md#inspect-an-export) format individual fields. The application
+chooses field order, paths and omissions.
 
 **Export reuse.** `PreparedExport` shares the parse and option identities, checks the
 header once and projects records on demand. A description with local materials can reuse
-the set of worn names. The caller knows when unsaved text changes and when to discard
+the set of material names used by meshes. The caller knows when unsaved text changes and when to discard
 the parse. A global cache would need its own keys and eviction policy.
 
 **State changes.** `edit_state` separates a numeric choice from its list position so the
-host can invalidate one position or the whole table. A batch indexes requested names,
+application can invalidate one position or the whole table. A batch indexes requested names,
 walks each affected table and checks the output once. Numeric replacements use the
 tree's number parser without a temporary document per value. `Edits::insert_entries`
 groups new rows under a header with plain spacing. Single `choose` calls keep the
@@ -127,26 +142,7 @@ The scanner detects open collections even when an invalid header hides an entry 
 the tree. The caller chooses how to handle aliases and rename collisions.
 
 **Profiles.** `relocate_member` checks the source list because a projected view can omit
-malformed rows and make a duplicate ID appear unique. The host chooses the path and serial.
-
-## Steps
-
-A step is complete once Overtone uses the implementation and the compatibility check passes.
-Other tools can already use the [file readers and editors](FILES.md#add-the-crates) and
-[authoring APIs](CONTROLS.md#editing-a-description) in steps 4–6.
-
-| Step | Scope | Compatibility check | State |
-| --- | --- | --- | --- |
-| 1 | TOML, typed rows, vocabulary and description reader | Tests run without Overtone | Complete |
-| 2 | Overtone adopts the shared readers | Equivalent descriptions and explicit edit failures | Complete |
-| 3 | Conditions and controls | Compare real conditions and controls | Complete |
-| 4 | State, import and profile text | Compare edited bytes with the host's writers | Stave API available |
-| 5 | Export data and edits | Compare export bytes with the host's writer | Stave API available |
-| 6 | Reference lookup, edits and diagnostics | Compare host edits and findings | Stave API available |
-| 7 | File versions and key reference | One authoritative source per version | Planned |
-
-For steps 4–6, compare real files and host behavior before removing the existing host code.
-A successful unchanged round trip alone cannot establish writer compatibility.
+malformed rows and make a duplicate ID appear unique. The application chooses the path and serial.
 
 ## Verification
 

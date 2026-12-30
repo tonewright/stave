@@ -1,60 +1,37 @@
-# Project boundaries
+# Integrating Stave
 
-**Status:** built, 2026-12-29. Where to implement a change and how Overtone, Audition and Transcription consume Stave.
+**Status:** built, 2026-12-30. What Stave checks, what the application supplies and how to share Rust types.
 
-## Where a change belongs
+Stave works on text in memory. An editor can check an unsaved description, show a problem
+at its source location and apply a change before writing any file.
 
-| Responsibility | Owner |
-| --- | --- |
-| TOML parsing, source spans, typed rows and edits | Stave `text` |
-| Description keys, allowed values, localization and condition syntax | Stave `words` |
-| Description, export, import, profile and state views | Stave `files` |
-| Switches, sliders, looks, references and paired edits | Stave `files` |
-| Keyboard chords, key names and texture vocabulary | Lexicon |
-| XXMI source interpretation and INI evaluation | Libretto and Clef |
-| Condition evaluation and equivalence | Tacet |
-| Object layouts, forms and game-specific expressions | Each game's repository |
-| Portable native checks across files, assets and supplied target facts | [Audition](https://github.com/tonewright/audition/blob/v0.1.0/docs/BOUNDARIES.md) |
-| Mapping source data to native records and checking the conversion against its plan | Transcription |
-| Installed import pipeline, merge decisions, migrations and rendering | Overtone |
-| Observations in `observed.toml`, model stacks and Paint layers | Overtone |
-| File discovery, locks, writes and asset decoding | The host |
-| Library, interface and settings | Timbre |
-| Bodies, fits and authoring | Cadenza |
+## Responsibilities
 
-One legacy exception remains. `stave-table::Tier` describes three texture quality levels for one
-game. Overtone still imports it from the table codec. Move it when that game's facts have their own crate.
+| Task | Stave | Your application |
+| :--- | :--- | :--- |
+| Read a file | Parse text and expose source locations, typed fields and syntax faults. | Find the file, read its contents and select the [reader](FILES.md#choosing-a-reader). |
+| Check a description | Validate fields, resolve controls and check references using the supplied facts. | Supply export data and game-specific names. Decide how to display unchecked references. |
+| Inspect an export | Expose declarations, overrides, draw ranges and malformed fields. | Check asset availability, buffer sizes and whether a draw can use a resource. |
+| Edit saved choices | Apply a checked batch and preserve unrelated text. | Decide which positions to clear and how to handle name collisions. |
+| Relocate a profile member | Update one recorded location. | Choose the path and manage the profile serial. |
+| Save changes | Return the edited text or an error. | Detect concurrent changes, coordinate writes and handle recovery. |
 
-## Consumer checks
+## Save an edit safely
 
-**Audition** resolves inheritance, binds references and checks draw ranges against supplied
-file lengths. It decides reachability and severity and reports which checks lack evidence.
-When Audition checks materials, use [`Author::editorial`](CONTROLS.md#editing-a-description)
-to check for unused conditions and validate mesh references. Review the
-[diagnostic comparison](0.4.0.md#2-give-consumers-the-original-declarations) before
-combining reports. Stave has no dependency on Audition or XXMI.
-
-**Transcription** reads its generated text back through Stave and compares meshes, ranges
-and controls with its conversion plan. A valid file can still describe the wrong conversion.
-
-## How Overtone uses Stave
-
-Overtone pins Stave by Git revision. Some packages have local aliases, such as
-`overtone-doc` for `stave-doc`. After changing a shared parser in Stave, update the pin
-and test Overtone's callers.
-
-- Overtone assigns file versions until [step 7](DESIGN.md#steps) and checks the description
-  version against Stave's JSON schema. Coordinate format changes with the host reader.
-- [Report refused edits](CONTROLS.md#handling-faults). Rewriting a partial read can discard user data.
-- The host acquires locks and commits related files together. Stave performs no file I/O.
+1. Keep the text and the parse together. Node IDs and byte spans refer to that revision.
+2. [Check for faults](CONTROLS.md#handling-faults). A partial model can omit malformed
+   or unknown fields. Rebuilding the file from that model can discard them.
+3. Apply a [batch](DIALECT.md#edits) to the original text. If Stave refuses it, report the
+   error and keep the original file.
+4. For a [paired rename](CONTROLS.md#rename-a-symbol), save the description and any changed
+   export together. Read the updated text before using source locations again.
 
 ## Shared types
 
-Stave uses `tacet` and `fx-hash` from Tacet, and `key-chord` and `texture-words` from [Lexicon](https://github.com/tonewright/lexicon).
-Some of their types appear in Stave's public API. Two Git revisions of the same crate produce
-distinct Rust types. Keep shared revisions aligned across callers. See
-[dependency updates](../CONTRIBUTING.md#lexicon-metronome-and-tacet).
+Stave uses `key-chord` and `texture-words` from [Lexicon](https://github.com/tonewright/lexicon)
+and `tacet` and `fx-hash` from [Tacet](https://github.com/tonewright/tacet).
+If your code exchanges types from these crates with Stave, use the same Git revisions.
+Rust treats types from different revisions as distinct.
 
-Tacet normalizes variable names and can remove a variable when a condition is always true.
-Use the [condition writer](CONDITIONS.md#canonical-output) for canonical output and source
-spans to preserve spelling.
+Check the [workspace manifest](../Cargo.toml) for the Stave version you use.
+Run `cargo tree -d` in your application to find duplicate dependencies.

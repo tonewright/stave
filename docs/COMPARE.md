@@ -1,6 +1,6 @@
-# Testing against a real library
+# Testing file compatibility and performance
 
-**Status:** built, 2026-12-29. Optional read-only checks for file compatibility, editing and performance.
+**Status:** built, 2026-12-30. Optional read-only checks for file compatibility, editing and performance.
 
 The regular workspace tests use synthetic examples. Run the eight ignored library tests when a
 change affects what a reader accepts, the meaning it assigns or its speed. They read the folder
@@ -43,25 +43,20 @@ OVERTONE_LIBRARY="$library" cargo test --locked --release --no-fail-fast \
 | `stave-controls` | Valid format 98 descriptions expand unchanged. Spans are valid. Controls and findings match a fresh read after a prefix edit and a swap of two choices where available. |
 | `stave-records` | Export, state, import and profile views read successfully and empty edit batches preserve the original bytes. |
 
-The records check compares an in-memory state change with both readers on canonical files.
-It counts strict-only, legacy or mixed-case, and refused inputs separately. The strict corpus
-gate still reports syntax refusals. Use synthetic cases to exercise spellings absent from a library.
+The records test compares the strict and legacy readers on canonical state files.
+It checks both the decoded values and the result of an in-memory edit. The test reports
+mixed-case and legacy inputs separately. A strict read failure still fails the test.
 
 ## Interpret failures
 
-One malformed file can fail both the independent parser comparison and the description check.
-Compare paths and byte offsets before counting separate defects. For duplicate tables or keys,
-inspect the first declaration and each subsequent declaration. Repeated headers can contain different
-values even when their names match.
+- Compare file paths and byte offsets. A single malformed file can fail several checks.
+- For duplicate keys or headers, compare the first declaration with each later one.
+- Count saved import bases under `.overtone/base` separately from current descriptions.
+  A saved base and the current file can both declare the same unused material.
+- Check the paired export before removing a material. Run the audit again after the edit.
 
-The traversal includes saved import bases under `.overtone/base`. These are historical inputs to a
-merge. Separate them from current descriptions when counting affected mods. A base and the current
-description can both declare the same unused material. An unused declaration is a review candidate.
-The audit follows material dependencies and counts current descriptions and saved bases separately.
-Check the paired export, then run the audit again after any proposed removal.
-
-Logs can contain private paths and identifiers. Keep them local. Reproduce parser defects with
-synthetic fixtures before adding a regression test.
+Logs may include file paths and identifiers. Keep them local and reproduce failures with
+synthetic examples before sharing them.
 
 ## Measure a change
 
@@ -83,6 +78,11 @@ Use the same toolchain, machine, build profile and input library for both revisi
 with different types of cores, run both executables on the same core. Keep other workloads
 quiet, alternate revisions and report the median. Record the input counts and separate elapsed
 time from the reader timings printed by the tests.
+
+For export rechecks, count parses and allocations as the number of unchanged runs grows.
+After preparation, a scale change should reuse the export without allocating per run.
+For state batches, check the output once per changed batch and avoid scanning every key
+for each request. Investigate repeatable slowdowns above 5%.
 
 For build performance, use a fresh `CARGO_TARGET_DIR` and `cargo build --locked --workspace --timings`.
 For an unchanged build, repeat the command using the same directory. To separate test execution

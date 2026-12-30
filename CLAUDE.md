@@ -1,15 +1,13 @@
 # Working in Stave
 
-Stave reads the files of an Overtone mod, changes them without losing anything, and says what is wrong with them. It is
-a library for anyone who makes a tool for these mods; Overtone is its first user. It says what a file states, never how
-a mod is drawn.
+Stave reads, checks and edits Overtone mod files. It preserves unrelated text and reports errors at
+their source locations. Applications supply game data and handle rendering.
 
 ## Start with the subject
 
 1. Look at the working tree, and leave what somebody else changed there alone.
-2. Search [DECISIONS.md](DECISIONS.md) for the subject and read the docs it names. Whether a change is Stave's at all,
-   and where it is made today, is [BOUNDARIES](docs/BOUNDARIES.md); where Stave is going is [DESIGN](docs/DESIGN.md);
-   how the files' text is read is [DIALECT](docs/DIALECT.md).
+2. Find the relevant guide in [DECISIONS.md](DECISIONS.md). Check [application responsibilities](docs/BOUNDARIES.md),
+   [crate layers](docs/DESIGN.md#crate-layers) and [TOML behavior](docs/DIALECT.md).
 3. Find the code that already does what you need, and its tests.
 
 ## Layers
@@ -41,9 +39,8 @@ A crate of `base` has a plain name, which means the same in any project (`file-v
 - **No effects.** A library crate opens no file, writes none, takes no lock, reads no setting or environment and logs
   nothing. It is handed text and gives back text or data.
 - **No game in the code.** A game's facts are an argument, and code compares no game's name.
-- **A file's version moves with what the file may say.** A key added, dropped or read otherwise is a new number of that
-  file, its commit naming both. Until DESIGN's step 7 the numbers are chosen in Overtone, and a commit here names the one
-  it brings.
+- **File versions.** Adding, removing or reinterpreting a key requires a new file version. Use the version
+  assigned by the Overtone format and name the file and version in the commit.
 - **One subject, one implementation.** Find the existing one first. A replacement deletes the old one in the same change.
 - **Small crates, small files.** A crate is one subject, at most 5,000 lines of code, its tests aside; a file at most 500,
   tests included. At the ceiling, find the second subject. No crate, folder or file is called `util`, `common`,
@@ -65,10 +62,9 @@ A crate of `base` has a plain name, which means the same in any project (`file-v
 - **Never run `cargo fmt`.** The code is hand-formatted.
 - **Dependencies are few and named once**, in the root manifest. A new one says in its commit what it saves.
 
-`cargo test --manifest-path tools/rules/Cargo.toml` holds the rules every repository of ours shares, as
-[Metronome](https://github.com/tonewright/metronome) reads them, over the layers above, the crates' names and the words this
-repository leaves unsaid. It is a workspace of its own. What is over a ceiling today is listed in `tools/rules/over.txt`,
-and that list only shrinks.
+Run `cargo test --locked --manifest-path tools/rules/Cargo.toml` to check crate names, layers and source rules
+with [Metronome](https://github.com/tonewright/metronome). Existing exceptions in [tools/rules/over.txt](tools/rules/over.txt)
+may only be removed.
 
 ## Working
 
