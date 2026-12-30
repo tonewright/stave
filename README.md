@@ -46,12 +46,12 @@ hood = "on"
 
 ## Install
 
-Add `stave-records` to `Cargo.toml` to edit saved choices. Use the same revision for
-[other Stave crates](#choose-a-crate). If you use 0.4, see the [upgrade notes](docs/0.5.0.md).
+Add `stave-records` to `Cargo.toml` to edit saved choices. Use the same tag for
+[other Stave crates](#choose-a-crate). See the [upgrade notes for 0.5.0](docs/0.5.0.md).
 
 ```toml
 [dependencies]
-stave-records = { git = "https://github.com/tonewright/stave", rev = "0a8f72bbc9fadfb6a9973ea95384d142482344a9" }
+stave-records = { git = "https://github.com/tonewright/stave", tag = "v0.5.0" }
 ```
 
 <details>

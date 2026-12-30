@@ -1,6 +1,6 @@
 # Conditions
 
-**Status:** built, 2026-12-29. Condition syntax, name resolution, limits, game facts and canonical output in `stave-condition`.
+**Status:** built, 2026-12-30. Condition syntax, name resolution, limits, game facts and canonical output in `stave-condition`.
 
 Write conditions as TOML strings. This piece appears when the hat is on and the hair
 choice is Long.
@@ -55,9 +55,9 @@ the end of the input if text is missing. Editors can use `words` and `word_at` o
 
 ## Figure
 
-Use `is` and `in` with figure names. The host can supply an object's figures and the forms
-a game provides. A name can match several forms. If a form and a figure share a name, the form
-takes precedence.
+Use `is` and `in` with figure names. Supply figures and game forms through
+[`Given::figured`](CONTROLS.md#what-a-caller-gives). A name can match several forms.
+If a form and a figure share a name, the form takes precedence.
 
 When the game has yet to report a figure, a condition applies only if it holds for every figure.
 With a supplied figure table, unknown names match nothing. A negative comparison also matches
@@ -73,8 +73,9 @@ detect these tests and `draw::parted` to separate a valid draw test from other t
 
 ## Canonical output
 
-`read` parses a condition using the available choices and named definitions. `spell` produces
-a canonical expression for the states the switches can reach.
+[Install](../README.md#install) `stave-condition`. Use `read` to parse an expression with
+the available choices and named definitions. `spell` produces a canonical expression for
+the states the switches can reach.
 
 ```rust
 use stave_condition::{read, spell, Choices, Named};
@@ -98,7 +99,7 @@ outside that model can take any integer value.
 - When the usual appearance is included, the writer can list the excluded figures.
 
 For a source edit, use `renamed` or `choices_respelled` to preserve unrelated text.
-For a rename across a description and its export, use [`Author::rename`](CONTROLS.md#editing-a-description).
+For a rename across a description and its export, use [`Author::rename`](CONTROLS.md#rename-a-symbol).
 
 ## Verification
 

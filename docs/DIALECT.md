@@ -1,6 +1,6 @@
 # TOML parsing and edits
 
-**Status:** built, 2026-12-29. How `stave-doc` preserves source text, resolves keys, reports syntax errors and applies edits.
+**Status:** built, 2026-12-30. How `stave-doc` preserves source text, resolves keys, reports syntax errors and applies edits.
 
 ## Lines
 
@@ -58,8 +58,9 @@ Stave differs from a strict TOML reader in several places.
 
 ## Edits
 
-`Parsed::edits` starts a batch on one document and tree. Operations use the original
-source locations, so you can change a field and rename its parent together.
+[Install](../README.md#install) `stave-doc` to edit TOML directly. `Parsed::edits` starts
+a batch on one document and tree. Operations use the original source locations, so you
+can change a field and rename its parent together.
 
 ```rust
 use stave_doc::Parsed;

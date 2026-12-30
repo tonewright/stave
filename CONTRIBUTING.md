@@ -10,7 +10,7 @@ cargo fetch --locked
 cargo build --locked --workspace
 ```
 
-Read the [repository rules](CLAUDE.md) and check [who owns the change](docs/BOUNDARIES.md).
+Review the [crate layers](docs/DESIGN.md#crate-layers) and [application responsibilities](docs/BOUNDARIES.md).
 Keep each branch focused on one change. For concurrent changes, use separate worktrees so builds
 have independent `target` directories.
 
@@ -56,19 +56,19 @@ identifiers, machine paths and run output outside the repository.
 
 ## Lexicon, Metronome and Tacet
 
-Stave and Clef share two crates through [Lexicon](https://github.com/tonewright/lexicon).
-`stave-intent` and `stave-schema` use `texture-words` to recognize texture names and suggest
-corrections. `stave-controls` uses `key-chord` to parse and print key bindings such as `Ctrl+F6`.
-This keeps the same names valid in imported mods and hand-written descriptions.
-`stave-records` and `stave-doc` work without Lexicon. No Stave crate depends on Clef.
+The [workspace manifest](Cargo.toml) pins two shared dependencies.
 
-[Tacet 0.2.0](https://github.com/tonewright/tacet) supplies condition logic and hashing.
-[Metronome](https://github.com/tonewright/metronome) checks repository rules, from `tools/rules`, which pins it.
+- [Lexicon](https://github.com/tonewright/lexicon) supplies `texture-words` for texture names
+  and `key-chord` for keyboard bindings.
+- [Tacet](https://github.com/tonewright/tacet) supplies `tacet` for conditions and `fx-hash`
+  for hashing.
 
-Pin the others in the root [Cargo.toml](Cargo.toml). To test a local dependency change,
-use a temporary Cargo `[patch]`. Commit the change in its own project, remove the patch and
-update Stave's pins. Check [shared types](docs/BOUNDARIES.md#shared-types) when changing a
-dependency that appears in the public API.
+The [rules workspace](tools/rules/Cargo.toml) pins [Metronome](https://github.com/tonewright/metronome)
+separately. It checks crate dependencies, names and source conventions.
+
+Use a temporary Cargo `[patch]` to test a local dependency. Remove it before committing
+and pin a published revision. Check [shared types](docs/BOUNDARIES.md#shared-types)
+when changing dependencies that appear in Stave's public API.
 
 ## Commits
 

@@ -1,6 +1,6 @@
 # Reading and editing mod files
 
-**Status:** built, 2026-12-29. Supported file versions, Rust examples for all five files and shorthand for format 98 descriptions.
+**Status:** built, 2026-12-30. Supported file versions, Rust examples for all five files and shorthand for format 98 descriptions.
 
 ## Choosing a reader
 
@@ -13,7 +13,7 @@
 | `overtone.profile.toml` | `File::read(Kind::Profile, text)` | `version = 2` or omitted |
 
 Your application reads the files, coordinates writes and saves the returned text.
-See the [0.5.0 upgrade notes](0.5.0.md) for API changes.
+See [Integrating Stave](BOUNDARIES.md) for partial reads and paired edits.
 
 ## Add the crates
 
@@ -80,7 +80,11 @@ malformed and decoded values. Use the same tree for all lookups.
 | Write a complete inline stream | `write_stream` |
 | Append `piece` and `at` or `first` and `count` | `write_run_fields` or `write_range_fields`. Supply the braces and optional fields. |
 
-Both run iterators count malformed rows in their original positions.
+`Export::only` returns the unique mesh with a decodable vertex count, or the sole mesh
+if its count is missing or malformed. It returns `None` for an ambiguous selection.
+Use `mesh.vertex_count(tree).id().is_some()` to check whether the field is present.
+
+Both run iterators keep the original row numbers, including malformed rows.
 [Supply the export](CONTROLS.md#what-a-caller-gives) to resolve option variables and values.
 
 ### Inspect an import
@@ -159,7 +163,7 @@ assert_eq!(updated, source.replace("'old'", "\"new\""));
 
 Use `MemberList::Preset(name)` for an exact preset name or `MemberList::Group(index)`
 for a zero-based group in source order. The edit refuses missing targets, duplicate IDs,
-malformed lists and non-string locations. The host manages the serial.
+malformed lists and non-string locations. Your application manages the serial.
 
 ## Shorter drafts
 

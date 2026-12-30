@@ -62,7 +62,7 @@ pub enum Arity {
 /// Who can update a field when a mod is imported again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Owner {
-    /// Overtone wrote it from the mod's files and rewrites it.
+    /// A tool can regenerate this field from the mod's files.
     Derived,
     /// Preserve this field during imports, including when a tool edited it on the author’s behalf.
     Authored,
@@ -150,12 +150,12 @@ fn fits<'h>(path: &[Seg], mut parts: impl Iterator<Item = &'h str>) -> bool {
     each && parts.next().is_none()
 }
 
-/// What a description says that the table does not know, for a host that checks one: nothing here reports it yet.
+/// An unrecognized header or key. Use [`validate`] for schema violations.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fault {
-    /// A header no shape matches. Its keys are not checked — there is nothing
-    /// to check them against.
+    /// A header that matches no known table shape.
     UnknownHeader { line: usize, name: String },
+    /// An unrecognized key in a known table.
     UnknownKey {
         line: usize,
         header: String,

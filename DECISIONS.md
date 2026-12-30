@@ -3,21 +3,21 @@
 ## Using Stave
 
 | Guide | What it covers |
-| --- | --- |
-| [Getting started](README.md) | A format 98 example, a saved choice edit and crate selection |
-| [File formats](docs/FILES.md) | Supported versions, Rust examples for each file and shorthand for format 98 |
-| [Controls and editing](docs/CONTROLS.md) | Switches, sliders, looks, diagnostics, symbol lookup and renames |
-| [Conditions](docs/CONDITIONS.md) | Syntax, name resolution, game facts and equivalence |
-| [TOML and edits](docs/DIALECT.md) | Parsing, deviations from TOML, spans and edit conflicts |
+| :--- | :--- |
+| [Getting started](README.md) | Install Stave, choose a crate and change a saved choice. |
+| [File formats](docs/FILES.md) | Check supported versions and work with each of the five files. |
+| [Controls and editing](docs/CONTROLS.md) | Resolve switches, sliders and looks, diagnose faults and rename symbols. |
+| [Conditions](docs/CONDITIONS.md) | Parse expressions, resolve names and write canonical conditions. |
+| [TOML and edits](docs/DIALECT.md) | Understand syntax recovery, source spans and edit conflicts. |
+| [Integrating Stave](docs/BOUNDARIES.md) | Supply data, handle partial reads and save changes safely. |
 
-## Developing Stave
+## Upgrading
 
-| Guide | What it covers |
-| --- | --- |
-| [Contributing](CONTRIBUTING.md) | Setup, checks, dependencies and commit conventions |
-| [Repository rules](CLAUDE.md) | Layering, style, compatibility and review requirements |
-| [Testing a library](docs/COMPARE.md) | Optional read-only checks against real files |
-| [Project boundaries](docs/BOUNDARIES.md) | Ownership across Stave, Audition, Transcription, Overtone and shared libraries |
-| [Design decisions](docs/DESIGN.md) | Implementation choices, alternatives and stages of host adoption |
-| [Stave 0.5.0](docs/0.5.0.md) | Upgrade notes, API changes and release checks |
-| [Stave 0.4.0](docs/0.4.0.md) | Previous release plan and consumer comparisons |
+- [0.4.0 to 0.5.0](docs/0.5.0.md) covers the new `StateEdit` variant, legacy state files and export reuse.
+- [0.3.1 to 0.4.0](docs/0.4.0.md) covers cache behavior, state batches and export declarations.
+
+## Contributing
+
+- [Contributor guide](CONTRIBUTING.md) covers setup, tests, dependencies and commit conventions.
+- [Design decisions](docs/DESIGN.md) explains crate boundaries, lossless editing and incremental checks.
+- [Compatibility and performance](docs/COMPARE.md) explains how to test a local mod library and run benchmarks.

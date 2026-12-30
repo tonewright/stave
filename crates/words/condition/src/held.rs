@@ -5,16 +5,13 @@ use tacet::{Condition, Diagram};
 
 use crate::Fault;
 
-/// The most variables a condition may test: each is a call deep in every walk of its diagram, and past this many a
-/// thread of a small stack would overflow. The largest seen in a real library tests 16.
+/// Maximum distinct variables in a condition. This bounds recursion depth during diagram traversal.
 pub const VARIABLES: usize = 128;
 
-/// The most tests a condition's diagram may hold, some 100 times the largest seen: a few hundred bytes of text can ask
-/// for one of millions.
+/// Maximum tests in a decision diagram. A short expression can produce a large diagram.
 pub const TESTS: usize = 1 << 12;
 
-/// The most alternatives a condition's shortest cover may hold, 100 times the most seen: each `and` of `or`s multiplies
-/// them.
+/// Maximum alternatives in a condition's shortest cover. Combining groups with `and` can multiply their sizes.
 pub const ALTERNATIVES: usize = 1 << 12;
 
 /// What a text means so far, and at most how many alternatives it holds in and fails in.

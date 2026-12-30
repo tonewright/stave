@@ -1,19 +1,11 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! P1: what comes out is what went in.
-//!
-//! The property the whole crate rests on. A reader that is merely *nearly*
-//! lossless is worse than none, because the byte it drops is one somebody
-//! typed and the file it rewrites is the only copy.
-//!
-//! Fuzzed rather than sampled: a sample is written by whoever holds the
-//! mistaken model, and agrees with it.
+//! Check that parsing and rendering preserve every byte, including malformed input.
 
 use stave_doc::{Document, Kind};
 
-/// Every structural byte of the dialect, and three characters that are not one
-/// byte — a real library holds `テクスチャ.ini` and folder names in Korean.
+/// TOML punctuation, line endings and multibyte characters for generated inputs.
 const ALPHABET: &[&str] = &[
     "[", "]", "[[", "]]", "{", "}", "'", "\"", "#", ";", "=", ".", ",", "\n", "\r\n", " ", "\t",
     "\\", "a", "Z", "0", "13", "mesh", "component", "when", "テ", "é", "—",
