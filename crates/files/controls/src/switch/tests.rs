@@ -18,11 +18,23 @@ fn shared_links_have_one_default_and_repeated_choices_need_a_position() {
     let file = File::read(Kind::State, "[chosen]\nb=1").unwrap();
     let mut controls = read("[option.a]\nalso=[{variable='B', values=[0,1], default=1}]\n[option.b]");
     assert_eq!(controls.editable_state(&file).unwrap().switches["b"], 1);
+    controls.switches[0].also[0].values[1] = 2;
+    assert_eq!(controls.editable_state(&file), Err(crate::ReadError::Controls));
+    controls.switches[0].also[0].values[1] = 1;
     controls.switches[0].also[0].default = 2;
     assert!(controls.editable_state(&file).is_err());
     let switch = &mut controls.switches[0];
     switch.choices[1].value = switch.choices[0].value;
     assert_eq!(switch.selection(Some(switch.choices[0].value)).err(), Some(crate::SelectionError::Ambiguous));
+}
+
+#[test]
+fn a_longer_link_holds_the_last_choice_for_more_than_one_position() {
+    let controls = read("[option.Hat]\nchoices=[3,6]\nalso=[{variable='B', values=[5,7,9], default=2}]");
+    let hat = &controls.switches[0];
+    assert_eq!(hat.selection(Some(3)).unwrap().last().unwrap().1, 5);
+    assert_eq!(hat.selection(Some(6)).err(), Some(crate::SelectionError::Ambiguous));
+    assert_eq!(hat.selection(None).unwrap().last().unwrap().1, 2);
 }
 
 #[test]

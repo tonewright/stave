@@ -56,15 +56,13 @@ Conditions can still reference the switch. Use its default until the choices are
 
 ## Editable choices
 
-Use `Controls::editable_state` with a state file before exposing edits. It resolves switches
-and linked variables by folded name and sliders in declaration order. It checks control faults,
-key collisions, saved integers and declared choices. A linked variable may also be a switch
-if both agree on its default. Each saved variable keeps its own value on load.
+`Controls::editable_state` resolves switches and links by folded name and sliders in declaration
+order. It checks faults, key collisions, integers and choices. A link to another switch must
+agree on its default and use values it accepts. Each variable loads its own saved value.
 
-`Switch::selection(Some(value))` returns the switch and linked values for one unambiguous
-position. It refuses repeated values because they can move linked variables differently.
-`selection(None)` restores each variable's own default. The application decides when a
-choice is available, how to group edits and when to save.
+`Switch::selection(Some(value))` returns the switch and links at one position. It refuses
+repeated values, including the last choice held across a longer link. `selection(None)`
+restores each default. The application controls availability, grouping and saving.
 
 ## Keys
 

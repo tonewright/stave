@@ -44,9 +44,10 @@ impl Controls {
             return Err(ReadError::Controls);
         }
         let mut switches = BTreeMap::new();
-        let mut primary = BTreeSet::new();
+        let mut primary = BTreeMap::new();
         for switch in &self.switches {
-            if !primary.insert(switch.variable.to_ascii_lowercase()) {
+            let allowed = switch.values().chain([switch.default]).collect::<BTreeSet<_>>();
+            if primary.insert(switch.variable.to_ascii_lowercase(), allowed).is_some() {
                 return Err(ReadError::Controls);
             }
             let mut moved = BTreeSet::new();
@@ -54,6 +55,13 @@ impl Controls {
                 if !moved.insert(key.clone()) || switches.insert(key, default).is_some_and(|prior| prior != default) {
                     return Err(ReadError::Controls);
                 }
+            }
+        }
+        // A linked press must leave every other switch readable on the next save.
+        for rider in self.switches.iter().flat_map(|switch| &switch.also) {
+            if primary.get(&rider.variable.to_ascii_lowercase())
+                .is_some_and(|allowed| rider.values.iter().any(|value| !allowed.contains(value))) {
+                return Err(ReadError::Controls);
             }
         }
         let names = switches.keys().map(String::as_str).chain(self.sliders.iter().map(|s| s.variable.as_str()));
@@ -66,10 +74,8 @@ impl Controls {
                 }
             }
         }
-        for switch in &self.switches {
-            let key = switch.variable.to_ascii_lowercase();
-            let value = switches[&key];
-            if value != switch.default && !switch.values().any(|v| v == value) {
+        for (key, allowed) in primary {
+            if !allowed.contains(&switches[&key]) {
                 return Err(ReadError::Value(key));
             }
         }
@@ -112,7 +118,8 @@ impl Switch {
         let at = if let Some(value) = choice {
             let mut positions = self.values().enumerate().filter(|&(_, v)| v == value);
             let (index, _) = positions.next().ok_or(SelectionError::Unknown)?;
-            if positions.next().is_some() {
+            let held = index + 1 == self.choices.len() && self.also.iter().any(|r| r.values.len() > index + 1);
+            if held || positions.next().is_some() {
                 return Err(SelectionError::Ambiguous);
             }
             Some(index)
