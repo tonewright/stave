@@ -54,6 +54,18 @@ Conditions can still reference the switch. Use its default until the choices are
 - `also` moves additional variables with the same press. A shorter value list repeats its final
   value. An invalid list leaves the additional variable at its default.
 
+## Editable choices
+
+Use `Controls::editable_state` with a state file before exposing edits. It resolves switches
+and linked variables by folded name and sliders in declaration order. It checks control faults,
+key collisions, saved integers and declared choices. A linked variable may also be a switch
+if both agree on its default. Each saved variable keeps its own value on load.
+
+`Switch::selection(Some(value))` returns the switch and linked values for one unambiguous
+position. It refuses repeated values because they can move linked variables differently.
+`selection(None)` restores each variable's own default. The application decides when a
+choice is available, how to group edits and when to save.
+
 ## Keys
 
 Switches and looks accept one chord or a list of chords in `key` and `back`. The first chord

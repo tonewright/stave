@@ -4,6 +4,20 @@
 use super::{ChoiceKeys, Error, File, Kind, StateEdit::*, Taken};
 
 #[test]
+fn editable_keys_must_be_unambiguous_in_both_tables() {
+    for bad in ["[chosen]\nx=1\nX=2", "[chosen]\nx='a'", "[at]\nx=0\nX=1", "[at]\nx=-1", "[Chosen]\nx=1"] {
+        let file = File::read(Kind::State, bad).unwrap();
+        assert!(file.state().is_ok());
+        assert!(matches!(file.editable_state(["X"]), Err(Error::Field(_))));
+    }
+    let text = "[chosen]\nX=1 # keep\nother='text'\n[at]\nOther=3\n[extra]\ny=true";
+    let file = File::read(Kind::State, text).unwrap();
+    assert!(matches!(file.editable_state(["X", "x"]), Err(Error::Conflict(_))));
+    assert_eq!(file.editable_state(["x"]).unwrap().chosen["x"], 1.);
+    assert_eq!(file.edit_state(&[Switch("x", 2)]).unwrap(), text.replace("X=1", "X=2"));
+}
+
+#[test]
 fn legacy_edits_use_original_offsets_and_leave_opaque_sections_in_place() {
     let source = "; note\r\n[*]\r\n\\x\\v=1\r\n['Chosen']\r\n'a;#'=2 # keep\r\n[AT]\r\nx=1\r\n[*]\r\nz=9\r\n[extra]\r\ns=';'";
     assert!(File::read(Kind::State, source).is_err());

@@ -108,6 +108,10 @@ passes, grouping and composition data.
 
 ### Change a saved choice
 
+`editable_state(names)` checks the same keys that a unique batch would edit in
+`chosen` and `at`. It rejects duplicate or malformed targets and non-finite choices.
+Use [editable controls](CONTROLS.md#editable-choices) to apply description rules too.
+
 `state()` folds ASCII case in choice and position keys. [`choose`](../README.md#install)
 keeps the original spelling. Pass a list position or `None` to clear it.
 

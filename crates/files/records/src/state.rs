@@ -76,6 +76,32 @@ impl<'a> File<'a> {
         })
     }
 
+    /// Read a state for editing the named variables. Refuses other kinds, repeated names and ambiguous or
+    /// malformed choices and positions for these variables. Unrelated entries keep [inspection](Self::state) semantics.
+    ///
+    /// ```
+    /// use stave_records::{File, Kind};
+    /// let file = File::read(Kind::State, "[chosen]\nHat=2\nhat=1").unwrap();
+    /// assert!(file.editable_state(["Hat"]).is_err());
+    /// assert!(file.editable_state(["Shoes"]).is_ok());
+    /// ```
+    pub fn editable_state<'n>(&self, names: impl IntoIterator<Item = &'n str>) -> Result<State, Error> {
+        let t = self.require(Kind::State)?;
+        let mut requests: Vec<_> = names.into_iter().enumerate().map(|(index, name)| {
+            Request { index, name, value: None, target: None }
+        }).collect();
+        locate(t, self.spelling("chosen"), &mut requests, Style::Plain, None).map_err(|why| why.reason)?;
+        for request in &mut requests {
+            if let Some(id) = request.target.take() {
+                if !t.float(id).is_some_and(f64::is_finite) {
+                    return Err(Error::Field(id));
+                }
+            }
+        }
+        locate(t, self.spelling("at"), &mut requests, Style::Plain, None).map_err(|why| why.reason)?;
+        self.state()
+    }
+
     /// Set a variable and its position, clearing stale positions when absent. Refuses duplicate
     /// spellings, non-finite numbers, positions beyond TOML integers and conflicting edits.
     pub fn choose(&self, name: &str, value: f64, position: Option<usize>) -> Result<String, Error> {
