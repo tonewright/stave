@@ -25,6 +25,7 @@ mod given;
 mod look;
 mod shape;
 mod slider;
+mod state;
 mod switch;
 
 use fx_hash::FxMap;
@@ -39,6 +40,7 @@ pub use fault::{Fault, Wrong};
 pub use given::{Given, Identity};
 pub use look::{Look, Piece, Step};
 pub use slider::{Drive, Pull, Side, Slider};
+pub use state::{EditableState, ReadError, SelectionError};
 pub use switch::{Choice, Kind, Rider, Switch};
 
 /// Controls in declaration order, together with any faults found while reading them.

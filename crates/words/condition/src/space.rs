@@ -46,10 +46,14 @@ impl<'a> Stepped<'a> {
         std::iter::once((self.variable, self.values)).chain(self.also.iter().copied())
     }
 
+    /// The value at a position, repeating the last one for shorter lists. Empty lists have no value.
+    pub fn held(values: &[i32], at: usize) -> Option<i32> {
+        values.get(at).or(values.last()).copied()
+    }
+
     fn pressed(&self) -> Pressed {
-        let last = |values: &[i32], at: usize| values.get(at).or(values.last()).copied();
         let longest = self.moves().map(|(_, values)| values.len()).max().unwrap_or(0);
-        let position = |at: usize| self.moves().filter_map(|(variable, values)| Some((variable.to_ascii_lowercase(), last(values, at)?))).collect();
+        let position = |at: usize| self.moves().filter_map(|(variable, values)| Some((variable.to_ascii_lowercase(), Self::held(values, at)?))).collect();
         Pressed { switch: self.variable.to_ascii_lowercase(), moves: self.moves().map(|(variable, _)| variable.to_ascii_lowercase()).collect(), positions: (0..longest).map(position).collect() }
     }
 }

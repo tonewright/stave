@@ -43,6 +43,11 @@ OVERTONE_LIBRARY="$library" cargo test --locked --release --no-fail-fast \
 | `stave-controls` | Valid descriptions of the current format expand unchanged. Spans are valid. Controls and findings match a fresh read after a prefix edit and a swap of two choices where available. |
 | `stave-records` | Export, state, import and profile views read successfully and empty edit batches preserve the original bytes. |
 
+The records test counts older exports 31 and 35 separately. The strict reader must refuse
+them. The test checks syntax, unchanged bytes, projected blocks and material references
+through the document tree. This check grants no permission to edit or draw an older export.
+Other unsupported versions fail the comparison.
+
 The records test compares the strict and legacy readers on canonical state files.
 It checks both the decoded values and the result of an in-memory edit. The test reports
 mixed-case and legacy inputs separately. A strict read failure still fails the test.

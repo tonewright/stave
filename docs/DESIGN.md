@@ -22,6 +22,11 @@ depends on both. A tool that edits saved choices can build without the descripti
 or condition evaluator. The [dependency tests](../tools/rules/rules.rs) check this across
 direct and transitive build and runtime dependencies.
 
+The state reader stays permissive for inspection. Its opt-in editable view uses the writer's
+key lookup so that editing cannot silently replace a malformed value with a default.
+Controls resolves the declared choices and linked values above that view. Putting those
+checks in Records would make a standalone state editor depend on the description schema.
+
 ## Table caching
 
 Use `Held::read` to manage the lifetime of a table and its optional digest. `Cache` keeps
