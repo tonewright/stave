@@ -55,6 +55,11 @@ impl<'a> File<'a> {
         Self::checked(Reader::LegacyState, Parsed::read(source))
     }
 
+    /// Like [`Self::read_legacy_state`], retaining a location on a rejected state.
+    pub fn read_legacy_state_located(source: &'a str) -> Result<Self, crate::ReadFailure> {
+        Self::located(Reader::LegacyState, Parsed::read(source))
+    }
+
     fn spelling(&self, key: &'static str) -> &str {
         if self.reader == Reader::LegacyState {
             let t = self.tree();

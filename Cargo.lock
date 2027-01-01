@@ -339,6 +339,7 @@ dependencies = [
 name = "stave-schema"
 version = "0.5.0"
 dependencies = [
+ "file-version",
  "regex",
  "serde_json",
  "stave-doc",
