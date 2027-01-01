@@ -149,6 +149,16 @@ the tree. The caller chooses how to handle aliases and rename collisions.
 **Profiles.** `relocate_member` checks the source list because a projected view can omit
 malformed rows and make a duplicate ID appear unique. The application chooses the path and serial.
 
+## Reader evidence
+
+The schema declares its readable description versions in `FORMATS`. A host using
+the schema can restrict that set further. Keeping the full reader policy here
+allows a later reader to accept older revisions without editing every consumer.
+
+Record readers expose located failures from the original parse. A missing key
+has a name and a present invalid field has a byte range. Readers returning only
+the reason share that check. This avoids reconstructing a discarded tree in a host.
+
 ## Verification
 
 - Randomized cases check byte preservation and compare edits against a plain table model.

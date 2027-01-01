@@ -30,6 +30,9 @@ pub const JSON_SCHEMA: &str = include_str!("../overtone.mod.schema.json");
 /// The description format supported by the bundled schema, and the one place it is stated: a host reads its own from here.
 pub const FORMAT: u32 = 98;
 
+/// Versions readable by the description schema. A host may impose additional constraints.
+pub const FORMATS: file_version::Versions = file_version::Versions::new(FORMAT, FORMAT);
+
 /// A condition site. A missing table or key matches any table or key respectively.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stated {

@@ -3,6 +3,28 @@
 
 use crate::{Error, File, Kind, Keeps};
 
+#[test]
+fn rejected_records_keep_the_location_from_their_parse() {
+    let bad = Kind::Import.header() + "derive = 'bad'";
+    let failure = File::read_located(Kind::Import, &bad).err().unwrap();
+    assert_eq!(failure.reason, File::read(Kind::Import, &bad).err().unwrap());
+    assert_eq!(failure.missing, None);
+    let at = failure.span.unwrap();
+    assert_eq!(at.of(&bad), "'bad'");
+    assert_eq!(File::read_located(Kind::Export, "").err().unwrap().missing, Some("export"));
+    let version = "export = 'bad'";
+    let failure = File::read_located(Kind::Export, version).err().unwrap();
+    assert_eq!(failure.missing, None);
+    assert_eq!(failure.span.unwrap().of(version), "'bad'");
+    let duplicate = Kind::Profile.header() + "serial = 1\nserial = 2";
+    let failure = File::read_located(Kind::Profile, &duplicate).err().unwrap();
+    let Error::Syntax(fault) = failure.reason else { panic!("expected syntax error") };
+    assert_eq!(failure.span, Some(fault.span));
+    let malformed = "chosen = 0";
+    let at = File::read_legacy_state_located(malformed).err().unwrap().span.unwrap();
+    assert_eq!(at.of(malformed), "0");
+}
+
 fn export(rest: &str) -> String {
     Kind::Export.header() + rest
 }

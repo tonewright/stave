@@ -12,6 +12,8 @@ serde_json.workspace = true
 regex.workspace = true
 # The dialect it reads a description's headers in.
 stave-doc.workspace = true
+# Supported description revisions use the same policy as record readers.
+file-version.workspace = true
 # The closed set of words a sheet is keyed by.
 texture-words.workspace = true
 

@@ -90,6 +90,30 @@ impl Reader {
     }
 }
 
+/// A read failure with evidence from the original parse. Byte ranges are half open.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ReadFailure {
+    /// The same reason returned by [`File::read`].
+    pub reason: Error,
+    /// The offending field or fault, absent for a missing key.
+    pub span: Option<stave_doc::Span>,
+    /// Name of the required field when it was absent.
+    pub missing: Option<&'static str>,
+}
+
+impl ReadFailure {
+    fn at(reason: Error, tree: &Tree<'_>, required: &'static str) -> Self {
+        let span = match &reason {
+            Error::Syntax(fault) => Some(fault.span),
+            Error::Version(_) => tree.get(tree.root(), required).map(|id| tree.span(id)),
+            Error::Field(id) if *id != tree.root() => Some(tree.span(*id)),
+            _ => None,
+        };
+        let missing = (span.is_none() && matches!(reason, Error::Version(_) | Error::Field(_))).then_some(required);
+        Self { reason, span, missing }
+    }
+}
+
 /// A checked record. All node ids in its views refer to this tree.
 pub struct File<'a> {
     reader: Reader,
@@ -116,19 +140,35 @@ impl<'a> File<'a> {
         Self::checked(Reader::Strict(kind), parsed)
     }
 
+    /// Like [`Self::read`], retaining a source location or the name of an absent field on failure.
+    ///
+    /// ```
+    /// use stave_records::{File, Kind};
+    /// let input = Kind::Import.header();
+    /// let failure = File::read_located(Kind::Import, &input).err().unwrap();
+    /// assert_eq!(failure.missing, Some("derive"));
+    /// ```
+    pub fn read_located(kind: Kind, source: &'a str) -> Result<Self, ReadFailure> {
+        Self::located(Reader::Strict(kind), Parsed::read(source))
+    }
+
     fn checked(reader: Reader, parsed: Parsed<'a>) -> Result<Self, Error> {
+        Self::located(reader, parsed).map_err(|failure| failure.reason)
+    }
+
+    fn located(reader: Reader, parsed: Parsed<'a>) -> Result<Self, ReadFailure> {
         let kind = reader.kind();
         let tree = parsed.tree();
         let (key, versions) = kind.versions();
-        let version = versions.read(key, stated_version_in(&versions, tree, key)).map_err(Error::Version)?;
+        let version = versions.read(key, stated_version_in(&versions, tree, key)).map_err(|why| ReadFailure::at(Error::Version(why), tree, key))?;
         if reader == Reader::LegacyState {
-            state::check_legacy(&parsed)?;
+            state::check_legacy(&parsed).map_err(|why| ReadFailure::at(why, tree, key))?;
         } else if let Some(fault) = tree.faults().first() {
-            return Err(Error::Syntax(*fault));
+            return Err(ReadFailure::at(Error::Syntax(*fault), tree, key));
         }
         let file = Self { reader, version, parsed };
         if kind == Kind::Import {
-            file.derive_number()?;
+            file.derive_number().map_err(|why| ReadFailure::at(why, file.tree(), "derive"))?;
         }
         Ok(file)
     }
