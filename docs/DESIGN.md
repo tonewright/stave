@@ -1,6 +1,6 @@
 # Stave design decisions
 
-**Status:** built, 2026-12-30. Crate dependencies, lossless editing and incremental validation.
+**Status:** built, 2027-01-01. Crate dependencies, lossless editing and incremental validation.
 
 ## Crate layers
 
@@ -69,6 +69,15 @@ lists the input Stave accepts for editing beyond standard TOML.
 on demand. Editors can use the same nested keys, limits and patterns. Syntax faults remain
 available without schema validation. Rechecks compare keys, order, shapes and literal
 values. They skip unchanged valid subtrees and revisit invalid nodes and changed alternatives.
+
+**Layers over the scene.** `after = "scene"` is a key of a layer, and what such a layer
+reads is an input of its material, `{ scene = "colour" }`. A table of its own for effects
+would repeat a layer's material, condition and topology. The scene is a form of its own
+because `{ game = "<word>" }` names a texture of the object, and the lit scene is none.
+A structured buffer states `stride` where a typed one states `format`, since one reader
+needs the element's size and the other its type. Materials and passes list their input
+forms apart. One shared list would let an editor offer a pass the scene, which only a
+layer drawn after it can read.
 
 **Controls.** `Author::recheck` can share resolved controls when both trees parse cleanly
 and the game facts, export facts, typed inputs and source subtrees agree. Node IDs must

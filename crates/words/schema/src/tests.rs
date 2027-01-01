@@ -150,8 +150,8 @@ fn the_editor_offers_the_words_and_lists_the_control_reader_takes() {
 }
 
 #[test]
-fn validation_uses_the_published_version_and_accepts_compute_buffers_and_rule_targets() {
-    let source = &format!("format={}\n[[rule]]\nwhen='x'\nwear.Hat='Silk'\n[pass.fx]\ninputs.cs-cb1=false\nunknown=['cs-cb1']\n", crate::FORMAT);
+fn validation_uses_the_published_version_and_accepts_rule_targets_and_the_forms_of_inputs_and_parameters() {
+    let source = &format!("format={}\n[[rule]]\nwhen='x'\nwear.Hat='Silk'\n[pass.fx]\ninputs.cs-cb1=false\ninputs.cs-cb2={{game='ps-cb3'}}\ninputs.cs-t1=[{{when='x',value={{file='Grains.buf',stride=48}}}},{{when='y',value={{worn='diffuse'}}}}]\nunknown=['cs-cb1']\n[material.Jet]\ninputs.ps-t1={{scene='depth'}}\ninputs.vs-t2={{file='Grains.buf',stride=48}}\nparams={{x0={{time=1.0,plus=100.0}},y0={{frames=1}},z0={{step=1.0,most=0.1}}}}\n[layer.Jet]\non='Body'\nmaterial='Jet'\nvertices=3\nafter='scene'\n", crate::FORMAT);
     let tree = stave_doc::Tree::of(&stave_doc::Document::parse(source));
     let errors = crate::validate(&tree);
     assert!(errors.iter().all(|v| matches!(v.expected, crate::Expected::Required(_)) && tree.key(v.at) == "fx"), "{errors:?}");
@@ -160,12 +160,14 @@ fn validation_uses_the_published_version_and_accepts_compute_buffers_and_rule_ta
 #[test]
 fn strict_validation_checks_required_fields_bounds_and_collection_types() {
     use crate::Expected;
-    let source = "format=1\n[option.x]\nchoices=[]\non.show=[3]\n[finish.M]\nrim={width=0}\n";
+    let source = "format=1\n[option.x]\nchoices=[]\non.show=[3]\n[finish.M]\nrim={width=0}\n[material.Jet]\ninputs.vs-t2={file='Grains.buf',stride=50}\n[pass.fx]\ninputs.cs-t2={scene='depth'}\n";
     let tree = stave_doc::Tree::of(&stave_doc::Document::parse(source));
     let errors = crate::validate(&tree);
     assert!(errors.iter().any(|e| matches!(e.expected, Expected::Constant(_))));
     assert!(errors.iter().any(|e| matches!(e.expected, Expected::Bound("minItems", _))));
     assert!(errors.iter().any(|e| matches!(e.expected, Expected::Bound("exclusiveMinimum", _))));
+    assert!(errors.iter().any(|e| matches!(e.expected, Expected::Bound("multipleOf", _)) && tree.text(e.at) == "50"));
+    assert!(errors.iter().any(|e| matches!(e.expected, Expected::Key(_)) && tree.key(e.at) == "scene"));
     assert!(errors.iter().any(|e| matches!(e.expected, Expected::Type(_)) && tree.text(e.at) == "3"));
     assert!(errors.iter().any(|e| matches!(e.expected, Expected::Alternative("anyOf", _))));
 }

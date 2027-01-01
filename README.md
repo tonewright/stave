@@ -24,7 +24,7 @@ In this `overtone.mod.toml`, **F6** selects the raincoat and raises the hood.
 The hood switch is available only with the raincoat.
 
 ```toml
-format = 98
+format = 99
 name = "Changing Weather"
 
 [option.outerwear]

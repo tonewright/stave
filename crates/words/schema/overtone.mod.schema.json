@@ -655,6 +655,40 @@
             "time": {
               "description": "Seconds of the game's clock, by this scale.",
               "type": "number"
+            },
+            "plus": {
+              "description": "Added to them: where the value starts.",
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "frames"
+          ],
+          "properties": {
+            "frames": {
+              "description": "Frames since the game started, by this scale.",
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "step"
+          ],
+          "properties": {
+            "step": {
+              "description": "Seconds since the frame before, by this scale.",
+              "type": "number"
+            },
+            "most": {
+              "description": "The most it comes to.",
+              "type": "number"
             }
           }
         },
@@ -712,7 +746,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?!(?:about|again|also|as|at|author|back|blend|bloom|bones|choices|clear|colour|controls|count|crisp|cut|darken|default|depth|does|down|drape|drawn|draws|drives|drops|ends|every|file|flow|folder|folders|follows|format|fresnel|game|glare|hint|hlsl|hold|hole|id|inputs|instances|into|key|keys|kind|like|limit|link|mask|material|mesh|mirror|model|name|names|object|on|opacity|outfit|outline|over|params|patches|picture|range|rate|replaces|rim|rivulets|rows|rungs|runs|scale|seed|settle|shadow|shapekeys|shine|show|size|smart|srgb|steps|still|stops|strength|swing|takes|threads|title|to|topology|underlayer|unknown|up|varies|version|vertices|when|where|width|wrap|write)$)(?!t[0-9]*$)[a-z][a-z0-9]*$": {
+        "^(?!(?:about|after|again|also|as|at|author|back|blend|bloom|bones|choices|clear|colour|controls|count|crisp|cut|darken|default|depth|does|down|drape|drawn|draws|drives|drops|ends|every|file|flow|folder|folders|follows|format|fresnel|game|glare|hint|hlsl|hold|hole|id|inputs|instances|into|key|keys|kind|like|limit|link|mask|material|mesh|mirror|model|name|names|object|on|opacity|outfit|outline|over|params|patches|picture|range|rate|replaces|rim|rivulets|rows|rungs|runs|scale|seed|settle|shadow|shapekeys|shine|show|size|smart|srgb|steps|still|stops|strength|swing|takes|threads|title|to|topology|underlayer|unknown|up|varies|version|vertices|when|where|width|wrap|write)$)(?!t[0-9]*$)[a-z][a-z0-9]*$": {
           "description": "A texture word this version does not know: kept, and drawn by a version that knows it.",
           "$ref": "#/definitions/role"
         }
@@ -1081,7 +1115,7 @@
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?!(?:about|again|also|as|at|author|back|blend|bloom|bones|choices|clear|colour|controls|count|crisp|cut|darken|default|depth|does|down|drape|drawn|draws|drives|drops|ends|every|file|flow|folder|folders|follows|format|fresnel|game|glare|hint|hlsl|hold|hole|id|inputs|instances|into|key|keys|kind|like|limit|link|mask|material|mesh|mirror|model|name|names|object|on|opacity|outfit|outline|over|params|patches|picture|range|rate|replaces|rim|rivulets|rows|rungs|runs|scale|seed|settle|shadow|shapekeys|shine|show|size|smart|srgb|steps|still|stops|strength|swing|takes|threads|title|to|topology|underlayer|unknown|up|varies|version|vertices|when|where|width|wrap|write)$)(?!t[0-9]*$)[a-z][a-z0-9]*$": {
+        "^(?!(?:about|after|again|also|as|at|author|back|blend|bloom|bones|choices|clear|colour|controls|count|crisp|cut|darken|default|depth|does|down|drape|drawn|draws|drives|drops|ends|every|file|flow|folder|folders|follows|format|fresnel|game|glare|hint|hlsl|hold|hole|id|inputs|instances|into|key|keys|kind|like|limit|link|mask|material|mesh|mirror|model|name|names|object|on|opacity|outfit|outline|over|params|patches|picture|range|rate|replaces|rim|rivulets|rows|rungs|runs|scale|seed|settle|shadow|shapekeys|shine|show|size|smart|srgb|steps|still|stops|strength|swing|takes|threads|title|to|topology|underlayer|unknown|up|varies|version|vertices|when|where|width|wrap|write)$)(?!t[0-9]*$)[a-z][a-z0-9]*$": {
           "description": "A texture word this version does not know: kept, and drawn by a version that knows it.",
           "$ref": "#/definitions/role"
         }
@@ -1254,7 +1288,7 @@
       ],
       "properties": {
         "format": {
-          "const": 98
+          "const": 99
         },
         "id": {
           "description": "Minted once when the mod is first described. A profile selects the mod by it, so renaming the folder keeps the choice.",
@@ -1485,12 +1519,177 @@
         }
       }
     },
+    "typedBuffer22": {
+      "description": "A file of the mod read as a typed buffer of elements of a format, the ini's word for it (`R32G32B32A32_FLOAT`).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "format"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "format": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "structuredBuffer22": {
+      "description": "A file of the mod read as a structured buffer, by its bytes an element.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "stride"
+      ],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "stride": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 2048,
+          "multipleOf": 4
+        }
+      }
+    },
+    "inputValue22": {
+      "anyOf": [
+        {
+          "description": "A file of the mod, from its folder.",
+          "type": "string"
+        },
+        {
+          "const": false
+        },
+        {
+          "description": "What the game's own draw bound at this constant buffer register.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "game"
+          ],
+          "properties": {
+            "game": {
+              "type": "string",
+              "pattern": "^(vs|ps)-cb[0-9]+$"
+            }
+          }
+        },
+        {
+          "description": "The game's texture by its word (matcap, ramp, sparkle, wetnoise, pattern or a role), on the part `part` keys, the run's own where left out.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "game"
+          ],
+          "properties": {
+            "game": {
+              "type": "string",
+              "minLength": 1
+            },
+            "part": {
+              "description": "A part of the mod, as its `[part.<key>]` table keys it.",
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          }
+        },
+        {
+          "$ref": "#/definitions/typedBuffer22"
+        },
+        {
+          "$ref": "#/definitions/structuredBuffer22"
+        },
+        {
+          "description": "The lit scene, for a layer drawn `after = \"scene\"`: a copy of its colour, or its depth.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scene"
+          ],
+          "properties": {
+            "scene": {
+              "enum": [
+                "colour",
+                "depth"
+              ]
+            }
+          }
+        },
+        {
+          "description": "The material's sheet in a role, by the role's word (diffuse, lightmap, normalmap), at a pixel texture register below ps-t64 other than the role's own.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "worn"
+          ],
+          "properties": {
+            "worn": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "passInputValue22": {
+      "anyOf": [
+        {
+          "description": "A file of the mod, from its folder, or a buffer another pass writes, by its name.",
+          "type": "string"
+        },
+        {
+          "const": false
+        },
+        {
+          "description": "The game's texture by its word at a texture, or what the game's own draw bound at a pixel constant buffer, `ps-cb3`, at a constant buffer.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "game"
+          ],
+          "properties": {
+            "game": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "$ref": "#/definitions/typedBuffer22"
+        },
+        {
+          "$ref": "#/definitions/structuredBuffer22"
+        },
+        {
+          "description": "The sheet of the part it runs for in a role, by the role's word (diffuse, lightmap, normalmap), at a texture.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "worn"
+          ],
+          "properties": {
+            "worn": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
     "material22": {
       "description": "A named set of roles, worn by components, pieces and choices.",
       "type": "object",
       "additionalProperties": false,
       "patternProperties": {
-        "^(?!(?:about|again|also|as|at|author|back|blend|bloom|bones|choices|clear|colour|controls|count|crisp|cut|darken|default|depth|does|down|drape|drawn|draws|drives|drops|ends|every|file|flow|folder|folders|follows|format|fresnel|game|glare|hint|hlsl|hold|hole|id|inputs|instances|into|key|keys|kind|like|limit|link|mask|material|mesh|mirror|model|name|names|object|on|opacity|outfit|outline|over|params|patches|picture|range|rate|replaces|rim|rivulets|rows|rungs|runs|scale|seed|settle|shadow|shapekeys|shine|show|size|smart|srgb|steps|still|stops|strength|swing|takes|threads|title|to|topology|underlayer|unknown|up|varies|version|vertices|when|where|width|wrap|write)$)(?!t[0-9]*$)[a-z][a-z0-9]*$": {
+        "^(?!(?:about|after|again|also|as|at|author|back|blend|bloom|bones|choices|clear|colour|controls|count|crisp|cut|darken|default|depth|does|down|drape|drawn|draws|drives|drops|ends|every|file|flow|folder|folders|follows|format|fresnel|game|glare|hint|hlsl|hold|hole|id|inputs|instances|into|key|keys|kind|like|limit|link|mask|material|mesh|mirror|model|name|names|object|on|opacity|outfit|outline|over|params|patches|picture|range|rate|replaces|rim|rivulets|rows|rungs|runs|scale|seed|settle|shadow|shapekeys|shine|show|size|smart|srgb|steps|still|stops|strength|swing|takes|threads|title|to|topology|underlayer|unknown|up|varies|version|vertices|when|where|width|wrap|write)$)(?!t[0-9]*$)[a-z][a-z0-9]*$": {
           "description": "A texture word this version does not know: kept, and drawn by a version that knows it.",
           "$ref": "#/definitions/role"
         }
@@ -1640,7 +1839,7 @@
           ]
         },
         "inputs": {
-          "description": "What each register its shader reads holds, by the register as the ini names it: a file of the mod, `false` for nothing, `{ game = \"<register>\" }` at a constant buffer for what the game's own draw bound there, `{ game = \"<word>\", part = \"<part>\" }` at a texture for the game's texture by its word, on another part of the mod where `part` names one, `{ file = \"<file>\", format = \"<format>\" }` at a texture for a typed buffer of that format, or `{ worn = \"<role>\" }` at a texture for the material's sheet in that role, or rows of them.",
+          "description": "What each register its shader reads holds, by the register as the ini names it: a file of the mod, `false` for nothing, `{ game = \"<register>\" }` at a constant buffer for what the game's own draw bound there, `{ game = \"<word>\", part = \"<part>\" }` at a texture for the game's texture by its word, on another part of the mod where `part` names one, `{ file = \"<file>\", format = \"<format>\" }` at a texture for a typed buffer of that format, `{ file = \"<file>\", stride = <bytes> }` at a texture for a structured buffer, `{ scene = \"colour\" }` or `{ scene = \"depth\" }` at a texture for the lit scene, or `{ worn = \"<role>\" }` at a texture for the material's sheet in that role, or rows of them.",
           "type": "object",
           "propertyNames": {
             "type": "string",
@@ -1649,82 +1848,7 @@
           "additionalProperties": {
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "description": "A file of the mod, from its folder.",
-                    "type": "string"
-                  },
-                  {
-                    "const": false
-                  },
-                  {
-                    "description": "What the game's own draw bound at this constant buffer register.",
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "game"
-                    ],
-                    "properties": {
-                      "game": {
-                        "type": "string",
-                        "pattern": "^(vs|ps)-cb[0-9]+$"
-                      }
-                    }
-                  },
-                  {
-                    "description": "The game's texture by its word (matcap, ramp, sparkle, wetnoise, pattern or a role), on the part `part` keys, the run's own where left out.",
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "game"
-                    ],
-                    "properties": {
-                      "game": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "part": {
-                        "description": "A part of the mod, as its `[part.<key>]` table keys it.",
-                        "type": [
-                          "string",
-                          "integer"
-                        ]
-                      }
-                    }
-                  },
-                  {
-                    "description": "A file of the mod read as a typed buffer of elements of a format, the ini's word for it (`R32G32B32A32_FLOAT`).",
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "file",
-                      "format"
-                    ],
-                    "properties": {
-                      "file": {
-                        "type": "string"
-                      },
-                      "format": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
-                  },
-                  {
-                    "description": "The material's sheet in a role, by the role's word (diffuse, lightmap, normalmap), at a pixel texture register below ps-t64 other than the role's own.",
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "worn"
-                    ],
-                    "properties": {
-                      "worn": {
-                        "type": "string",
-                        "minLength": 1
-                      }
-                    }
-                  }
-                ]
+                "$ref": "#/definitions/inputValue22"
               },
               {
                 "description": "Rows of conditions, the first that holds giving the input; none holding leaves it unstated.",
@@ -1741,83 +1865,8 @@
                       "$ref": "#/definitions/condition22"
                     },
                     "value": {
-                          "anyOf": [
-                            {
-                              "description": "A file of the mod, from its folder.",
-                              "type": "string"
-                            },
-                            {
-                              "const": false
-                            },
-                            {
-                              "description": "What the game's own draw bound at this constant buffer register.",
-                              "type": "object",
-                              "additionalProperties": false,
-                              "required": [
-                                "game"
-                              ],
-                              "properties": {
-                                "game": {
-                                  "type": "string",
-                                  "pattern": "^(vs|ps)-cb[0-9]+$"
-                                }
-                              }
-                            },
-                            {
-                              "description": "The game's texture by its word (matcap, ramp, sparkle, wetnoise, pattern or a role), on the part `part` keys, the run's own where left out.",
-                              "type": "object",
-                              "additionalProperties": false,
-                              "required": [
-                                "game"
-                              ],
-                              "properties": {
-                                "game": {
-                                  "type": "string",
-                                  "minLength": 1
-                                },
-                                "part": {
-                                  "description": "A part of the mod, as its `[part.<key>]` table keys it.",
-                                  "type": [
-                                    "string",
-                                    "integer"
-                                  ]
-                                }
-                              }
-                            },
-                            {
-                              "description": "A file of the mod read as a typed buffer of elements of a format, the ini's word for it (`R32G32B32A32_FLOAT`).",
-                              "type": "object",
-                              "additionalProperties": false,
-                              "required": [
-                                "file",
-                                "format"
-                              ],
-                              "properties": {
-                                "file": {
-                                  "type": "string"
-                                },
-                                "format": {
-                                  "type": "string",
-                                  "minLength": 1
-                                }
-                              }
-                            },
-                            {
-                              "description": "The material's sheet in a role, by the role's word (diffuse, lightmap, normalmap), at a pixel texture register below ps-t64 other than the role's own.",
-                              "type": "object",
-                              "additionalProperties": false,
-                              "required": [
-                                "worn"
-                              ],
-                              "properties": {
-                                "worn": {
-                                  "type": "string",
-                                  "minLength": 1
-                                }
-                              }
-                            }
-                          ]
-                        }
+                      "$ref": "#/definitions/inputValue22"
+                    }
                   }
                 }
               }
@@ -1832,7 +1881,7 @@
           "additionalProperties": {
             "$ref": "#/definitions/param22"
           },
-          "description": "The loader's ini parameters its shader reads, by name: a number, a switch by its option's name, `{ time = <scale> }` or `{ screen = \"width\" }`, or rows of them."
+          "description": "The loader's ini parameters its shader reads, by name: a number, a switch by its option's name, `{ time = <scale>, plus = <number> }`, `{ frames = <scale> }`, `{ step = <scale>, most = <number> }` or `{ screen = \"width\" }`, or rows of them."
         },
         "blend": {
           "description": "How its colour lands on what each render target holds: a word or a pair of factors for every target, or a table by target number, the rest unblended.",
@@ -1986,6 +2035,12 @@
           "description": "How many times it draws them, each told by its instance id; 1 where left out.",
           "type": "integer",
           "minimum": 1
+        },
+        "after": {
+          "description": "`scene`: its `vertices`, which it needs, are drawn once over the lit scene, before the game's post-processing, in place of its part's colour pass.",
+          "enum": [
+            "scene"
+          ]
         }
       }
     },
@@ -2049,11 +2104,38 @@
           "minItems": 1
         },
         "inputs": {
-          "description": "What each `cs-tN` or `cs-cbN` it reads holds, as a material's inputs say it.",
+          "description": "What each `cs-tN` or `cs-cbN` it reads holds: at a texture a file of the mod, a buffer another pass writes, `false`, `{ game = \"<word>\" }`, `{ file = \"<file>\", format = \"<format>\" }`, `{ file = \"<file>\", stride = <bytes> }` or `{ worn = \"<role>\" }`; at a constant buffer `false` or `{ game = \"<register>\" }`; or rows of them.",
           "type": "object",
           "propertyNames": {
             "type": "string",
             "pattern": "^cs-(t|cb)[0-9]+$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/passInputValue22"
+              },
+              {
+                "description": "Rows of conditions, the first that holds giving the input; none holding leaves it unstated.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "when",
+                    "value"
+                  ],
+                  "properties": {
+                    "when": {
+                      "$ref": "#/definitions/condition22"
+                    },
+                    "value": {
+                      "$ref": "#/definitions/passInputValue22"
+                    }
+                  }
+                }
+              }
+            ]
           }
         },
         "params": {
@@ -2276,7 +2358,7 @@
           }
         },
         "params": {
-          "description": "The ini parameters its stages read, by name: a number, a switch by its option's name, `{ time = <scale> }` or `{ screen = \"width\" }`, or rows of them.",
+          "description": "The ini parameters its stages read, by name: a number, a switch by its option's name, `{ time = <scale>, plus = <number> }`, `{ frames = <scale> }`, `{ step = <scale>, most = <number> }` or `{ screen = \"width\" }`, or rows of them.",
           "type": "object",
           "propertyNames": {
             "pattern": "^[xyzw][0-9]*$"

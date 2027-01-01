@@ -162,6 +162,7 @@ fn check(t: &Tree<'_>, at: Id, r: &'static Value, out: &mut Vec<Violation>, reus
             let ok = match key {
                 "maximum" | "maxItems" => n <= limit,
                 "exclusiveMinimum" => n > limit,
+                "multipleOf" => n % limit == 0.0,
                 _ => n >= limit,
             };
             if !ok {
@@ -185,7 +186,7 @@ fn check(t: &Tree<'_>, at: Id, r: &'static Value, out: &mut Vec<Violation>, reus
         }
         Shape::Integer | Shape::Float => {
             if let Some(n) = t.float(at) {
-                for key in ["minimum", "maximum", "exclusiveMinimum"] {
+                for key in ["minimum", "maximum", "exclusiveMinimum", "multipleOf"] {
                     bound(key, n);
                 }
             }

@@ -47,6 +47,8 @@ pub struct Layer {
     pub vertices: Option<Id>,
     pub topology: Option<Id>,
     pub instances: Option<Id>,
+    /// What of the frame it is drawn after, where not its part: `"scene"`.
+    pub after: Option<Id>,
 }
 
 pub(crate) fn materials(tree: &Tree<'_>, all: Id, out: &mut Vec<Material>, unread: &mut Vec<Id>) {
@@ -91,7 +93,7 @@ pub(crate) fn layers(tree: &Tree<'_>, all: Id, out: &mut Vec<Layer>, unread: &mu
             unread.push(table);
             continue;
         }
-        let mut l = Layer { table, on: None, material: None, when: None, opacity: None, vertices: None, topology: None, instances: None };
+        let mut l = Layer { table, on: None, material: None, when: None, opacity: None, vertices: None, topology: None, instances: None, after: None };
         for (key, one) in tree.entries(table) {
             match key {
                 "on" => l.on = Some(one),
@@ -101,6 +103,7 @@ pub(crate) fn layers(tree: &Tree<'_>, all: Id, out: &mut Vec<Layer>, unread: &mu
                 "vertices" => l.vertices = Some(one),
                 "topology" => l.topology = Some(one),
                 "instances" => l.instances = Some(one),
+                "after" => l.after = Some(one),
                 _ => unread.push(one),
             }
         }
