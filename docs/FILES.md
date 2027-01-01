@@ -6,7 +6,7 @@
 
 | File | Reader | Supported header |
 | --- | --- | --- |
-| `overtone.mod.toml` | `Intent::read` | `format = 98` for full validation. Fragments can omit it. |
+| `overtone.mod.toml` | `Intent::read` | `format = 99` for full validation. Fragments can omit it. |
 | `.overtone/export.toml` | `File::read(Kind::Export, text)` | `export = 36` |
 | `.overtone/import.toml` | `File::read(Kind::Import, text)` | `version` 1 through 24 and a `derive` number |
 | `.overtone/state.toml` | `File::read(Kind::State, text)` | `version = 1` or omitted |

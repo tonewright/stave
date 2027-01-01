@@ -210,7 +210,7 @@ pub const SHAPES_NAMED: &[Shape] = &[
             free: Free::Words(Authored),
         },
     },
-    Shape { path: &[Lit("layer"), Name], double: false, arity: Arity::Unique, keys: Keys { named: &[&[("on", Derived), ("material", Derived), ("when", Derived), ("opacity", Derived), ("vertices", Derived), ("topology", Derived), ("instances", Derived)]], free: Free::None } },
+    Shape { path: &[Lit("layer"), Name], double: false, arity: Arity::Unique, keys: Keys { named: &[&[("on", Derived), ("material", Derived), ("when", Derived), ("opacity", Derived), ("vertices", Derived), ("topology", Derived), ("instances", Derived), ("after", Derived)]], free: Free::None } },
     Shape {
         path: &[Lit("render"), Name],
         double: false,
